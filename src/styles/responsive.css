@@ -50,12 +50,15 @@
 .console-preview .console-line { line-height: 1.4; }
 .console-line { display: block; overflow-wrap: anywhere; }
 .game-dialog {
-  --dialog-top: max(12px, env(safe-area-inset-top), calc((var(--viewport-height, 100dvh) - min(720px, var(--viewport-height, 100dvh) * .8)) / 2));
+  /* The visual viewport resize event can arrive after a rotation reflow.
+     Honor whichever is smaller, including a keyboard covering the layout. */
+  --dialog-height: min(100dvh, var(--viewport-height, 100dvh));
+  --dialog-top: max(12px, env(safe-area-inset-top), calc((var(--dialog-height) - min(720px, var(--dialog-height) * .8)) / 2));
   position: fixed;
   inset: var(--viewport-top, 0px) 0 auto;
   margin: var(--dialog-top) auto 0;
   width: min(620px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
-  max-height: calc(var(--viewport-height, 100dvh) - var(--dialog-top) - max(12px, env(safe-area-inset-bottom)));
+  max-height: calc(var(--dialog-height) - var(--dialog-top) - max(12px, env(safe-area-inset-bottom)));
   overflow: auto;
   padding: 16px;
   border: 1px solid var(--border2);
@@ -71,7 +74,40 @@
 .log-dialog[open] { display: flex; flex-direction: column; height: min(720px, calc(var(--viewport-height, 100dvh) * .8)); }
 .log-history { overflow-y: auto; min-height: 0; }
 .save-dialog { width: min(440px, calc(100% - 24px)); overflow-y: auto; }
-.save-dialog textarea { min-height: 72px; max-height: 30dvh; }
+.save-dialog h2 { font-size: 16px; }
+.save-dialog p { color: var(--text-dim); margin: 8px 0; }
+.save-dialog textarea {
+  width: 100%;
+  padding: 8px 10px;
+  min-height: 72px;
+  max-height: 30dvh;
+  font: 12px var(--font-code);
+  resize: vertical;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+}
+.save-dialog textarea[aria-invalid=true] { border-color: var(--danger); }
+.save-dialog input[type=file] { width: 100%; margin: 10px 0; font: inherit; }
+.save-dialog input::file-selector-button {
+  font: inherit; min-height: var(--density-control-size, 44px); padding: 6px 10px;
+  border: 1px solid var(--border2); border-radius: 3px;
+  background: var(--btn-top); color: var(--text); cursor: pointer;
+}
+.save-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.backup-error { color: var(--danger); }
+.backup-notice {
+  position: fixed;
+  top: calc(70px + env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  padding: 8px 12px;
+  background: var(--panel);
+  color: var(--success);
+  border: 1px solid var(--success);
+  z-index: 101;
+  pointer-events: none;
+}
 
 @media (max-width: 767px) {
   /* GameLayout restores each section's own offset. Browser anchoring can
@@ -136,9 +172,9 @@
     border-radius: 10px 10px 0 0;
     padding: 16px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
-  .save-dialog { margin-top: max(12px, env(safe-area-inset-top)); }
-  .save-dialog textarea { font-size: 16px !important; }
-  .save-dialog > div { font-size: 14px !important; }
+  .save-dialog { --dialog-top: max(12px, env(safe-area-inset-top)); }
+  .save-dialog textarea { font-size: 16px; }
+  .save-dialog > div { font-size: 14px; }
   .probe-grid { grid-template-columns: minmax(0, 1fr) 0 minmax(20px, auto) var(--density-control-size, 48px) var(--density-control-size, 48px); gap: 4px 8px; }
   .probe-label { white-space: normal; }
   .probe-grid > .progress-bar { visibility: hidden; }

@@ -184,9 +184,12 @@ for contribution steps, fallback behavior, and validation commands.
   resetting in that tab. A warning offers an export of the in-memory run.
   This catches stale writers, but localStorage cannot lock simultaneous writes
   by two tabs between the comparison and the write.
-- Legacy raw JSON remains readable from browser storage. The import dialog
-  accepts Base64 exports. Legacy aliases are normalized in `hydrate.ts`;
-  unknown top-level fields are discarded.
+- Legacy raw JSON remains readable from browser storage. Clipboard and text
+  backups use the same Base64 export. The file picker checks the 8 MiB limit
+  before reading, and ignores late reads after another selection or paste.
+  The preview decodes a separate state. Only the Import button commits it
+  after revalidation. `hydrate.ts` normalizes legacy aliases and discards
+  unknown top-level fields.
 - Imports and explicit resets validate and persist before replacing live state.
   A failed import or storage write leaves the current run intact.
 - An unreadable save is preserved until the player imports or resets. If a valid

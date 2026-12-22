@@ -1,11 +1,11 @@
-import { message, type LocalizedText } from '../i18n/message';
-import { SaveFormatError } from '../game/saveValidation';
+import { downloadBackup } from '../browser/backup';
+import { ImportDialog, ExportDialog } from './SaveDialogs';
 import { tr, translate, getLocale, getLocales, setLocale } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
-import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download } from 'lucide-react';
+import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy } from 'lucide-react';
 import { game } from '../game/runtime';
 import { copyText } from '../browser/clipboard';
 import { localizedCompact as spellf } from '../i18n';
@@ -15,7 +15,6 @@ import type { DisplaySnapshot } from '../store/useGameStore';
 import { Btn } from './ui/Btn';
 import { ArtifactsDropdown } from './panels/ArtifactsPanel';
 import { ChangelogModal } from './ChangelogModal';
-import { Dialog } from './ui/Dialog';
 
 const subscribeToSave = (notify: () => void) => game.subscribe(notify);
 const getSaveWarning = () => game.saveWarning;
@@ -26,35 +25,15 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   const density = useSyncExternalStore(subscribeDensity, getDensity);
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
   const [showImport, setShowImport] = useState(false);
-  const [importText, setImportText] = useState('');
-  const [importError, setImportError] = useState<LocalizedText>('');
   const [exportCopied, setExportCopied] = useState(false);
   const [saveConfirmed, setSaveConfirmed] = useState(false);
-  const [showExportFallback, setShowExportFallback] = useState(false);
   const [exportText, setExportText] = useState('');
   const [showArtifactMap, setShowArtifactMap] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showTopMenu, setShowTopMenu] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const exportTextareaRef = useRef<HTMLTextAreaElement>(null);
   const headerMenuRef = useRef<HTMLDivElement>(null);
   const saveFeedbackTimeoutRef = useRef<number | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (!showImport) return;
-    const timer = window.setTimeout(() => textareaRef.current?.focus(), 50);
-    return () => window.clearTimeout(timer);
-  }, [showImport]);
-
-  useEffect(() => {
-    if (!showExportFallback) return;
-    const timer = window.setTimeout(() => {
-      exportTextareaRef.current?.focus();
-      exportTextareaRef.current?.select();
-    }, 50);
-    return () => window.clearTimeout(timer);
-  }, [showExportFallback]);
 
   useEffect(() => () => {
     if (saveFeedbackTimeoutRef.current !== null) window.clearTimeout(saveFeedbackTimeoutRef.current);
@@ -116,43 +95,14 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
 
   async function handleExport() {
     const encoded = game.export();
-    setExportText(encoded);
-    const copied = await copyText(encoded);
-    if (copied) {
-      showCopied();
-      setShowExportFallback(false);
-    } else {
-      setShowExportFallback(true);
-    }
-  }
-
-  async function handleExportCopyRetry() {
-    const copied = await copyText(exportText);
-    if (copied) {
-      showCopied();
-      setShowExportFallback(false);
-    } else {
-      exportTextareaRef.current?.focus();
-      exportTextareaRef.current?.select();
-    }
+    if (await copyText(encoded)) showCopied();
+    else setExportText(encoded);
   }
 
   function openImport() {
     setShowArtifactMap(false);
     setShowTopMenu(false);
-    setImportText('');
-    setImportError('');
     setShowImport(true);
-  }
-
-  function handleImportConfirm() {
-    try {
-      const result = game.import(importText);
-      if (!result.ok) { setImportError(result.detail ?? result.error); return; }
-      setShowImport(false);
-    } catch (error) {
-      setImportError(error instanceof SaveFormatError ? error.localized : message("gameHeader.invalidSaveString"));
-    }
   }
 
   return (
@@ -207,15 +157,23 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                   className="header-action-menu-item"
                   onClick={() => { void handleExport(); setShowTopMenu(false); }}
                 >
-                  <Upload size={14} />
-                  <span>{exportCopied ? tr("gameHeader.saveCopied") : tr("gameHeader.exportSave")}</span>
+                  <Copy size={14} />
+                  <span>{tr('gameHeader.exportSave')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="header-action-menu-item"
+                  onClick={() => { downloadBackup(game.export()); setShowTopMenu(false); }}
+                >
+                  <Download size={14} />
+                  <span>{tr('gameHeader.downloadBackup')}</span>
                 </button>
                 <button
                   type="button"
                   className="header-action-menu-item"
                   onClick={openImport}
                 >
-                  <Download size={14} />
+                  <Upload size={14} />
                   <span>{tr("gameHeader.importSave")}</span>
                 </button>
                 <button
@@ -273,65 +231,9 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
         </div>
       )}
 
-      {/* Import modal */}
-      {showImport && (
-        <Dialog title={tr("gameHeader.importSave2")} className="save-dialog" onClose={() => setShowImport(false)}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 10 }}>{tr("gameHeader.importSave2")}</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>{tr("gameHeader.pasteTheStringFromAPreviousExport")}</div>
-            <textarea
-              ref={textareaRef}
-              aria-label={tr("gameHeader.saveString")}
-              value={importText}
-              onChange={e => { setImportText(e.target.value); setImportError(''); }}
-              placeholder={tr("gameHeader.pasteSaveStringHere")}
-              rows={5}
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                background: 'var(--input-bg)', border: `1px solid ${importError ? 'var(--danger)' : 'var(--border)'}`,
-                borderRadius: 4, color: 'var(--text)',
-                fontFamily: 'var(--font-code)', fontSize: 10,
-                padding: '8px 10px', resize: 'vertical',
-                outline: 'none',
-              }}
-            />
-            {importError && (
-              <div style={{ fontSize: 10, color: 'var(--danger)', marginTop: 6 }}>
-                {translate(importError)}
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-              <Btn className="dialog-close" onClick={() => setShowImport(false)}>{tr("gameHeader.cancel")}</Btn>
-              <Btn variant="primary" onClick={handleImportConfirm} disabled={!importText.trim()}>{tr("gameHeader.import")}</Btn>
-            </div>
-        </Dialog>
-      )}
-
-      {/* Export fallback modal */}
-      {showExportFallback && (
-        <Dialog title={tr("gameHeader.exportSave2")} className="save-dialog" onClose={() => setShowExportFallback(false)}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 10 }}>{tr("gameHeader.exportSave2")}</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>{tr("gameHeader.clipboardAccessWasBlockedCopyThisSaveString")}</div>
-            <textarea
-              ref={exportTextareaRef}
-              aria-label={tr("gameHeader.exportedSaveString")}
-              value={exportText}
-              readOnly
-              rows={5}
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                background: 'var(--input-bg)', border: '1px solid var(--border)',
-                borderRadius: 4, color: 'var(--text)',
-                fontFamily: 'var(--font-code)', fontSize: 10,
-                padding: '8px 10px', resize: 'vertical',
-                outline: 'none',
-              }}
-            />
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-              <Btn className="dialog-close" onClick={() => setShowExportFallback(false)}>{tr("console.close")}</Btn>
-              <Btn variant="primary" onClick={handleExportCopyRetry}>{tr("gameHeader.copy")}</Btn>
-            </div>
-        </Dialog>
-      )}
+      {exportCopied && !saveWarning && <div className="backup-notice" role="status">{tr('gameHeader.saveCopied')}</div>}
+      {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
+      {exportText && <ExportDialog encoded={exportText} onCopied={showCopied} onClose={() => setExportText('')} />}
 
       {showChangelog && <ChangelogModal onClose={() => setShowChangelog(false)} />}
     </>

@@ -1,0 +1,76 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { MAX_BACKUP_BYTES } from '../../src/browser/backup';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  await button(page, 'Make Paperclip').click();
+});
+
+test('download and restore offline, with no change until the import is confirmed', async ({ page, context }) => {
+  await context.setOffline(true);
+  await button(page, 'More actions').click();
+  const ready = page.waitForEvent('download');
+  await button(page, 'Download backup').click();
+  const backup = await ready;
+  expect(backup.suggestedFilename()).toMatch(/^paperclips-.*\.txt$/);
+  const buffer = await readFile(await backup.path());
+  const decoded = JSON.parse(Buffer.from(buffer.toString(), 'base64').toString());
+  expect(decoded.state.clips).toBe(1);
+  expect(decoded.savedAt).toBe(0);
+  await button(page, 'Make Paperclip').click();
+  await button(page, 'Save game').click();
+  const checkpoints = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  const before = await checkpoints();
+  await button(page, 'More actions').click();
+  await button(page, 'Import save').click();
+  await page.getByLabel('Choose backup file').setInputFiles({ name: 'copy.txt', mimeType: 'text/plain', buffer });
+  await expect(page.getByRole('status')).toContainText('new clip count will be 1.');
+  await expect(page.locator('.header-clip-number')).toHaveText('2');
+  expect(await checkpoints()).toEqual(before);
+  await button(page, 'Import').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.header-clip-number')).toHaveText('1');
+  const [primary, previous] = await checkpoints();
+  expect(JSON.parse(primary!).state.clips).toBe(1);
+  expect(previous).toBe(before[0]);
+});
+
+test('a bad or oversized file cannot replace a live game', async ({ page }) => {
+  await button(page, 'More actions').click();
+  await button(page, 'Import save').click();
+  const file = page.getByLabel('Choose backup file');
+  await file.setInputFiles({ name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from('e30=') });
+  await expect(page.getByRole('status')).toContainText('Missing or invalid clips.');
+  await button(page, 'Import').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await file.setInputFiles({ name: 'large.txt', mimeType: 'text/plain', buffer: Buffer.alloc(MAX_BACKUP_BYTES + 1) });
+  await expect(page.getByRole('status')).toContainText('8 MiB');
+  await expect(button(page, 'Import')).toBeDisabled();
+  await button(page, 'Cancel').click();
+  await expect(page.locator('.header-clip-number')).toHaveText('1');
+});
+
+test('a delayed file read cannot override a newer paste', async ({ page }) => {
+  await page.evaluate(() => {
+    File.prototype.text = () => new Promise(resolve => {
+      window.addEventListener('finish-read', () => resolve('e30='), { once: true });
+    });
+  });
+  await button(page, 'More actions').click();
+  await button(page, 'Import save').click();
+  await page.getByLabel('Choose backup file').setInputFiles({
+    name: 'slow.txt', mimeType: 'text/plain', buffer: Buffer.from('e30='),
+  });
+  const text = page.getByRole('textbox', { name: 'Save string', exact: true });
+  await text.fill('pasted');
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-read')));
+  await expect(text).toHaveValue('pasted');
+});

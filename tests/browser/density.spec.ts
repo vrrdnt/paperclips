@@ -34,7 +34,11 @@ test('keyboard selection persists, applies on first render, and preserves game a
   });
   await page.locator('[data-header-actions]').focus();
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  for (const name of ['Export save', 'Download backup', 'Import save', 'Changelog', 'Reset game']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
   const select = page.getByRole('combobox', { name: 'Interface density', exact: true });
   await expect(select).toBeFocused();
   await page.keyboard.press('Space');
