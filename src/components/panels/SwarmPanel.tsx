@@ -33,6 +33,7 @@ export function SwarmPanel({ snap: s }: Props) {
   const showSlider = !(s.dismantle >= 2 && s.endTimer2 >= 150);
   const showGiftInfo = !(s.dismantle >= 2 && s.endTimer2 >= 50);
   const showRecoveryControls = !(s.dismantle >= 2 && s.endTimer2 >= 100);
+  const splitDigits = s.sliderPos % 2 === 0 ? 0 : 1;
   const isActive = s.swarmStatus === 0;
   const isBored = s.swarmStatus === 3;
   const isDisorg = s.swarmStatus === 5;
@@ -66,8 +67,11 @@ export function SwarmPanel({ snap: s }: Props) {
               min={0}
               max={200}
               value={s.sliderPos}
-              mobileMode="range"
               aria-label={tr("swarmPanel.swarmWorkVsThinkBalance")}
+              aria-valuetext={tr('swarmPanel.focusSplit', {
+                work: formatWithCommas(100 - s.sliderPos / 2, splitDigits),
+                think: formatWithCommas(s.sliderPos / 2, splitDigits),
+              })}
               onInput={v => { game.act(setSlider, v); }}
             />
           </div>

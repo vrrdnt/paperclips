@@ -45,7 +45,6 @@
 @media (pointer: coarse), (max-width: 767px) {
   :root[data-density="compact"] {
     --density-button-padding: 4px 8px;
-    --density-stepper-basis: 40px;
   }
 }
 

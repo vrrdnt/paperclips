@@ -35,6 +35,7 @@ for (const density of ['auto', 'compact', 'comfortable']) {
         const control = page.getByRole('slider', { name: 'Swarm work vs think balance' });
         await expect(page.getByText(`${swarm} focus`, { exact: true })).toBeVisible();
         await expect(control).toHaveValue('80');
+        await expect(control).toHaveAttribute('aria-valuetext', 'Work 60%, Think 40%');
         await expect(page.locator('.swarm-balance .slider-mobile-control')).toHaveCount(0);
         const box = await control.boundingBox();
         if (touch || density === 'comfortable') expect(box!.height).toBeGreaterThanOrEqual(density === 'compact' ? 40 : 48);
@@ -42,6 +43,7 @@ for (const density of ['auto', 'compact', 'comfortable']) {
         await page.keyboard.press('ArrowRight');
         await expect(control).toHaveCSS('outline-style', 'solid');
         await expect(control).toHaveValue('81');
+        await expect(control).toHaveAttribute('aria-valuetext', 'Work 59.5%, Think 40.5%');
         expect(await balance(page)).toBe(81);
         await page.keyboard.press('Home');
         await expect(control).toHaveValue('0');

@@ -1,6 +1,8 @@
 import { tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
-import { useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
+import { useId, useRef, useState } from 'react';
+import { parseBatchAmount } from '../../browser/numericInput';
+import { useSelectOnTap } from '../../hooks/useSelectOnTap';
 import { Cpu, Brain, Lightbulb } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
@@ -13,19 +15,12 @@ interface Props { snap: DisplaySnapshot; }
 
 const COMPUTE_BATCH_THRESHOLD = 100;
 
-function parseBatchAmount(value: string): number | null {
-  const cleaned = value.replace(/[,\s]/g, '');
-  if (!/^\d+$/.test(cleaned)) return null;
-  const parsed = Number(cleaned);
-  if (!Number.isFinite(parsed) || parsed <= 0) return null;
-  return Math.floor(parsed);
-}
-
 export function ComputingPanel({ snap: s }: Props) {
   useLocale();
   const [batchAmount, setBatchAmount] = useState('');
   const batchInputRef = useRef<HTMLInputElement | null>(null);
-  const batchTouchRef = useRef({ active: false, x: 0, y: 0, moved: false });
+  const selectOnTap = useSelectOnTap();
+  const batchErrorId = useId();
 
   if (!s.compFlag) return null;
   if (s.dismantle >= 7) return null;
@@ -38,38 +33,7 @@ export function ComputingPanel({ snap: s }: Props) {
   const showBatchAllocation = allocationAvailable > COMPUTE_BATCH_THRESHOLD;
   const parsedBatchAmount = parseBatchAmount(batchAmount);
   const batchAmountValid = parsedBatchAmount !== null && parsedBatchAmount <= allocationAvailable;
-
-  function handleBatchAmountChange(e: ChangeEvent<HTMLInputElement>) {
-    setBatchAmount(e.target.value.replace(/[^\d,\s]/g, ''));
-  }
-
-  function handleBatchPointerDown(e: PointerEvent<HTMLInputElement>) {
-    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-    batchTouchRef.current = { active: true, x: e.clientX, y: e.clientY, moved: false };
-    e.preventDefault();
-  }
-
-  function handleBatchPointerMove(e: PointerEvent<HTMLInputElement>) {
-    const touch = batchTouchRef.current;
-    if (!touch.active) return;
-    if (Math.abs(e.clientX - touch.x) > 8 || Math.abs(e.clientY - touch.y) > 8) {
-      touch.moved = true;
-    }
-  }
-
-  function handleBatchPointerUp(e: PointerEvent<HTMLInputElement>) {
-    const touch = batchTouchRef.current;
-    if (!touch.active) return;
-    e.preventDefault();
-    batchTouchRef.current = { active: false, x: 0, y: 0, moved: false };
-    if (touch.moved) return;
-    batchInputRef.current?.focus();
-    batchInputRef.current?.select();
-  }
-
-  function handleBatchPointerCancel() {
-    batchTouchRef.current = { active: false, x: 0, y: 0, moved: false };
-  }
+  const batchError = !!batchAmount.trim() && !batchAmountValid;
 
   function applyBatch(target: 'processors' | 'memory') {
     if (!batchAmountValid || parsedBatchAmount === null) return;
@@ -141,14 +105,16 @@ export function ComputingPanel({ snap: s }: Props) {
               value={batchAmount}
               placeholder={tr("computingPanel.amount")}
               aria-label={tr("computingPanel.batchAllocationAmount")}
-              onChange={handleBatchAmountChange}
-              onPointerDown={handleBatchPointerDown}
-              onPointerMove={handleBatchPointerMove}
-              onPointerUp={handleBatchPointerUp}
-              onPointerCancel={handleBatchPointerCancel}
+              aria-invalid={batchError}
+              aria-describedby={batchError ? batchErrorId : undefined}
+              onChange={event => setBatchAmount(event.currentTarget.value)}
+              {...selectOnTap}
             />
             <Btn onClick={() => setBatchAmount(String(Math.floor(allocationAvailable)))}>{tr("computingPanel.max2")}</Btn>
           </div>
+          {batchError && <span id={batchErrorId} className="amount-error">
+            {tr('computingPanel.invalidBatch', { max: formatWithCommas(Math.floor(allocationAvailable)) })}
+          </span>}
           <div className={showProcessorDisplay ? 'compute-batch-actions' : 'compute-batch-actions is-single'}>
             {showProcessorDisplay && (
               <Btn onClick={() => applyBatch('processors')} disabled={!batchAmountValid}>

@@ -74,8 +74,9 @@ export function raisePrice(s: GameState): void {
 }
 
 export function setPrice(s: GameState, price: number): void {
-  const next = Math.max(MIN_CLIP_PRICE, price);
-  s.margin = Math.round(next * 100) / 100;
+  const cents = Math.round(price * 100);
+  if (!Number.isFinite(cents)) return;
+  s.margin = Math.max(MIN_CLIP_PRICE, cents / 100);
 }
 
 export function buyAds(s: GameState): void {

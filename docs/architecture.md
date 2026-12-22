@@ -74,7 +74,12 @@ drone and probe swarms. Its two-tone track, center mark, and favored-side label
 show the existing 0–200 focus setting without changing its gameplay meaning.
 The track and focus colors use semantic palette tokens to follow the active theme.
 Touch targets follow density, and native keyboard range controls remain available.
-The price control retains its existing mobile readout and step buttons.
+The price control retains its mobile readout and step buttons. Editing a
+price keeps sales at the existing rate until Enter or focus loss. Escape
+discards the draft. The field accepts either a point or a comma for cents.
+Batch allocation requires a positive whole number within the displayed budget.
+These inputs share tap selection and reject malformed groups before spending.
+Both native range controls report their current units to screen readers.
 
 `src/browser/density.ts` owns the independent `paperclips.density` preference
 (`auto`, `compact`, or `comfortable`). It initializes the root `data-density`
@@ -183,7 +188,9 @@ so a stale or repeated click cannot charge twice. Keep confirmation dialogs in
 the UI before sending a command.
 
 Snapshots copy nested mutable data and reuse unchanged subtrees. Treat them as
-read-only. Chart history is sampled separately at 100 ms, so extra command
+read-only. The frame includes the layout revision and offline progress so a
+restored game mounts once with the right controls. Chart history is sampled
+separately at 100 ms, so extra command
 publications do not change chart speed. Logs retain their newest 500 entries.
 The combat canvas reads the live battle without changing it. The Fleet tab
 cancels its animation loop while hidden, draws on return and palette changes,

@@ -333,24 +333,13 @@ input[type="range"].price-slider::-moz-range-thumb {
   border: 1px solid var(--border2);
 }
 
+.price-controls:has(.slider-mobile-control) { align-items: flex-start; }
 .slider-mobile-control {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   width: 100%;
   touch-action: pan-y;
 }
 
-.slider-mobile-control .btn {
-  flex: 0 0 var(--density-stepper-basis, 42px);
-  min-width: 42px;
-}
-
 .slider-mobile-value {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 40px;
   padding: 0 10px;
   color: var(--text);
@@ -383,6 +372,13 @@ input[type="range"].price-slider::-moz-range-thumb {
   box-shadow: inset 0 1px 3px rgba(var(--shadow-rgb),0.45), 0 0 0 1px rgba(var(--slider-focus-rgb),0.45);
 }
 
-.slider-mobile-control.is-readout .slider-mobile-value {
-  min-height: 36px;
+.amount-error:not([hidden]) {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--mobile-label-size, 12px);
+  line-height: 1.4;
+  color: var(--danger);
+}
+.compute-batch-input[aria-invalid="true"], .slider-mobile-value-input[aria-invalid="true"] {
+  border-color: var(--danger);
 }

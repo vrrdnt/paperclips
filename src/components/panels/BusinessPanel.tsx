@@ -3,7 +3,7 @@ import { useLocale } from '../../i18n/react';
 import { DollarSign, TrendingUp, Paperclip } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { Sparkline } from '../ui/Sparkline';
-import { Slider } from '../ui/Slider';
+import { PriceSlider } from '../ui/Slider';
 import { Btn } from '../ui/Btn';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
@@ -141,21 +141,19 @@ export function BusinessPanel({ snap: s, histories }: Props) {
             <span className="stat-label">{tr("businessPanel.pricePerClip")}</span>
             <span className="stat-value">${price}</span>
           </div>
-          <div className="row">
+          <div className="row price-controls">
             <Btn holdRepeat onClick={() => { game.act(lowerPrice); }} disabled={s.margin <= MIN_CLIP_PRICE}
               aria-label={tr('businessPanel.decreasePrice')}>−</Btn>
-            <div style={{ flex: 1 }}>
-              <Slider
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <PriceSlider
                 className="price-slider"
                 min={MIN_CLIP_PRICE}
                 max={Math.max(PRICE_SLIDER_MAX, s.margin)}
                 step={0.01}
                 value={s.margin}
                 fill
-                mobileMode="readout"
-                allowAboveMax
-                valueLabel={price}
                 aria-label={tr("businessPanel.pricePerClip")}
+                aria-valuetext={`$${price}`}
                 onInput={v => { game.act(setPrice, v); }}
               />
             </div>
