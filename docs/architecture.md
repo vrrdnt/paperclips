@@ -23,6 +23,7 @@ rewards, production, project discovery, or elapsed game time.
 | `src/game/persistence.ts` | Browser storage, backup recovery and explicit failure results |
 | `src/store/` | Independent display snapshots and bounded chart histories |
 | `src/hooks/useGameRuntime.ts` | Browser timers and lifecycle listeners, with cleanup |
+| `src/hooks/useSectionNavigation.ts` | Section selection, remembered scroll positions and keyboard focus on resize |
 | `src/components/GameHeader.tsx`, `GameLayout.tsx` | Save/menu UI and phase-dependent panel placement |
 | `src/i18n/` | Deferred messages, English fallback catalogs, locale preferences and display formatting |
 
@@ -39,14 +40,17 @@ it exposes unlocked Production, Computing, Projects, Strategy and Fleet tabs;
 hidden panels stay mounted and the runtime keeps stepping. `PanelSlot` skips
 intermediate display frames in inactive tabs. Chart histories are sampled above
 the slot and passed in as props so a returning panel immediately shows current
-data without losing input drafts. Wider layouts show
-two columns through 999 pixels and three columns from 1000 pixels. Wire
-production and exploration have separate presentation components with the
-existing calculations unchanged.
+data without losing input drafts. Tablets place Investments or Power under
+production so adding projects and starting tournaments leave those controls
+in place. At 1000 pixels the layout expands to three columns with Investments
+or Power below Strategy. CSS moves the panels without remounting them.
 
-The selected section and scroll offsets live only in the layout component.
-The existing game-revision key resets them after imports and new runs; removed
-sections fall back to Production. `PanelVisibility` cancels held buttons in
+`useSectionNavigation` keeps the selected section and scroll offsets in
+memory. When a resize introduces tabs, it selects the section containing
+keyboard focus before hiding the other panels. A focused control stays clear
+of the header and tabs. Otherwise the section reopens at its saved offset.
+Imports and new runs reset these offsets. Removing the active section
+returns the player to Production. `PanelVisibility` cancels held buttons in
 hidden sections. A held button watches only its initiating pointer. Releasing
 after a repeat suppresses the browser's final click. Moving off the control,
 scrolling it away, losing window focus, hiding or freezing the page and
@@ -104,11 +108,14 @@ artifact tabs, filtering, and map cells retain their existing touch sizing.
 Unaffordable controls use dark flat fills, dashed borders, and readable muted
 labels. Their native disabled actions and purchase eligibility remain unchanged.
 
-Work/Think keeps a native range slider on both fine and coarse pointers, for both
-drone and probe swarms. Its two-tone track, center mark, and favored-side label
-show the existing 0–200 focus setting without changing its gameplay meaning.
-The track and focus colors use semantic palette tokens to follow the active theme.
-Touch targets follow density, and native keyboard range controls remain available.
+Both swarms use a native Work/Think slider. Each unit of its 0–200 range
+shifts half a percentage point between work and thinking. The instrument
+follows the control without an animation timer. `swarmForecast` shares the
+simulation's status, payout and rate calculations. The estimate assumes the
+current population and focus hold. It includes the extra tick to release
+a completed gift. When generation stops, accumulated progress stays visible.
+Recovery commands check the flags again before charging.
+
 The price control retains its mobile readout and step buttons. Editing a
 price keeps sales at the existing rate until Enter or focus loss. Escape
 discards the draft. The field accepts either a point or a comma for cents.

@@ -120,7 +120,7 @@
   .app-wrap { padding-top: 8px; gap: var(--density-panel-gap, 8px); }
   .app-body { display: flex; flex-direction: column; }
   .app-body { gap: var(--density-panel-gap, 8px); }
-  .app-body > .col-left, .app-body > .col-center, .app-body > .col-right { display: contents; }
+  .app-body :is(.col-left, .col-center, .col-right, .col-resources) { display: contents; }
   .app-body .section-card { width: 100%; }
   .has-section-tabs { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .section-tabs {

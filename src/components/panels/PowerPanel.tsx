@@ -12,8 +12,6 @@ interface Props { snap: DisplaySnapshot; }
 
 export function PowerPanel({ snap: s }: Props) {
   useLocale();
-  // Power is a terrestrial concern: shown once the grid is online, gone once probes take over in space.
-  if (!s.projectFlags[127] || s.spaceFlag === 1) return null;
 
   const production  = s.farmLevel * s.farmRate * activeArtifactMultiplier(s, A.OSCILLONS_ANTI_SUN);
   const factoryDraw = s.factoryLevel * s.factoryPowerRate;

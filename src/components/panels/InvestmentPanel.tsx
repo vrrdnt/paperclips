@@ -91,7 +91,6 @@ const Transfer = memo(function Transfer({ kind, credit, bonus }: ReturnType<type
 
 export function InvestmentPanel({ snap: s, portfolioHistory }: Props) {
   useLocale();
-  if (!s.investmentEngineFlag || !s.humanFlag) return null;
   return <SectionCard className="investment-panel" titleKey="investmentPanel.investments" icon={<BarChart2 size={14} />}>
     <Portfolio stocks={s.stocks} bankroll={s.bankroll} history={portfolioHistory} />
     <EngineControls investLevel={s.investLevel} investUpgradeCost={s.investUpgradeCost}

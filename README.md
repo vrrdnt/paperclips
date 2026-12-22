@@ -13,9 +13,11 @@ credited to their creators below.
 - Phones below 768 CSS px show one unlocked section at a time: Production,
   Computing, Projects, Strategy, and eventually Fleet. Tabs appear as content
   unlocks and remember each section's scroll position during the session.
-- Wider screens use two columns at 768–999 px and three columns from 1000 px.
-  Switching sections leaves production, tournaments, and combat running.
-- The framed terminal log shows the latest three entries. Select it to open
+  Production, tournaments, and combat keep running when you switch tabs.
+- At 768–999 px, Investments or Power sit below production, beside the research
+  and strategy panels. From 1000 px, the game uses three columns. When the
+  window narrows to tabs, the section with keyboard focus stays open.
+- The framed terminal log shows the latest three lines. Select it to open
   retained history (up to 500 entries). Artifacts open as a scrollable collection
   with a separate World map tab and a name/effect filter when more than eight
   items are available.

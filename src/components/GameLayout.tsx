@@ -1,6 +1,7 @@
 import { tr } from '../i18n';
 import { useLocale } from '../i18n/react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
+import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { SectionTabs, type Section } from './SectionTabs';
 import { getActiveProjects } from '../game/projects';
 import { PanelVisibility } from './ui/PanelVisibility';
@@ -41,13 +42,6 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const reveals = useLayoutReveals();
   // A direct subscription inside a panel would bypass the hidden slot.
   const histories = useGameStore(store => store.histories);
-  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
-  const [selected, setSelected] = useState<Section>('Production');
-  const scrollPositions = useRef<Partial<Record<Section, number>>>({});
-  const previous = useRef({ mobile, selected });
-  const tabRefs = useRef<Partial<Record<Section, HTMLButtonElement | null>>>({});
-  const navRef = useRef<HTMLElement>(null);
-  const [navigationHeight, setNavigationHeight] = useState(60);
   const postHuman = s.humanFlag === 0;
   const space = s.spaceFlag === 1;
   const computing = !!s.compFlag && s.dismantle < 7;
@@ -55,6 +49,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const swarm = !!s.swarmFlag && !(s.dismantle >= 2 && s.endTimer2 >= 150);
   const strategy = !!s.strategyEngineFlag && s.dismantle < 4;
   const investment = !!s.investmentEngineFlag && !!s.humanFlag;
+  const power = !!s.projectFlags[127] && !space;
   const exploration = space && !(s.dismantle >= 1 && s.endTimer1 >= 150);
   const design = space && (s.dismantle < 1 || s.endTimer1 < 50 || (s.projectFlags[121] === 1 && s.endTimer1 < 100));
   const combat = !!s.battleFlag && !(s.dismantle >= 1 && s.endTimer1 >= 190);
@@ -70,9 +65,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     if (hasFleet) tabs.push('Fleet');
     return tabs;
   }, [hasComputing, hasProjects, hasStrategy, hasFleet]);
-  const active = sections.includes(selected) ? selected : 'Production';
-  if (selected !== active) setSelected(active);
-  const hasTabs = sections.length > 1;
+  const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } = useSectionNavigation(sections);
   // Selection only needs the shared project lists, flags and map position.
   // Affordability still follows every frame, even on a hidden Projects tab.
   const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU } = s;
@@ -88,50 +81,6 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     setSeenProjectIds(new Set([...seenProjectIds, ...unseen.map(project => project.id)]));
   }
 
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const measure = () => setNavigationHeight(nav.getBoundingClientRect().height);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [mobile, hasTabs]);
-
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
-
-  useEffect(() => {
-    const query = window.matchMedia('(max-width: 767px)');
-    const change = () => setMobile(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
-  }, []);
-  useLayoutEffect(() => {
-    if (previous.current.selected !== active && !tabRefs.current[previous.current.selected]) {
-      tabRefs.current[active]?.focus({ preventScroll: true });
-    }
-    if (mobile && (previous.current.selected !== active || !previous.current.mobile)) {
-      window.scrollTo(0, scrollPositions.current[active] ?? 0);
-    }
-    previous.current = { mobile, selected: active };
-  }, [active, mobile]);
-  useEffect(() => {
-    if (!mobile) return;
-    const remember = () => {
-      // A taller column layout may clamp scroll before React handles the media change.
-      // Do not overwrite the section's phone position with that desktop scroll event.
-      if (window.matchMedia('(max-width: 767px)').matches) scrollPositions.current[active] = window.scrollY;
-    };
-    window.addEventListener('scroll', remember, { passive: true });
-    return () => window.removeEventListener('scroll', remember);
-  }, [active, mobile]);
-
-  const select = useCallback((section: Section) => {
-    if (section === active) return;
-    scrollPositions.current[active] = window.scrollY;
-    setSelected(section);
-  }, [active]);
-
   function panel(section: Section, node: ReactNode, key: string) {
     // Unlocking and dismantling add/remove sections even when another tab
     // is active. Mount their first frame so project reveals stay in sync.
@@ -143,7 +92,6 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const explorationPanel = panel('Fleet', <SpaceExplorationPanel snap={s} />, 'exploration');
   const designPanel = panel('Fleet', <ProbeDesignPanel snap={s} />, 'design');
   const swarmPanel = panel('Computing', <SwarmPanel snap={s} />, 'swarm');
-  const powerPanel = panel('Production', <PowerPanel snap={s} />, 'power');
   const combatPanel = combat && panel('Fleet', <CombatPanel
     report={s.battleReport}
     hasDrifters={s.drifterCount > 0}
@@ -155,19 +103,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
 
   return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
-      onFocusCapture={event => {
-        const target = event.target;
-        if (!target.matches(':focus-visible') || target.closest('dialog, .section-tabs') ||
-            target.id === 'game-section-panel') return;
-        // Native Tab scrolling can leave a control behind a sticky header
-        // or the bottom tabs. Use live bounds for density and wrapped labels.
-        const top = (document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0) + 6;
-        const bottom = (navRef.current?.getBoundingClientRect().top ?? window.innerHeight) - 6;
-        const bounds = target.getBoundingClientRect();
-        if (bounds.height > bottom - top) return;
-        if (bounds.top < top) window.scrollBy(0, Math.floor(bounds.top - top));
-        else if (bounds.bottom > bottom) window.scrollBy(0, Math.ceil(bounds.bottom - bottom));
-      }}
+      onFocusCapture={onFocusCapture}
       style={mobile && hasTabs ? { paddingBottom: navigationHeight + 15 } : undefined}>
       <div className="app-console"><Console readouts={s.readouts} /></div>
       {mobile && hasTabs && <SectionTabs sections={sections} active={active} navRef={navRef} tabRefs={tabRefs}
@@ -182,20 +118,24 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
           {businessPanel}
           {postHuman ? <>{wirePanel}{space && <>{explorationPanel}{designPanel}</>}</> : panel('Production', <ManufacturingPanel snap={s} />, 'manufacturing')}
         </div>
-        <div className="col-center">
-          {panel('Computing', <ComputingPanel snap={s} />, 'computing')}
-          {postHuman && swarmPanel}
-          {panel('Computing', <QuantumPanel snap={s} />, 'quantum')}
-          {panel('Projects', <ProjectsPanel snap={s} projects={projects} />, 'projects')}
+        <div className="research-columns">
+          <div className="col-center">
+            {panel('Computing', <ComputingPanel snap={s} />, 'computing')}
+            {postHuman && swarmPanel}
+            {panel('Computing', <QuantumPanel snap={s} />, 'quantum')}
+            {panel('Projects', <ProjectsPanel snap={s} projects={projects} />, 'projects')}
+          </div>
+          <div className="col-right">
+            {hasTabs && !mobile && workshop}
+            {panel('Strategy', <StrategyPanel snap={s} />, 'strategy')}
+            {!postHuman && <>{wirePanel}{explorationPanel}{designPanel}{swarmPanel}</>}
+            {(!postHuman || space) && combatPanel}
+          </div>
         </div>
-        <div className="col-right">
-          {hasTabs && !mobile && workshop}
-          {panel('Strategy', <StrategyPanel snap={s} />, 'strategy')}
-          {!postHuman && <>{panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio} />, 'investment')}{wirePanel}{explorationPanel}{designPanel}</>}
-          {(!postHuman || !space) && powerPanel}
-          {!postHuman && swarmPanel}
-          {(!postHuman || space) && combatPanel}
-        </div>
+        {(investment || power) && <div className="col-resources">
+          {investment && panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio} />, 'investment')}
+          {power && panel('Production', <PowerPanel snap={s} />, 'power')}
+        </div>}
       </main>
 
         <footer style={{ textAlign: 'center', padding: '16px 0 4px', fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>{tr("gameLayout.basedOn")}{' '}
