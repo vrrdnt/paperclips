@@ -257,6 +257,21 @@ describe('offline lifecycle', () => {
     expect(reloaded.state.ticks).toBe(ticks);
   });
 
+  it('retains the pause time when a suspended reconciliation receives another save event', () => {
+    let clock = 0;
+    const { runtime, create, saved, elapse } = harness(unlocked(), MONTH, () => clock += 2);
+    runtime.initialize();
+    expect(runtime.offlineProgress).not.toBeNull();
+    runtime.pause();
+    const partial = saved();
+    elapse(1500);
+    runtime.save();
+    expect(saved().savedAt).toBe(partial.savedAt);
+    const reopened = create();
+    reopened.initialize(); drain(reopened);
+    expect(reopened.state.ticks).toBe(partial.state.ticks + 150);
+  });
+
   it('saves only earned progress if closed partway through reconciliation', () => {
     let clock = 0;
     const { runtime, create, saved } = harness(unlocked(), MONTH, () => clock += 2);

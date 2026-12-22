@@ -89,6 +89,96 @@ describe('save validation and compatibility', () => {
 });
 
 describe('persistence failures', () => {
+  it('keeps a distinct recovery point when several events save the same checkpoint', () => {
+    const storage = memoryStorage();
+    const persistence = new GamePersistence(() => storage);
+    const state = makeInitialState(123);
+    persistence.save(state, 1000);
+    const first = storage.getItem(SAVE_KEY);
+    state.clips++;
+    persistence.save(state, 1000);
+    const second = storage.getItem(SAVE_KEY);
+    expect(second).not.toBe(first);
+    const write = storage.setItem;
+    let writes = 0;
+    storage.setItem = (key, value) => { writes++; write(key, value); };
+    expect(persistence.save(state, 1000).ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY) === first).toBe(true);
+    expect(writes).toBe(0);
+    expect(persistence.save(state, 1000, 'manual').ok).toBe(true);
+    expect(writes).toBe(1);
+    expect(storage.getItem(BACKUP_KEY)).toBe(first);
+    // A new timestamp still matters to offline progress.
+    expect(persistence.save(state, 1200).ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(second);
+    expect(JSON.parse(storage.getItem(SAVE_KEY)!).savedAt).toBe(1200);
+  });
+  it.each([false, true])('restores both checkpoints after a rejected primary write (backup present: %s)', hasBackup => {
+    const storage = memoryStorage();
+    const persistence = new GamePersistence(() => storage);
+    const state = makeInitialState(123);
+    if (hasBackup) persistence.save(state, 500);
+    persistence.save(state, 1000);
+    const before = [storage.getItem(SAVE_KEY), storage.getItem(BACKUP_KEY)];
+    const write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === SAVE_KEY) throw new Error('quota');
+      write(key, value);
+    };
+    state.clips++;
+    expect(persistence.save(state, 1500).ok).toBe(false);
+    expect(storage.getItem(SAVE_KEY)).toBe(before[0]);
+    expect(storage.getItem(BACKUP_KEY) === before[1]).toBe(true);
+    storage.setItem = write;
+    expect(persistence.save(state, 1500).ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(before[0]);
+  });
+  it('leaves another tab’s backup intact when a write fails during rotation', () => {
+    const storage = memoryStorage();
+    const persistence = new GamePersistence(() => storage);
+    const state = makeInitialState(123);
+    persistence.save(state, 1000);
+    const other = serializeSave({ ...state, clips: 24 }, 1200);
+    const write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === SAVE_KEY) {
+        write(BACKUP_KEY, other);
+        throw new Error('denied');
+      }
+      write(key, value);
+    };
+    expect(persistence.save(state, 1500).ok).toBe(false);
+    expect(storage.getItem(BACKUP_KEY)).toBe(other);
+  });
+  it.each([false, true])('keeps the game if the retired timestamp key is blocked (legacy: %s)', legacy => {
+    const storage = memoryStorage();
+    const read = storage.getItem;
+    const state = { ...makeInitialState(), clips: 345 };
+    storage.setItem(SAVE_KEY, legacy ? JSON.stringify(state) : serializeSave(state, 1000));
+    storage.getItem = key => {
+      if (key === 'upc_v2_saved_at') throw new Error('denied');
+      return read(key);
+    };
+    const loaded = new GamePersistence(() => storage).load();
+    expect(loaded.state.clips).toBe(345);
+    expect(loaded.savedAt).toBe(legacy ? 0 : 1000);
+  });
+  it('protects a backup that could not be checked on launch', () => {
+    const storage = memoryStorage();
+    storage.setItem(BACKUP_KEY, serializeSave({ ...makeInitialState(), clips: 345 }, 1000));
+    const read = storage.getItem;
+    storage.getItem = key => {
+      if (key === BACKUP_KEY) throw new Error('temporarily unavailable');
+      return read(key);
+    };
+    const persistence = new GamePersistence(() => storage);
+    const loaded = persistence.load();
+    expect(loaded.warning).toContain('unavailable');
+    storage.getItem = read;
+    expect(persistence.save(loaded.state, 2000).ok).toBe(false);
+    expect(storage.getItem(SAVE_KEY)).toBeNull();
+    expect(persistence.load().state.clips).toBe(345);
+  });
   it('refuses stale writes before touching either checkpoint, including an import or reset', () => {
     const storage = memoryStorage();
     const original = serializeSave({ ...makeInitialState(), clips: 99 }, 1000);

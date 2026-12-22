@@ -69,7 +69,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   }
 
   function handleSave() {
-    const result = game.save();
+    const result = game.save('manual');
     if (!result.ok) {
       setSaveConfirmed(false);
       window.alert(translate(result.detail ?? result.error));

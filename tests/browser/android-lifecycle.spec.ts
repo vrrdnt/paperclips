@@ -55,6 +55,22 @@ for (const [project, minutes] of [[0, 0], [220, 5], [221, 10], [222, 15]]) {
   });
 }
 
+test('hide, freeze and pagehide keep the preceding Android checkpoint recoverable', async ({ page }) => {
+  await load(page, 0, 'twa');
+  await page.clock.runFor(2500);
+  const previous = await page.evaluate(() => localStorage.getItem('upc_v2'));
+  await page.clock.runFor(500);
+  await visibility(page, 'hidden');
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('freeze'));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  const [primary, backup] = await page.evaluate(() =>
+    [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  expect(JSON.parse(primary!).state.ticks).toBe(JSON.parse(previous!).state.ticks + 50);
+  expect(backup === previous).toBe(true);
+});
+
 test('an Android browser tab continues while hidden without an offline project', async ({ page }) => {
   await load(page, 0, 'browser');
   const before = await state(page);

@@ -121,15 +121,15 @@ export class GameRuntime {
     return result;
   }
 
-  save(): SaveResult {
+  save(intent: 'auto' | 'manual' = 'auto'): SaveResult {
     const reset = this.completeReset();
     if (reset) return reset;
     const now = this.now();
     // Saving while hidden must not erase the start of the absence. During a
     // reconciliation save only earned progress; a reload discards unfinished work.
-    const checkpoint = this.offlineCycle ? now : this.paused ? this.pausedAt
+    const checkpoint = this.paused ? this.pausedAt : this.offlineCycle ? now
       : Math.min(this.lastActiveAt, this.engine.simulatedAt);
-    const result = this.persistence.save(this.state, checkpoint);
+    const result = this.persistence.save(this.state, checkpoint, intent);
     this.lastSavedAt = now;
     this.reportSaveError(result);
     return result;
@@ -161,7 +161,7 @@ export class GameRuntime {
 
   private replace(next: GameState, reason: 'manual' | 'prestige' = 'manual'): SaveResult {
     updateProjects(next);
-    const result = this.persistence.save(next, this.now(), true);
+    const result = this.persistence.save(next, this.now(), 'replace');
     if (result.ok || reason === 'prestige') this.install(next);
     if (!result.ok) this.reportSaveError(result);
     return result;

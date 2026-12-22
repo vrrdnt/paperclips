@@ -180,9 +180,14 @@ saves and are mapped to labels when rendered. See [localization](localization.md
 for contribution steps, fallback behavior, and validation commands.
 
 - `upc_v2` is a versioned envelope containing state and `savedAt` in one write.
-- `upc_v2_backup` retains the previous valid checkpoint.
+- `upc_v2_backup` retains the previous distinct valid checkpoint. Repeated
+  lifecycle events at the same saved state and time skip storage writes.
+  Manual saves still verify writability. If a new primary write fails after
+  rotating the backup, the runtime tries to restore the previous backup
+  while both records still match its writes.
 - Each tab compares the primary record with its last successful read or write
-  before updating either checkpoint. A mismatch blocks saving, importing and
+  before updating either checkpoint. When it has no valid primary it also
+  checks the fallback record. A mismatch blocks saving, importing and
   resetting in that tab. A warning offers an export of the in-memory run.
   This catches stale writers, but localStorage cannot lock simultaneous writes
   by two tabs between the comparison and the write.
