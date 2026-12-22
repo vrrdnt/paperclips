@@ -10,9 +10,11 @@ interface Props {
 
 const FLAT_EPSILON = 1e-9;
 
-export function Sparkline({ data, yMax, height = 32, invertTrend = false, valuePrefix = '' }: Props) {
+export function Sparkline({ data: samples, yMax, height = 32, invertTrend = false, valuePrefix = '' }: Props) {
   const locale = useLocale();
-  if (data.length < 2) return <div style={{ width: '100%', height }} />;
+  if (samples.length === 0) return <div style={{ width: '100%', height }} />;
+  // Extend a single observation across the plot until the next sample arrives.
+  const data = samples.length === 1 ? [samples[0], samples[0]] : samples;
 
   const vw = 100;
   const dataMin = Math.min(...data);

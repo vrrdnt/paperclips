@@ -34,7 +34,7 @@ export function InvestmentPanel({ snap: s }: Props) {
         <span className="stat-label">{tr("investmentPanel.portfolio")}</span>
         <span className="stat-value-lg">${formatWithCommas(portfolio, 2)}</span>
       </div>
-      {h.portfolio.length >= 2 && (
+      {h.portfolio.length > 0 && (
         <div style={{ marginTop: 4, marginBottom: 4 }}>
           <Sparkline data={h.portfolio} height={38} valuePrefix="$" />
         </div>
