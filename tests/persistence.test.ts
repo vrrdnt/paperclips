@@ -30,6 +30,17 @@ describe('save validation and compatibility', () => {
     expect(source.projectFlags[1]).toBeUndefined();
     expect(result).not.toHaveProperty('unwanted');
   });
+  it('rejects non-numeric project keys and malformed battle rosters', () => {
+    const state = makeInitialState();
+    expect(() => hydrateGameState({ ...state, projectFlags: { constructor: 1 } })).toThrow(/project flags/i);
+    const ship = { x: 0, y: 0, vx: 0, vy: 0, alive: true, side: 'probe' };
+    const load = (probeShips: unknown[]) => hydrateGameState({
+      ...state, battles: [{ probeShips, drifterShips: [] }],
+    });
+    expect(() => load([{ ...ship, side: ['probe'] }])).toThrow(/ship/i);
+    expect(() => load(Array(201).fill(ship))).toThrow(/battle/i);
+    expect(load(Array(200).fill(ship)).battles[0].probeShips).toHaveLength(200);
+  });
   it('supports legacy unversioned Base64 exports and Unicode fields', () => {
     const source = loadFixture('06-phase3-space.json');
     source.threnodyDisplayTitle = 'Dürnstein — 星';
@@ -78,6 +89,28 @@ describe('save validation and compatibility', () => {
 });
 
 describe('persistence failures', () => {
+  it.each([null, ''])('recovers a backup when the primary record is %j', raw => {
+    const storage = memoryStorage();
+    if (raw !== null) storage.setItem(SAVE_KEY, raw);
+    const previous = serializeSave({ ...makeInitialState(), clips: 123 }, 500);
+    storage.setItem(BACKUP_KEY, previous);
+    const persistence = new GamePersistence(() => storage);
+    const loaded = persistence.load();
+    expect(loaded.state.clips).toBe(123);
+    expect(loaded.savedAt).toBe(500);
+    expect(loaded.warning).toContain('Recovered');
+    expect(persistence.save(loaded.state, 1000).ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(previous);
+  });
+  it('protects a lone unreadable backup from autosaves', () => {
+    const storage = memoryStorage();
+    storage.setItem(BACKUP_KEY, '{broken');
+    const persistence = new GamePersistence(() => storage);
+    const loaded = persistence.load();
+    expect(persistence.save(loaded.state, 1000).ok).toBe(false);
+    expect(storage.getItem(SAVE_KEY)).toBeNull();
+    expect(storage.getItem(BACKUP_KEY)).toBe('{broken');
+  });
   it('recovers the previous valid checkpoint', () => {
     const storage = memoryStorage();
     const persistence = new GamePersistence(() => storage);

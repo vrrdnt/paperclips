@@ -1,5 +1,5 @@
 import { random } from '../random';
-import type { GameState, Battle, Ship } from '../state';
+import { MAX_SHIPS_PER_SIDE, type GameState, type Battle, type Ship } from '../state';
 import { A, effectiveProbeAttr } from '../artifacts';
 
 // ── Combat ────────────────────────────────────────────────────────────────
@@ -92,12 +92,10 @@ function createBattle(s: GameState): void {
   const clipProbes = Math.max(1, random(s) * s.probeCount);
   const territory = random(s) * s.availableMatter;
 
-  let leftShips = Math.ceil(clipProbes / 1_000_000);
-  if (leftShips > 200) leftShips = 200;
-  if (leftShips === 200 && random(s) < 0.5) leftShips = Math.ceil(random(s) * 175);
+  let leftShips = Math.min(MAX_SHIPS_PER_SIDE, Math.ceil(clipProbes / 1_000_000));
+  if (leftShips === MAX_SHIPS_PER_SIDE && random(s) < 0.5) leftShips = Math.ceil(random(s) * 175);
 
-  let rightShips = Math.ceil(drifterProbes / 1_000_000);
-  if (rightShips > 200) rightShips = 200;
+  const rightShips = Math.min(MAX_SHIPS_PER_SIDE, Math.ceil(drifterProbes / 1_000_000));
 
   s.battleId = (s.battleId || 0) + 1;
   const probeShips: Ship[] = [];

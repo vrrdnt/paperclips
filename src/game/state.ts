@@ -14,6 +14,8 @@ export interface Stock {
   val: number;
 }
 
+export const MAX_SHIPS_PER_SIDE = 200;
+
 export interface Battle {
   id: number;
   name: string;

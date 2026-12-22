@@ -1,6 +1,6 @@
 import { renderText } from '../i18n/core';
 import { message, type LocalizedText } from '../i18n/message';
-import { makeInitialState, type GameState } from './state';
+import { makeInitialState, MAX_SHIPS_PER_SIDE, type GameState } from './state';
 import { validStrategies } from './tournament';
 
 export class SaveFormatError extends Error {
@@ -44,7 +44,8 @@ export function validateSavedState(value: unknown): Partial<GameState> {
   for (const key of ['qChips', 'battleNameNumbers', 'incomeTracker', 'activeProjectIds', 'hiddenProjectIds']) {
     if (value[key] !== undefined && !numbers(value[key])) throw new SaveFormatError(message('save.invalidField', { field: key }));
   }
-  if (value.projectFlags !== undefined && (!object(value.projectFlags) || !Object.values(value.projectFlags).every(finite))) {
+  if (value.projectFlags !== undefined && (!object(value.projectFlags) ||
+      !Object.entries(value.projectFlags).every(([id, flag]) => /^\d+$/.test(id) && finite(flag)))) {
     throw new SaveFormatError(message('save.invalid.project.flags'));
   }
   if (value.stocks !== undefined) {
@@ -61,13 +62,17 @@ export function validateSavedState(value: unknown): Partial<GameState> {
     if (!Array.isArray(value.battles)) throw new SaveFormatError(message('save.invalid.battles'));
     for (const battle of value.battles) {
       if (!object(battle) || !Array.isArray(battle.probeShips) || !Array.isArray(battle.drifterShips)) throw new SaveFormatError(message('save.invalid.battle'));
+      if (battle.probeShips.length > MAX_SHIPS_PER_SIDE || battle.drifterShips.length > MAX_SHIPS_PER_SIDE) {
+        throw new SaveFormatError(message('save.invalid.battle'));
+      }
       optionalNumbers(battle, ['id', 'scale', 'unitSize', 'initialClipProbes', 'initialDrifterProbes', 'clipProbes', 'drifterProbes', 'territory', 'leftShips', 'rightShips', 'timer', 'battleClock', 'masterClock', 'endDelay', 'honor'], 'battle');
       if ((battle.name !== undefined && typeof battle.name !== 'string') ||
           (battle.over !== undefined && typeof battle.over !== 'boolean') ||
           (battle.honorApplied !== undefined && typeof battle.honorApplied !== 'boolean') ||
           (battle.result !== undefined && ![null, 'victory', 'defeat'].includes(battle.result as string | null))) throw new SaveFormatError(message('save.invalid.battle'));
       for (const ship of [...battle.probeShips, ...battle.drifterShips]) {
-        if (!object(ship) || !['x', 'y', 'vx', 'vy'].every(key => finite(ship[key])) || typeof ship.alive !== 'boolean' || !['probe', 'drifter'].includes(String(ship.side))) {
+        if (!object(ship) || !['x', 'y', 'vx', 'vy'].every(key => finite(ship[key])) ||
+            typeof ship.alive !== 'boolean' || (ship.side !== 'probe' && ship.side !== 'drifter')) {
           throw new SaveFormatError(message('save.invalid.battle.ship'));
         }
         optionalNumbers(ship, ['gx', 'gy', 'framesDead'], 'battle ship');
@@ -76,7 +81,9 @@ export function validateSavedState(value: unknown): Partial<GameState> {
   }
   if (value.currentTournament != null && !object(value.currentTournament)) throw new SaveFormatError(message('save.invalid.tournament'));
   if (![0, 1].includes(value.humanFlag as number)) throw new SaveFormatError(message('save.invalid.game.phase'));
-  if (value.investRisk !== undefined && !['low', 'med', 'hi'].includes(String(value.investRisk))) throw new SaveFormatError(message('save.invalid.investment.risk'));
+  if (value.investRisk !== undefined && value.investRisk !== 'low' && value.investRisk !== 'med' && value.investRisk !== 'hi') {
+    throw new SaveFormatError(message('save.invalid.investment.risk'));
+  }
   // Readouts are transient display data, reconstructed from progression on load.
   // Never import their strings or message objects into the live game.
   // Pick known properties; this also drops retired catchUpTicksRemaining debt.
