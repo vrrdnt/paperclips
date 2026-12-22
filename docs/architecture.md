@@ -13,7 +13,7 @@ rewards, production, project discovery, or elapsed game time.
 | `src/game/loop.ts` | Order and cadence of a single 10 ms game tick |
 | `src/game/systems/` | Computing, business, investments, space, combat, swarm, progression |
 | `src/game/actions.ts` | Player commands and affordability checks |
-| `src/game/projects.ts` | Project definitions, discovery, and purchase transactions |
+| `src/game/projects.ts`, `src/game/projectCatalog/` | Ordered project definitions, discovery, and purchase transactions |
 | `src/game/tournament.ts` | Tournament simulation, duration, rewards and automatic reruns |
 | `src/game/engine.ts` | Active-frame timing, bounded simulation batches and suspension detection |
 | `src/game/autonomy.ts`, `offline.ts` | Project horizons, bounded offline reconciliation and return reports |
@@ -246,7 +246,9 @@ the app and tests the production output.
    native validation. Browser viewport and lifecycle emulation cannot establish
    Android Back, gesture navigation, or keyboard behavior on a device.
 
-`projects.ts` remains a declarative catalog. Its size reflects the number of
-projects; avoid splitting it into abstractions that hide individual costs and
-effects. Browser-specific concerns belong outside `src/game` except for the
-injected persistence adapter.
+`projects.ts` assembles the catalog in discovery order. Each module under
+`projectCatalog/` keeps a contiguous group of definitions, with triggers,
+costs and effects together. The same order drives the UI, including restores
+from saves whose active IDs were inserted in a different sequence. Keep IDs
+unique and stable across releases. Browser-specific concerns belong outside
+`src/game` except for the injected persistence adapter.

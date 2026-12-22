@@ -1,12 +1,22 @@
 import { renderText } from '../src/i18n/core';
 import { describe, expect, it } from 'vitest';
 import { makeInitialState } from '../src/game/state';
-import { getActiveProjects, purchaseProject, updateProjects, PROJECT_BY_ID } from '../src/game/projects';
+import { ALL_PROJECTS, getActiveProjects, purchaseProject, updateProjects, PROJECT_BY_ID } from '../src/game/projects';
 import { clipClick } from '../src/game/actions';
 import { tick } from '../src/game/loop';
 import { loadFixture } from './fixtures';
 
 describe('project transactions', () => {
+  it('indexes each catalog entry exactly once and keeps selection in discovery order', () => {
+    expect(PROJECT_BY_ID.size).toBe(ALL_PROJECTS.length);
+    for (const project of ALL_PROJECTS) {
+      expect(PROJECT_BY_ID.get(project.id)).toBe(project);
+    }
+    const state = makeInitialState();
+    state.activeProjectIds = ALL_PROJECTS.map(project => project.id).reverse();
+    expect(getActiveProjects(state)).toEqual(ALL_PROJECTS);
+  });
+
   it('charges once for a one-time project even with repeated clicks', () => {
     const state = Object.assign(makeInitialState(), { projectsFlag: 1, clipmakerLevel: 1, operations: 750, standardOps: 750 });
     expect(purchaseProject(state, 1)).toBe(true);
