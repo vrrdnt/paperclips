@@ -11,12 +11,39 @@ function mimeType(response) {
   return response?.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
 }
 
+function usableAsset(path, response) {
+  if (response?.status !== 200 || response.redirected) return false;
+  const type = mimeType(response);
+  if (path.endsWith('.js')) return type === 'text/javascript' || type === 'application/javascript';
+  if (path.endsWith('.css')) return type === 'text/css';
+  return type !== 'text/html';
+}
+
+async function reusableAsset(previous, path) {
+  if (!previous || !path.startsWith('/assets/') || !integrity[path]) return;
+  try {
+    const response = await caches.match(path, { cacheName: previous, ignoreVary: true });
+    if (!usableAsset(path, response) || response.url !== self.location.origin + path) return;
+    // Check the actual bytes against the incoming build, even for an identical URL.
+    const hash = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+    if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity[path]) return response;
+  } catch {
+    // An unreadable old cache is a miss. Fetch a fresh, integrity-checked copy.
+  }
+}
+
 async function installShell() {
   const cache = await caches.open(CACHE_NAME);
   try {
-    await cache.addAll(files.map(path => new Request(path, {
+    const previous = (await caches.keys()).find(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME);
+    const copies = await Promise.all(files.map(path => reusableAsset(previous, path)));
+    const missing = files.filter((_, index) => !copies[index]);
+    await cache.addAll(missing.map(path => new Request(path, {
       cache: 'reload', redirect: 'error', integrity: integrity[path] ?? '',
     })));
+    for (const [index, response] of copies.entries()) {
+      if (response) await cache.put(files[index], response);
+    }
     const document = await cache.match('/', { ignoreVary: true });
     // The host can add markup, but the document must still load this build.
     const html = await document?.text();
@@ -27,12 +54,7 @@ async function installShell() {
     // Correct bytes with the wrong MIME type can still fail to load.
     for (const path of files.filter(path => path.startsWith('/assets/'))) {
       const response = await cache.match(path, { ignoreVary: true });
-      const type = mimeType(response);
-      if (!response || type === 'text/html'
-        || (path.endsWith('.js') && type !== 'text/javascript' && type !== 'application/javascript')
-        || (path.endsWith('.css') && type !== 'text/css')) {
-        throw new Error('Invalid offline asset');
-      }
+      if (!usableAsset(path, response)) throw new Error('Invalid offline asset');
     }
   } catch (error) {
     await caches.delete(CACHE_NAME);

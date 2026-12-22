@@ -371,10 +371,17 @@ short list of public app files. A change to the worker, HTML, filenames or
 public shell creates a separate cache revision. Keep the list limited to
 public assets needed offline.
 
-Each worker stages a separate shell. The browser verifies the integrity of
-bundles, fonts, icons and the manifest on installation. The worker checks
-that the HTML references the matching script and stylesheets and that the
-server supplied usable content types. A partial rollout leaves the previous
+Vite emits dependencies and locale catalogs separately from the game entry,
+which includes the commit ID. All three load together. A revision that only
+changes game code can reuse the existing dependencies, translations, styles
+and font.
+
+Each worker stages a separate shell. It copies a built asset from the previous
+cache only when the URL and response type are usable and the bytes match the
+new build's SHA-256 digest. Errors fall back to a fresh download. The browser
+verifies the integrity of downloaded bundles, fonts, icons and the manifest.
+The worker always requests fresh HTML and checks that it references the
+matching script and stylesheets. A partial rollout leaves the previous
 version running even if the server responds with a successful status code.
 
 After the first install, opening the game loads the active worker's document

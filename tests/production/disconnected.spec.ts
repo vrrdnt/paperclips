@@ -11,6 +11,14 @@ test('a cold start can export and restore a save after the origin shuts down', a
   try {
     await page.goto(root);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const preloads = await page.locator('link[rel="modulepreload"]').evaluateAll(links =>
+      links.map(link => (link as HTMLLinkElement).href));
+    expect(preloads).toEqual(expect.arrayContaining([
+      expect.stringContaining('/assets/vendor-'), expect.stringContaining('/assets/messages-'),
+    ]));
+    for (const url of preloads) {
+      expect(await page.evaluate(async url => !!await caches.match(url, { ignoreVary: true }), url), url).toBe(true);
+    }
     await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
     await page.getByRole('button', { name: 'Save game', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Game saved', exact: true })).toBeVisible();
