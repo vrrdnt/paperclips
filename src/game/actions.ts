@@ -4,6 +4,7 @@ import { GameState } from './state';
 import { displayMessage } from './messages';
 import { buyWire as autoBuyWire, MIN_CLIP_PRICE } from './systems/business';
 import { transferQuote } from './systems/investments';
+import { clampSwarmFocus, swarmStatus } from './systems/swarm';
 import { produceClips } from './production';
 import { nextEquipmentPrice } from './equipment';
 import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
@@ -300,7 +301,7 @@ export function increaseMaxTrust(s: GameState): void {
 }
 
 export function setSlider(s: GameState, val: number): void {
-  s.sliderPos = Math.max(0, Math.min(200, val));
+  if (Number.isFinite(val)) s.sliderPos = clampSwarmFocus(val);
 }
 
 // Artifact controls
@@ -384,7 +385,7 @@ export function batteryReboot(s: GameState): void {
 
 // ── Swarm ─────────────────────────────────────────────────────────────────
 export function entertainSwarm(s: GameState): void {
-  if (s.creativity < s.entertainCost) return;
+  if (swarmStatus(s) !== 3 || s.creativity < s.entertainCost) return;
   s.creativity -= s.entertainCost;
   s.entertainCost += 10000;
   s.boredomLevel = 0;
@@ -394,7 +395,7 @@ export function entertainSwarm(s: GameState): void {
 }
 
 export function synchSwarm(s: GameState): void {
-  if (s.yomi < s.synchCost) return;
+  if (swarmStatus(s) !== 5 || s.yomi < s.synchCost) return;
   s.yomi -= s.synchCost;
   s.disorgFlag = 0;
   s.disorgCounter = 0;

@@ -10,6 +10,7 @@ import { creativitySpeedForProcessors } from './systems/computing';
 import { PROBE_ATTRIBUTES, syncProbeDesign } from './probes';
 import { normalizeBattleQueue, normalizeBattleRuntime } from './systems/combat';
 import { MIN_CLIP_PRICE, REVENUE_WINDOW_SECONDS } from './systems/business';
+import { clampSwarmFocus } from './systems/swarm';
 
 type WholeLevelKey = 'factoryLevel' | 'harvesterLevel' | 'wireDroneLevel';
 type PartialSpawnKey = 'partialFactorySpawn' | 'partialHarvesterSpawn' | 'partialWireDroneSpawn';
@@ -137,6 +138,10 @@ export function hydrateGameState(input: unknown): GameState {
   // Legacy saves bypassed the controls' one-cent floor. Demand divides by
   // this price on the very first tick, including during offline progress.
   merged.margin = Math.max(MIN_CLIP_PRICE, merged.margin);
+  // A focus outside the control's range would reverse matter or wire flow.
+  merged.sliderPos = clampSwarmFocus(merged.sliderPos);
+  // Preserve a pending payout, but never reset to an already finished period.
+  if (merged.giftPeriod <= 0) merged.giftPeriod = initial.giftPeriod;
   merged.incomeTracker = merged.incomeTracker.slice(-REVENUE_WINDOW_SECONDS);
   merged.qChips = Array.from({ length: 10 }, (_, i) => merged.qChips[i] ?? 0);
   merged.nextQchip = Math.max(0, Math.min(10, Math.floor(merged.nextQchip)));

@@ -22,6 +22,95 @@ async function balance(page: Page) {
   });
 }
 
+async function publish(page: Page, fields: Record<string, unknown>) {
+  await page.evaluate(async fields => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    Object.assign(game.state, fields);
+    game.publish();
+  }, fields);
+}
+
+test('swarm gift estimate follows focus and artifacts without waiting for a tick', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await load(page, '06-phase3-space.json');
+  const panel = page.locator('.swarm-panel');
+  const control = panel.getByRole('slider');
+  const progress = panel.getByRole('meter', { name: 'Next swarm gift' });
+  await control.fill('50');
+  await expect(progress).toHaveAttribute('aria-valuenow', '36');
+  await expect(progress).toHaveAttribute('aria-valuetext', '36% complete. +3 in about 1m 56s');
+  await expect(panel.locator('.swarm-balance-work')).toHaveText('Work 75%');
+  await control.fill('100');
+  await expect(panel).toContainText('+6 in about 58s');
+  await publish(page, { activeArtifacts: ['true-lexicon'] });
+  await expect(panel).toContainText('+6 in about 10s');
+  await control.press('Home');
+  await expect(progress).toHaveAttribute('aria-valuetext', '36% complete. Gifts paused');
+  await expect(panel).toContainText('Move toward Think');
+  await expect(panel).not.toContainText('in about');
+  await publish(page, { giftCountdown: 0 });
+  await expect(progress).toHaveAttribute('aria-valuetext', '100% complete. +1 ready');
+});
+
+test('swarm recovery charges once and retires at the correct dismantling step', async ({ page }) => {
+  await load(page, '05-phase2-swarm.json');
+  const panel = page.locator('.swarm-panel');
+  await publish(page, { creativity: 50000, yomi: 25000, boredomFlag: 1, disorgFlag: 1 });
+  for (const name of ['Synchronize (5,000 yomi)', 'Entertain (10,000 creat)']) {
+    const action = panel.getByRole('button', { name, exact: true });
+    await expect(action).toBeEnabled();
+    await action.evaluate(button => {
+      // Two queued activations from the same rendering of the control.
+      (button as HTMLButtonElement).click();
+      (button as HTMLButtonElement).click();
+    });
+    await expect(action).toHaveCount(0);
+  }
+  expect(await page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const { yomi, creativity, entertainCost } = (await import(path)).game.state;
+    return { yomi, creativity, entertainCost };
+  })).toEqual({ yomi: 20000, creativity: 40000, entertainCost: 20000 });
+  await expect(panel).toContainText('Active');
+  await publish(page, { dismantle: 2, endTimer2: 50, boredomFlag: 1 });
+  await expect(panel.getByRole('meter')).toHaveCount(0);
+  await expect(panel.getByRole('button')).toHaveText('Entertain (20,000 creat)');
+  await publish(page, { endTimer2: 100 });
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  await expect(panel.getByRole('slider')).toBeVisible();
+  await publish(page, { endTimer2: 150 });
+  await expect(panel).toHaveCount(0);
+});
+
+test('swarm labels and instrument fit a narrow translated phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => {
+    localStorage.setItem('paperclips.theme', 'amber');
+    localStorage.setItem('paperclips.locale', 'en-XA');
+  });
+  await load(page, '05-phase2-swarm.json', 'comfortable');
+  await page.locator('#section-tab-Computing').click();
+  const panel = page.locator('.swarm-panel');
+  const control = panel.getByRole('slider');
+  await expect(panel.locator('svg.swarm-relay')).toHaveAttribute('aria-hidden', 'true');
+  await publish(page, { harvesterLevel: 1e16, wireDroneLevel: 1e16 });
+  for (const position of ['0', '101', '200']) {
+    await control.fill(position);
+    expect(await panel.evaluate(el => {
+      const card = el.getBoundingClientRect();
+      // Inline amounts have no clientWidth in Firefox. Check each rendered line.
+      const lines = Array.from(el.querySelectorAll('div, span, strong, svg, input'))
+        .flatMap(child => Array.from(child.getClientRects()));
+      return el.scrollWidth === el.clientWidth &&
+        lines.every(line => line.left >= card.left && line.right <= card.right);
+    })).toBe(true);
+    await expect(control).toHaveValue(position);
+  }
+  expect(await page.evaluate(() => innerWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
 for (const density of ['auto', 'compact', 'comfortable']) {
   for (const [device, width, height, touch] of [
     ['phone', 320, 700, true], ['tablet', 1000, 768, true], ['desktop', 1280, 900, false],
