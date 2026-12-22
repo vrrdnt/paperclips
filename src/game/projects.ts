@@ -26,7 +26,10 @@ export const ALL_PROJECTS: Project[] = [
   ...disassemblyProjects,
 ];
 
-function canRevealProject(s: ProjectView, p: Project): boolean {
+type ProjectSelection = Pick<ProjectView,
+  'projectFlags' | 'activeProjectIds' | 'hiddenProjectIds' | 'prestigeU' | 'prestigeS'>;
+
+function canRevealProject(s: ProjectSelection, p: Project): boolean {
   // Mobile's last square cannot grant permanent ownership of the final
   // artifact via prestige, including saves with already-revealed exits.
   if (isFinalMapCell(s) && [147, 200, 201, 202, 203].includes(p.id)) return false;
@@ -53,7 +56,7 @@ export function updateProjects(s: GameState): void {
 export const PROJECT_BY_ID = new Map(ALL_PROJECTS.map(project => [project.id, project]));
 
 /** Selection is read-only; project discovery belongs to the engine. */
-export function getActiveProjects(s: ProjectView): Project[] {
+export function getActiveProjects(s: ProjectSelection): Project[] {
   return ALL_PROJECTS.filter(p => s.activeProjectIds.includes(p.id) && canRevealProject(s, p));
 }
 

@@ -36,7 +36,7 @@ export const CombatPanel = memo(function CombatPanel({ report: active, hasDrifte
   const idle = hasDrifters ? tr('combatPanel.awaitingDrifterAttack') : tr('combatPanel.noActiveBattle');
 
   return (
-    <SectionCard title={tr('combatPanel.combat')} icon={<Shield size={14} />}>
+    <SectionCard titleKey="combatPanel.combat" icon={<Shield size={14} />}>
       <div className="battle-heading" role="status" aria-atomic="true">
         <span>{active ? battleName : idle}</span>
         {active?.result && (

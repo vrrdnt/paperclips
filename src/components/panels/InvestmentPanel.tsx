@@ -27,7 +27,7 @@ export function InvestmentPanel({ snap: s, portfolioHistory }: Props) {
   const pnlColor = totalPnl >= 0 ? 'var(--success)' : 'var(--danger)';
 
   return (
-    <SectionCard title={tr("investmentPanel.investments")} icon={<BarChart2 size={14} />}>
+    <SectionCard titleKey="investmentPanel.investments" icon={<BarChart2 size={14} />}>
       {/* Portfolio total */}
       <div className="stat-row">
         <span className="stat-label">{tr("investmentPanel.portfolio")}</span>

@@ -63,7 +63,7 @@ export function ProbeDesignPanel({ snap: s }: { snap: DisplaySnapshot }) {
   const hasBonuses = attributes.some(key => probeLevel(s, key) > s[key]);
 
   return (
-    <SectionCard title={tr('probeDesignPanel.vonNeumannProbeDesign')} icon={<Satellite size={14} />}>
+    <SectionCard titleKey="probeDesignPanel.vonNeumannProbeDesign" icon={<Satellite size={14} />}>
       <div className="stat-row">
         <span className="stat-label">{tr('probeDesignPanel.probeTrust')}</span>
         <span className="stat-value">{tr('probeDesignPanel.text', { probeTrust: s.probeTrust, maxTrust: s.maxTrust })}</span>

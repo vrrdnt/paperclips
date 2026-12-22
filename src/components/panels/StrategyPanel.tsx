@@ -91,7 +91,7 @@ export function StrategyPanel({ snap: s }: Props) {
   if (!s.strategyEngineFlag || s.dismantle >= 4) return null;
 
   return (
-    <SectionCard title={tr("strategyPanel.strategy")} icon={<Swords size={14} />}>
+    <SectionCard titleKey="strategyPanel.strategy" icon={<Swords size={14} />}>
       <div className="stat-row">
         <span className="stat-label">{tr("strategyPanel.yomi")}</span>
         <span className="stat-value-lg">{formatWithCommas(s.yomi)}</span>

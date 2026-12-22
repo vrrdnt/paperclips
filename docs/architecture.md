@@ -130,6 +130,14 @@ new arrivals. This notification state lives in `GameLayout`, resets with a new
 run or import, and never changes saves or project eligibility. The tab's accessible
 description and tooltip give total, purchasable, and new counts.
 
+Card highlights are independent of that count. The first committed layout
+registers its existing cards, including hidden tabs. Later arrivals stay
+highlighted until the player focuses, hovers or presses them. The layout
+tracks stable message keys and project IDs for one run, so changing language
+keeps prior acknowledgements and importing a save starts a fresh set. A newly
+arrived project that cannot yet be purchased gets one stop in the tab order
+to read and acknowledge it while its purchase button stays disabled.
+
 `Console` reserves a window three visual lines high in a single large history
 button. Entries wrap normally; the last visual line stays at the bottom and older
 lines are clipped above the window. A two-line entry occupies two of its three

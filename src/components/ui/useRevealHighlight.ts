@@ -1,42 +1,40 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
-const seenRevealKeys = new Set<string>();
-const listeners = new Set<() => void>();
-
-let initialRevealWindowOpen = true;
-let initialRevealTimerStarted = false;
-
-function closeInitialRevealWindowSoon() {
-  if (initialRevealTimerStarted) return;
-  initialRevealTimerStarted = true;
-
-  if (typeof window === 'undefined') {
-    initialRevealWindowOpen = false;
-    return;
-  }
-
-  window.setTimeout(() => {
-    initialRevealWindowOpen = false;
-  }, 0);
+function createReveals() {
+  const seen = new Set<string>();
+  const listeners = new Set<() => void>();
+  let initial = true;
+  return {
+    mount(key: string) { if (initial) seen.add(key); },
+    ready() { initial = false; },
+    isNew: (key: string) => !initial && !seen.has(key),
+    subscribe(notify: () => void) {
+      listeners.add(notify);
+      return () => { listeners.delete(notify); };
+    },
+    acknowledge(key: string) {
+      if (seen.has(key)) return;
+      seen.add(key);
+      for (const notify of listeners) notify();
+    },
+  };
 }
 
-export function useRevealHighlight(revealKey: string) {
-  const subscribe = useCallback((notify: () => void) => {
-    // Cards already on screen at startup should never appear as new.
-    if (initialRevealWindowOpen) seenRevealKeys.add(revealKey);
-    closeInitialRevealWindowSoon();
-    listeners.add(notify);
-    return () => { listeners.delete(notify); };
-  }, [revealKey]);
+export const RevealContext = createContext<ReturnType<typeof createReveals> | null>(null);
 
-  const isHighlighted = useSyncExternalStore(subscribe,
-    () => !initialRevealWindowOpen && !seenRevealKeys.has(revealKey));
+// The layout remounts on import or reset. Its first set of cards is familiar,
+// including those on hidden phone tabs. Child layout effects register first.
+export function useLayoutReveals() {
+  const [reveals] = useState(createReveals);
+  useLayoutEffect(() => reveals.ready(), [reveals]);
+  return reveals;
+}
 
-  const acknowledgeReveal = useCallback(() => {
-    if (seenRevealKeys.has(revealKey)) return;
-    seenRevealKeys.add(revealKey);
-    for (const notify of listeners) notify();
-  }, [revealKey]);
-
+export function useRevealHighlight(key: string) {
+  const reveals = useContext(RevealContext);
+  if (!reveals) throw new Error('A reveal must belong to a game layout.');
+  useLayoutEffect(() => reveals.mount(key), [reveals, key]);
+  const isHighlighted = useSyncExternalStore(reveals.subscribe, () => reveals.isNew(key));
+  const acknowledgeReveal = useCallback(() => reveals.acknowledge(key), [reveals, key]);
   return { isHighlighted, acknowledgeReveal };
 }

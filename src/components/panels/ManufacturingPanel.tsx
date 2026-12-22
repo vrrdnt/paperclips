@@ -19,7 +19,7 @@ export function ManufacturingPanel({ snap: s }: Props) {
   const megaClipperRate = s.megaClipperBoost * activeArtifactMultiplier(s, A.LONSDALEITE_CLAW) * s.megaClipperLevel * 500;
 
   return (
-    <SectionCard title={tr("manufacturingPanel.manufacturing")} icon={<Settings size={14} />}>
+    <SectionCard titleKey="manufacturingPanel.manufacturing" icon={<Settings size={14} />}>
       {/* AutoClippers */}
       <div className="stat-row">
         <span className="stat-label">{tr("manufacturingPanel.autoclippers")}</span>

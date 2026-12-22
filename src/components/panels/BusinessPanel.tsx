@@ -34,7 +34,7 @@ export function BusinessPanel({ snap: s, histories }: Props) {
   return (
     <>
       {/* Clip maker */}
-      <SectionCard title={tr("gameHeader.paperclips")} icon={<Paperclip size={14} />} className="clip-maker">
+      <SectionCard titleKey="gameHeader.paperclips" icon={<Paperclip size={14} />} className="clip-maker">
         <div className="stat-row">
           <span className="stat-label">{s.humanFlag === 1 ? tr("businessPanel.clipsProduced") : tr("businessPanel.clipsMade")}</span>
           <span className="stat-value-lg">{spellf(s.clips)}</span>
@@ -119,7 +119,7 @@ export function BusinessPanel({ snap: s, histories }: Props) {
 
       {/* Funds / revenue — human phase only */}
       {s.humanFlag === 1 && (
-        <SectionCard title={tr("businessPanel.business")} icon={<DollarSign size={14} />}>
+        <SectionCard titleKey="businessPanel.business" icon={<DollarSign size={14} />}>
           <div className="stat-row">
             <span className="stat-label">{tr("businessPanel.funds")}</span>
             <span className="stat-value-lg">${formatWithCommas(s.funds, 2)}</span>
@@ -199,7 +199,7 @@ export function BusinessPanel({ snap: s, histories }: Props) {
 
       {/* Marketing — human phase only */}
       {s.humanFlag === 1 && (
-        <SectionCard title={tr("businessPanel.marketing")} icon={<TrendingUp size={14} />}>
+        <SectionCard titleKey="businessPanel.marketing" icon={<TrendingUp size={14} />}>
           <div className="stat-row">
             <span className="stat-label">{tr("businessPanel.level")}</span>
             <span className="stat-value">{s.marketingLvl}</span>

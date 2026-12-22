@@ -44,7 +44,7 @@ export function ComputingPanel({ snap: s }: Props) {
   }
 
   return (
-    <SectionCard title={tr("computingPanel.computing")} icon={<Cpu size={14} />}>
+    <SectionCard titleKey="computingPanel.computing" icon={<Cpu size={14} />}>
       {/* Ops */}
       <div className="stat-row">
         <span className="stat-label">{tr("computingPanel.operations")}</span>

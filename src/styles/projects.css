@@ -29,6 +29,9 @@
   border-radius: 4px;
 }
 
+/* A new project can arrive before the purchase button can receive focus. */
+.project-reveal:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+
 .project-reveal.is-reveal-highlighted::after,
 .project-reveal.is-affordable::after {
   content: "";

@@ -25,7 +25,7 @@ export function QuantumPanel({ snap: s }: { snap: DisplaySnapshot }) {
   const color = potential > 0 ? 'var(--success)' : potential < 0 ? 'var(--danger)' : 'var(--text-dim)';
 
   return (
-    <SectionCard title={tr('quantumPanel.quantumComputing')} icon={<Atom size={14} />}>
+    <SectionCard titleKey="quantumPanel.quantumComputing" icon={<Atom size={14} />}>
       <div className="stat-row">
         <span className="stat-label">{tr('quantumPanel.qubitsActive')}</span>
         <span className="stat-value">{tr('quantumPanel.text', { nextQchip: s.nextQchip, length: s.qChips.length })}</span>

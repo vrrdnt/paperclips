@@ -1,10 +1,10 @@
-import { tr, localizedNumber } from '../i18n';
-import { numberValue } from '../i18n/message';
+import { tr } from '../i18n';
 import { useLocale } from '../i18n/react';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Factory, Cpu, FlaskConical, Swords, Rocket, Check } from 'lucide-react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { SectionTabs, type Section } from './SectionTabs';
 import { getActiveProjects } from '../game/projects';
 import { PanelVisibility } from './ui/PanelVisibility';
+import { RevealContext, useLayoutReveals } from './ui/useRevealHighlight';
 import { Console } from './Console';
 import { Workshop } from './Workshop';
 import { BusinessPanel } from './panels/BusinessPanel';
@@ -20,10 +20,6 @@ import { PowerPanel } from './panels/PowerPanel';
 import { SwarmPanel } from './panels/SwarmPanel';
 import { CombatPanel } from './panels/CombatPanel';
 import { useGameStore, type DisplaySnapshot } from '../store/useGameStore';
-
-type Section = 'Production' | 'Computing' | 'Projects' | 'Strategy' | 'Fleet';
-const sectionLabels = {"Production":"sections.production","Computing":"sections.computing","Projects":"sections.projects","Strategy":"sections.strategy","Fleet":"sections.fleet"} as const;
-const sectionIcons = { Production: Factory, Computing: Cpu, Projects: FlaskConical, Strategy: Swords, Fleet: Rocket };
 
 interface PanelSlotProps {
   section: Section;
@@ -42,6 +38,7 @@ const PanelSlot = memo(function PanelSlot({ section, visible, children }: PanelS
 /** Panel placement and navigation are presentation state, never part of a save. */
 export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   useLocale();
+  const reveals = useLayoutReveals();
   // A direct subscription inside a panel would bypass the hidden slot.
   const histories = useGameStore(store => store.histories);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
@@ -61,29 +58,35 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const exploration = space && !(s.dismantle >= 1 && s.endTimer1 >= 150);
   const design = space && (s.dismantle < 1 || s.endTimer1 < 50 || (s.projectFlags[121] === 1 && s.endTimer1 < 100));
   const combat = !!s.battleFlag && !(s.dismantle >= 1 && s.endTimer1 >= 190);
-  const sections: Section[] = ['Production'];
-  if (computing || quantum || swarm) sections.push('Computing');
-  if (s.projectsFlag && s.dismantle < 7) sections.push('Projects');
-  if (strategy || investment) sections.push('Strategy');
-  if (space && (exploration || design || combat)) sections.push('Fleet');
+  const hasComputing = computing || quantum || swarm;
+  const hasProjects = !!s.projectsFlag && s.dismantle < 7;
+  const hasStrategy = strategy || investment;
+  const hasFleet = space && (exploration || design || combat);
+  const sections = useMemo(() => {
+    const tabs: Section[] = ['Production'];
+    if (hasComputing) tabs.push('Computing');
+    if (hasProjects) tabs.push('Projects');
+    if (hasStrategy) tabs.push('Strategy');
+    if (hasFleet) tabs.push('Fleet');
+    return tabs;
+  }, [hasComputing, hasProjects, hasStrategy, hasFleet]);
   const active = sections.includes(selected) ? selected : 'Production';
   if (selected !== active) setSelected(active);
   const hasTabs = sections.length > 1;
-  const projects = useMemo(() => s.projectsFlag && s.dismantle < 7
-    ? getActiveProjects(s).map(project => ({ project, canAfford: project.cost(s) })) : [], [s]);
+  // Selection only needs the shared project lists, flags and map position.
+  // Affordability still follows every frame, even on a hidden Projects tab.
+  const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU } = s;
+  const revealed = useMemo(() => hasProjects
+    ? getActiveProjects({ activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU })
+    : [], [hasProjects, activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU]);
+  const projects = revealed.map(project => ({ project, canAfford: project.cost(s) }));
   // Restored projects are familiar. New arrivals stay unread until the section is opened.
-  // GameLayout remounts after imports and resets, keeping this state out of saves.
-  const [seenProjectIds, setSeenProjectIds] = useState(() => new Set(projects.map(({ project }) => project.id)));
+  const [seenProjectIds, setSeenProjectIds] = useState(() => new Set(revealed.map(project => project.id)));
   const projectsVisible = !mobile || active === 'Projects';
-  const unseen = projects.filter(({ project }) => !seenProjectIds.has(project.id));
+  const unseen = useMemo(() => revealed.filter(project => !seenProjectIds.has(project.id)), [revealed, seenProjectIds]);
   if (projectsVisible && unseen.length > 0) {
-    setSeenProjectIds(new Set([...seenProjectIds, ...unseen.map(({ project }) => project.id)]));
+    setSeenProjectIds(new Set([...seenProjectIds, ...unseen.map(project => project.id)]));
   }
-  const newProjects = projectsVisible ? 0 : unseen.length;
-  const purchasableProjects = projects.filter(({ canAfford }) => canAfford).length;
-  const projectSummary = tr('gameLayout.projectStatus', {
-    count: numberValue(projects.length), purchasable: numberValue(purchasableProjects), new: numberValue(newProjects),
-  });
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -123,11 +126,12 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     return () => window.removeEventListener('scroll', remember);
   }, [active, mobile]);
 
-  function select(section: Section) {
+  const select = useCallback((section: Section) => {
     if (section === active) return;
     scrollPositions.current[active] = window.scrollY;
     setSelected(section);
-  }
+  }, [active]);
+
   function panel(section: Section, node: ReactNode, key: string) {
     // Unlocking and dismantling add/remove sections even when another tab
     // is active. Mount their first frame so project reveals stay in sync.
@@ -149,7 +153,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     <Workshop clips={s.clips} wire={s.wire} supply={s.wireSupply} />
   );
 
-  return (
+  return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
       onFocusCapture={event => {
         const target = event.target;
@@ -166,37 +170,9 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
       }}
       style={mobile && hasTabs ? { paddingBottom: navigationHeight + 15 } : undefined}>
       <div className="app-console"><Console readouts={s.readouts} /></div>
-      {mobile && hasTabs && <nav ref={navRef} className="section-tabs" role="tablist" aria-label={tr("gameLayout.gameSections")}>
-        {sections.map((section, index) => {
-          const Icon = sectionIcons[section];
-          return <button key={section} id={`section-tab-${section}`} ref={element => { tabRefs.current[section] = element; }}
-            type="button" role="tab" aria-selected={active === section} aria-controls="game-section-panel"
-            aria-describedby={section === 'Projects' ? 'projects-tab-summary' : undefined}
-            title={section === 'Projects' ? projectSummary : undefined}
-            tabIndex={active === section ? 0 : -1} onClick={() => select(section)}
-            onKeyDown={event => {
-              const next = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
-                : event.key === 'ArrowRight' ? (index + 1) % sections.length
-                : event.key === 'ArrowLeft' ? (index + sections.length - 1) % sections.length : -1;
-              if (next < 0) return;
-              event.preventDefault();
-              select(sections[next]);
-              tabRefs.current[sections[next]]?.focus({ preventScroll: true });
-            }}>
-              <span className="section-tab-symbol" aria-hidden="true">
-                <Icon size={18} />
-                {section === 'Projects' && projects.length > 0 && <span
-                  className={`project-tab-badge${purchasableProjects ? ' is-purchasable' : ''}${newProjects ? ' has-new' : ''}`}>
-                  {purchasableProjects > 0 && <Check size={10} strokeWidth={3} />}
-                  {localizedNumber(projects.length)}
-                  {newProjects > 0 && <span className="project-tab-new" />}
-                </span>}
-              </span>
-              <span className="section-tab-label">{tr(sectionLabels[section])}</span>
-              {section === 'Projects' && <span id="projects-tab-summary" hidden>{projectSummary}</span>}
-            </button>;
-        })}
-      </nav>}
+      {mobile && hasTabs && <SectionTabs sections={sections} active={active} navRef={navRef} tabRefs={tabRefs}
+        onSelect={select} projectCount={projects.length} unread={projectsVisible ? 0 : unseen.length}
+        purchasable={projects.filter(item => item.canAfford).length} />}
       <main id="game-section-panel" className={`app-body app-body-${postHuman ? space ? 'phase3' : 'phase2' : 'human'}`}
         role={mobile && hasTabs ? 'tabpanel' : undefined}
         aria-labelledby={mobile && hasTabs ? `section-tab-${active}` : undefined}
@@ -233,5 +209,5 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
             style={{ color: 'var(--accent)', textDecoration: 'none' }}>{tr("gameLayout.privacyPolicy")}</a>
         </footer>
     </div>
-  );
+  </RevealContext.Provider>;
 }

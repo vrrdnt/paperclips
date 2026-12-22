@@ -39,7 +39,7 @@ export function SwarmPanel({ snap: s }: Props) {
   const isDisorg = s.swarmStatus === 5;
 
   return (
-    <SectionCard title={s.spaceFlag === 1 ? tr("swarmPanel.probeSwarm") : tr("swarmPanel.droneSwarm")} icon={<Users size={14} />}>
+    <SectionCard titleKey={s.spaceFlag === 1 ? "swarmPanel.probeSwarm" : "swarmPanel.droneSwarm"} icon={<Users size={14} />}>
       <div className="stat-row">
         <span className="stat-label">{tr("swarmPanel.swarmSize")}</span>
         <span className="stat-value">{formatWithCommas(d)}</span>

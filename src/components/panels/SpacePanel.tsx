@@ -38,7 +38,7 @@ export function WireProductionPanel({ snap: s }: Props) {
     <>
       {/* Wire Production: matter + wire resources, then drone counts/controls */}
       {showInfra && (
-        <SectionCard title={tr("spacePanel.wireProduction")} icon={<Cable size={14} />}>
+        <SectionCard titleKey="spacePanel.wireProduction" icon={<Cable size={14} />}>
           {showHarvesters && (
             <>
               <div className="stat-row">
@@ -102,7 +102,7 @@ export function WireProductionPanel({ snap: s }: Props) {
       )}
 
       {showRecoveredWire && (
-        <SectionCard title={tr("businessPanel.wire")} icon={<Cable size={14} />}>
+        <SectionCard titleKey="businessPanel.wire" icon={<Cable size={14} />}>
           <div className="stat-row">
             <span className="stat-label">{tr("spacePanel.recoveredWire")}</span>
             <span className="stat-value">{formatWithCommas(s.wire)}</span>
@@ -125,7 +125,7 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
   const explorationIdle = s.probeCount >= 1 && (effectiveSpeed <= 0 || effectiveExploration <= 0);
   const reading = localizedExploration(universeProgress);
   return (
-    <SectionCard title={tr("spacePanel.spaceExploration")} icon={<Globe size={14} />}>
+    <SectionCard titleKey="spacePanel.spaceExploration" icon={<Globe size={14} />}>
       <div className="stat-row">
         <span className="stat-label">{tr("spacePanel.universeExplored")}</span>
         <span className="stat-value">{reading}</span>

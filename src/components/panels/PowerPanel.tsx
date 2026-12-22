@@ -26,7 +26,7 @@ export function PowerPanel({ snap: s }: Props) {
   const storedPct   = cap > 0 ? Math.min(100, (s.storedPower / cap) * 100) || 0 : 0;
 
   return (
-    <SectionCard title={tr("powerPanel.power")} icon={<Battery size={14} />}>
+    <SectionCard titleKey="powerPanel.power" icon={<Battery size={14} />}>
       <PowerGrid production={production} demand={consumption} charge={chargeSegments(s.storedPower, cap)} />
       <div className="stat-row">
         <span className="stat-label">{tr("powerPanel.factoryDronePerformance")}</span>
