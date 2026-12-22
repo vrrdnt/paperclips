@@ -240,12 +240,18 @@ short list of public app files. A change to the worker, HTML, filenames or
 public shell creates a separate cache revision. Keep the list limited to
 public assets needed offline.
 
-Each worker stages its own shell and checks that the document references
-the expected entry. Missing files, HTML returned in place of a bundle, and
-deployment changes during install leave the previous cache active. Network
-navigations never replace individual files in the last known good copy.
-Activation retires older Paperclips caches. Saves live in local storage and
-are independent of these updates.
+Each worker stages a separate shell. The browser verifies the integrity of
+bundles, fonts, icons and the manifest on installation. The worker checks
+that the HTML references the matching script and stylesheets and that the
+server supplied usable content types. A partial rollout leaves the previous
+version running even if the server responds with a successful status code.
+
+After the first install, opening the game loads the active worker's document
+and assets together. The browser checks for updates in the background. A
+complete update takes effect on the next navigation without interrupting play.
+Activation retires older Paperclips caches. Saves stay in local storage.
+The upgrade test exercises mixed releases and failed downloads. The cold-start
+test shuts down its own preview server before reopening and restoring a save.
 
 ## Maintainer checks
 
