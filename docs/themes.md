@@ -6,7 +6,7 @@ menu button. Density and language remain independent preferences.
 
 | Theme | Treatment |
 | --- | --- |
-| Graphite (default) | Original gray palette, system typography, beveled controls. |
+| Graphite (default) | Charcoal steel, orange controls, Plex Mono headings and readouts. |
 | Paper | Warm paper surfaces, dark ink, blue accents, serif headings, flat controls. |
 | Phosphor | Green terminal palette, IBM Plex Mono, square controls, subtle heading glow. |
 | Amber | Warm instrument palette, IBM Plex Mono, inset controls, amber highlights. |
@@ -33,10 +33,17 @@ There is no automatic system-theme selection or cross-device theme synchronizati
 
 ## Styling and maintenance
 
-`src/styles/themes.css` defines palette, typography, and decoration tokens. Graphite
-retains the original values, including detailed status and surface shades, so the
-existing visual baselines remain valid. Other themes map these semantic tokens to
-their own palettes. Layout and density rules stay in the main stylesheet.
+`src/styles/themes.css` defines palette, typography, and decoration tokens.
+`src/styles/index.css` lists the component styles in cascade order. Keep shared
+controls in `controls.css`, layout in `shell.css`, and mobile overrides in
+`responsive.css`.
+
+The workshop illustration uses the current wire supply and production count.
+The reel shows up to one spool and the belt fills over the first three clips.
+The illustration yields space to computing on smaller screens and strategy or
+investment on desktop. The space chart keeps the illustrated orbit separate
+from the linear exploration gauge. Both are decorative, with live numbers
+provided by the adjacent controls.
 
 Use semantic tokens for new UI surfaces, text, states, and charts. Fixed channel
 colors belong only to illustrations/instrument data with an appropriate contrast

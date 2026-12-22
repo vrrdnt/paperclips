@@ -159,7 +159,8 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     <>
       <header className="app-header">
         <div className="app-header-title" aria-label={tr("gameHeader.paperclips")} title={tr("gameHeader.paperclips")}>
-          <Paperclip size={18} aria-hidden="true" />
+          <Paperclip size={22} aria-hidden="true" />
+          <span>{tr('gameHeader.paperclips')}</span>
         </div>
         <div className="header-clip-count" aria-label={tr("gameHeader.clips", { clips: spellf(snap.clips) })}>
           <span className="header-clip-number">{spellf(snap.clips)}</span>
@@ -172,7 +173,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
             title={saveConfirmed ? tr("gameHeader.gameSaved") : tr("gameHeader.saveGame")}
             aria-label={saveConfirmed ? tr("gameHeader.gameSaved") : tr("gameHeader.saveGame")}
           >
-            <Save size={13} />
+            <Save size={16} />
           </Btn>
           {artifactsUnlocked && (
             <div className="artifact-header-wrap">
@@ -181,7 +182,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 title={tr("gameHeader.artifactMap")}
                 variant={showArtifactMap ? 'primary' : 'default'}
               >
-                <MapIcon size={13} />
+                <MapIcon size={16} />
               </Btn>
               {showArtifactMap && (
                 <ArtifactsDropdown snap={snap} onClose={() => setShowArtifactMap(false)} />
@@ -197,7 +198,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
               aria-controls="header-actions"
               data-header-actions
             >
-              <MoreVertical size={13} />
+              <MoreVertical size={17} />
             </Btn>
             {showTopMenu && (
               <div id="header-actions" className="header-action-menu" role="group" aria-label={tr("gameHeader.moreActions")}>

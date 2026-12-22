@@ -6,6 +6,7 @@ import { Factory, Cpu, FlaskConical, Swords, Rocket, Check } from 'lucide-react'
 import { getActiveProjects } from '../game/projects';
 import { PanelVisibility } from './ui/PanelVisibility';
 import { Console } from './Console';
+import { Workshop } from './Workshop';
 import { BusinessPanel } from './panels/BusinessPanel';
 import { ManufacturingPanel } from './panels/ManufacturingPanel';
 import { ComputingPanel } from './panels/ComputingPanel';
@@ -124,6 +125,9 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const swarmPanel = panel('Computing', <SwarmPanel snap={s} />, 'swarm');
   const powerPanel = panel('Production', <PowerPanel snap={s} />, 'power');
   const combatPanel = panel('Fleet', <CombatPanel snap={s} />, 'combat');
+  const workshop = !postHuman && !strategy && !investment && (
+    <Workshop clips={s.clips} wire={s.wire} supply={s.wireSupply} />
+  );
 
   return (
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
@@ -164,6 +168,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
         role={mobile && hasTabs ? 'tabpanel' : undefined}
         aria-labelledby={mobile && hasTabs ? `section-tab-${active}` : undefined}
         tabIndex={mobile && hasTabs ? 0 : undefined}>
+        {!hasTabs && workshop}
         <div className="col-left">
           {businessPanel}
           {postHuman ? <>{wirePanel}{space && <>{explorationPanel}{designPanel}</>}</> : panel('Production', <ManufacturingPanel snap={s} />, 'manufacturing')}
@@ -175,6 +180,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
           {panel('Projects', <ProjectsPanel snap={s} projects={projects} />, 'projects')}
         </div>
         <div className="col-right">
+          {hasTabs && workshop}
           {panel('Strategy', <StrategyPanel snap={s} />, 'strategy')}
           {!postHuman && <>{panel('Strategy', <InvestmentPanel snap={s} />, 'investment')}{wirePanel}{explorationPanel}{designPanel}</>}
           {(!postHuman || !space) && powerPanel}

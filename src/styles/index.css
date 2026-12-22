@@ -1,6 +1,7 @@
 /* Base and shared controls precede panels and responsive overrides. */
 @import "./base.css";
 @import "./shell.css";
+@import "./workshop.css";
 @import "./controls.css";
 @import "./projects.css";
 @import "./computing.css";

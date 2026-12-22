@@ -34,15 +34,22 @@
 }
 
 .app-header-title {
-  flex: 0 0 38px;
-  width: 38px;
+  flex: none;
   height: 38px;
-  color: var(--icon);
+  color: var(--text);
   display: flex;
   align-items: center;
+  gap: 10px;
+  font: 600 18px var(--font-heading);
+  letter-spacing: -.04em;
   justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 5px;
+}
+.app-header-title svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+@media (max-width: 767px) {
+  .app-header-title span { display: none; }
 }
 
 .app-header-right {
@@ -63,9 +70,7 @@
   overflow: hidden;
   white-space: nowrap;
   color: var(--text);
-  background: rgba(var(--inset-rgb),0.18);
-  border: 1px solid rgba(var(--ink-rgb),0.05);
-  border-radius: 5px;
+  font-family: var(--font-mono);
 }
 
 .header-clip-number {
@@ -152,33 +157,30 @@
   line-height: 1.45;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   .app-header {
+    --gutter: max(12px, (100% - 1176px) / 2);
     padding:
-      calc(8px + env(safe-area-inset-top))
-      calc(12px + env(safe-area-inset-right))
-      8px
-      calc(12px + env(safe-area-inset-left));
-  }
-
-  .app-header-title {
-    flex-basis: 32px;
-    width: 32px;
-    height: 32px;
+      calc(10px + env(safe-area-inset-top))
+      max(var(--gutter), env(safe-area-inset-right))
+      10px
+      max(var(--gutter), env(safe-area-inset-left));
   }
 
   .app-header-right .btn {
-    width: 32px;
-    min-width: 32px;
-    min-height: 32px;
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
   }
 
   .header-clip-count {
-    padding: 6px 9px;
+    padding: 2px 0 2px 20px;
+    margin-left: 12px;
+    border-left: 1px solid var(--border2);
   }
 
   .header-clip-number {
-    font-size: 13px;
+    font-size: 15px;
   }
 }
 

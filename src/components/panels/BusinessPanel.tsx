@@ -35,7 +35,7 @@ export function BusinessPanel({ snap: s }: Props) {
   return (
     <>
       {/* Clip maker */}
-      <SectionCard title={tr("gameHeader.paperclips")} icon={<Paperclip size={14} />}>
+      <SectionCard title={tr("gameHeader.paperclips")} icon={<Paperclip size={14} />} className="clip-maker">
         <div className="stat-row">
           <span className="stat-label">{s.humanFlag === 1 ? tr("businessPanel.clipsProduced") : tr("businessPanel.clipsMade")}</span>
           <span className="stat-value-lg">{spellf(s.clips)}</span>
@@ -51,7 +51,7 @@ export function BusinessPanel({ snap: s }: Props) {
               <span className="stat-value">{tr("businessPanel.s", { clipRate: formatWithCommas(s.clipRate, 1) })}</span>
             </div>
             <div style={{ marginTop: 8 }}>
-              <Btn variant="primary" full holdRepeat onClick={() => { game.act(clipClick); }}>{tr("businessPanel.makePaperclip")}</Btn>
+              <Btn variant="primary" full holdRepeat onClick={() => { game.act(clipClick); }} disabled={s.wire < 1}>{tr("businessPanel.makePaperclip")}</Btn>
             </div>
           </>
         )}

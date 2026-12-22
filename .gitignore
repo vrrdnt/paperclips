@@ -26,6 +26,7 @@ test-results/
 playwright-report/
 coverage/
 !tests/browser/appearance.spec.ts-snapshots/*.png
+!tests/browser/workshop.spec.ts-snapshots/*.png
 !tests/browser/autonomy.spec.ts-snapshots/*.png
 !tests/browser/project-badge.spec.ts-snapshots/*.png
 

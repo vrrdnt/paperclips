@@ -1,3 +1,4 @@
+import { OrbitChart } from '../ui/OrbitChart';
 import { tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { Globe, Rocket, Cable } from 'lucide-react';
@@ -202,14 +203,10 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
             aria-valuenow={universeProgress}
             aria-valuetext={`${s.colonized.toFixed(12)}%`}
           >
-            <div className="universe-progress-nebula" aria-hidden="true" />
-            <div className="universe-progress-stars" aria-hidden="true" />
-            <div className="universe-progress-galaxy galaxy-a" aria-hidden="true" />
-            <div className="universe-progress-galaxy galaxy-b" aria-hidden="true" />
-            <div className="universe-progress-planet planet-a" aria-hidden="true" />
-            <div className="universe-progress-planet planet-b" aria-hidden="true" />
-            <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
-            <div className="universe-progress-marker" style={{ left: `${universeProgress}%` }} />
+            <OrbitChart />
+            <div className="universe-progress-track">
+              <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
+            </div>
           </div>
           {explorationIdle && (
             <div className="idle-note">{tr("spacePanel.explorationIdleSpeedAndExplorationAreRequired")}</div>

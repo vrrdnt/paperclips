@@ -1,0 +1,44 @@
+.workshop {
+  --cut: #0e151b;
+  --shade: #374552;
+  --metal: #8497a4;
+  --edge: #d8e1e3;
+  grid-column: 2 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background-color: var(--panel2);
+  background-image: radial-gradient(circle, var(--border2) .7px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.workshop::before {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border: 1px solid var(--border2);
+  mask: conic-gradient(at 18px 18px, transparent 0 75%, black 75%) 0 0 / 50% 50% no-repeat,
+    conic-gradient(at calc(100% - 18px) 18px, black 0 25%, transparent 25%) 100% 0 / 50% 50% no-repeat,
+    conic-gradient(at 18px calc(100% - 18px), transparent 0 50%, black 50% 75%, transparent 75%) 0 100% / 50% 50% no-repeat,
+    conic-gradient(at calc(100% - 18px) calc(100% - 18px), transparent 0 25%, black 25% 50%, transparent 50%) 100% 100% / 50% 50% no-repeat;
+}
+.workshop svg { display: block; width: 88%; max-width: 620px; }
+@media (min-width: 768px) {
+  .app-body:has(> .workshop) .col-left { grid-row: 1; }
+  .app-body:has(> .workshop) :is(.col-center, .col-right) { display: none; }
+}
+@media (min-width: 1000px) {
+  .has-section-tabs .workshop { aspect-ratio: 1.4; }
+}
+@media (max-width: 999px) {
+  .has-section-tabs .workshop { display: none; }
+}
+@media (max-width: 767px) {
+  .workshop { background-size: 12px 12px; }
+  .workshop svg { width: 100%; height: clamp(120px, 20dvh, 180px); }
+  .workshop::before { inset: 8px; }
+}

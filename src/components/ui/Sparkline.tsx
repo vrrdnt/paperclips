@@ -33,47 +33,12 @@ export function Sparkline({ data: samples, yMax, height = 32, invertTrend = fals
   const plotBottom = height - 7;
   const plotHeight = Math.max(1, plotBottom - plotTop);
   const midY = plotTop + plotHeight / 2;
-  const step = (vw - p * 2) / (data.length - 1);
-  const candleWidth = Math.max(0.28, Math.min(1.25, step * 0.62));
-
   const points = data.map((v, i) => {
     const x = (i / (data.length - 1)) * (vw - p * 2) + p;
     const normalized = Math.max(0, Math.min(1, (v - floor) / range));
     const y = plotBottom - normalized * plotHeight;
-    return { x, y, value: v };
-  });
-
-  const candles = points.slice(1).map((point, index) => {
-    const previous = points[index];
-    const delta = point.value - previous.value;
-    const flat = Math.abs(delta) <= Math.max(FLAT_EPSILON, Math.abs(previous.value) * FLAT_EPSILON);
-    const adjustedDelta = invertTrend ? -delta : delta;
-    const trendClass = flat ? 'flat' : adjustedDelta > 0 ? 'up' : 'down';
-    const x = (previous.x + point.x) / 2;
-    const rawHeight = Math.abs(point.y - previous.y);
-    const bodyHeight = flat ? 0.8 : Math.max(rawHeight, 1.2);
-    const bodyY = flat ? point.y - bodyHeight / 2 : Math.min(point.y, previous.y);
-
-    return (
-      <g key={`${index}-${point.value}`} className={`sparkline-candle is-${trendClass}`}>
-        <line
-          className="sparkline-candle-wick"
-          x1={x}
-          y1={previous.y}
-          x2={x}
-          y2={point.y}
-        />
-        <rect
-          className="sparkline-candle-body"
-          x={x - candleWidth / 2}
-          y={bodyY}
-          width={candleWidth}
-          height={bodyHeight}
-          rx={0.08}
-        />
-      </g>
-    );
-  });
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join(' ');
 
   const trend = data[data.length - 1] - data[0];
   const adjustedTrend = invertTrend ? -trend : trend;
@@ -95,7 +60,9 @@ export function Sparkline({ data: samples, yMax, height = 32, invertTrend = fals
         <line className="sparkline-axis" x1={p} y1={plotTop} x2={vw - p} y2={plotTop} />
         <line className="sparkline-axis sparkline-axis-mid" x1={p} y1={midY} x2={vw - p} y2={midY} />
         <line className="sparkline-axis" x1={p} y1={plotBottom} x2={vw - p} y2={plotBottom} />
-        {candles}
+        <polygon points={`${p},${plotBottom} ${points} ${vw - p},${plotBottom}`} fill="currentColor" opacity=".12" />
+        <polyline points={points} stroke="currentColor" fill="none" strokeWidth="1.5"
+          strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
       <span className="sparkline-axis-label is-max">{maxLabel}</span>
       <span className="sparkline-axis-label is-min">{minLabel}</span>
