@@ -12,7 +12,7 @@ type Listener = (state: GameState, replaced: boolean) => void;
 
 /** Application boundary: all commands, replacements, clock accounting and saves. */
 export class GameRuntime {
-  private engine: GameEngine;
+  private readonly engine: GameEngine;
   private initialized = false;
   private paused = false;
   private backgroundRunning = false;
@@ -20,7 +20,6 @@ export class GameRuntime {
   private listeners = new Set<Listener>();
   private saveFailure: Extract<SaveResult, { ok: false }> | null = null;
   private pausedAt = 0;
-  private lastActiveAt = 0;
   private offlineCycle: AutonomousCycle | null = null;
 
   constructor(
@@ -41,7 +40,6 @@ export class GameRuntime {
     const now = this.now();
     this.engine.resetClock(now);
     this.lastSavedAt = now;
-    this.lastActiveAt = now;
     this.pausedAt = loaded.savedAt || now;
     updateProjects(this.state);
     if (active) this.beginAutonomousCycle(loaded.savedAt ? now - loaded.savedAt : 0);
@@ -79,27 +77,26 @@ export class GameRuntime {
     if (this.paused) return;
     if (this.offlineCycle) { this.advanceAutonomousCycle(); return; }
     const now = this.now();
-    if (now - this.lastActiveAt > this.frameGapMs) {
-      this.beginAutonomousCycle(now - Math.min(this.lastActiveAt, this.engine.simulatedAt));
+    if (this.engine.gapExceeded(now, this.frameGapMs)) {
+      this.beginAutonomousCycle(now - this.engine.simulatedAt);
       return;
     }
-    this.lastActiveAt = now;
     this.engine.advance(now, 12, this.frameGapMs);
     if (this.completeReset()) return;
-    if (now - this.lastSavedAt >= 2500) this.save();
+    // Rebase the checkpoint as well if the system clock moves backwards.
+    if (now < this.lastSavedAt || now - this.lastSavedAt >= 2500) this.save();
   }
 
   pause(): void {
     if (this.paused) return;
     const now = this.now();
-    if (!this.offlineCycle && now - this.lastActiveAt <= this.frameGapMs) {
+    if (!this.offlineCycle && !this.engine.gapExceeded(now, this.frameGapMs)) {
       this.engine.advance(now, 12, this.frameGapMs);
-      this.lastActiveAt = now;
     }
     this.paused = true;
     // Save the time represented by actual ticks, including when closing partway
     // through a throttled batch or after a suspension with no earlier event.
-    this.pausedAt = this.offlineCycle ? now : Math.min(this.lastActiveAt, this.engine.simulatedAt);
+    this.pausedAt = this.offlineCycle ? now : this.engine.simulatedAt;
     this.engine.resetClock(now);
     this.save();
     this.publish();
@@ -129,8 +126,7 @@ export class GameRuntime {
     const now = this.now();
     // Saving while hidden must not erase the start of the absence. During a
     // reconciliation save only earned progress; a reload discards unfinished work.
-    const checkpoint = this.paused ? this.pausedAt : this.offlineCycle ? now
-      : Math.min(this.lastActiveAt, this.engine.simulatedAt);
+    const checkpoint = this.paused ? this.pausedAt : this.offlineCycle ? now : this.engine.simulatedAt;
     const result = this.persistence.save(this.state, checkpoint, intent);
     this.lastSavedAt = now;
     this.reportSaveError(result);
@@ -184,7 +180,6 @@ export class GameRuntime {
     const now = this.now();
     this.engine.resetClock(now);
     this.lastSavedAt = now;
-    this.lastActiveAt = now;
     this.pausedAt = now;
     this.offlineCycle = null;
     this.saveFailure = null;
@@ -210,7 +205,6 @@ export class GameRuntime {
   private beginAutonomousCycle(elapsedMs: number): void {
     const cycle = new AutonomousCycle(this.state, elapsedMs, this.budgetClock);
     this.engine.resetClock(this.now());
-    this.lastActiveAt = this.now();
     if (cycle.totalTicks === 0) return;
     this.offlineCycle = cycle;
     this.advanceAutonomousCycle();
@@ -223,8 +217,7 @@ export class GameRuntime {
       cycle.report();
       this.offlineCycle = null;
       updateProjects(this.state);
-      this.lastActiveAt = this.now();
-      this.engine.resetClock(this.lastActiveAt);
+      this.engine.resetClock(this.now());
       this.save();
     }
     this.publish();

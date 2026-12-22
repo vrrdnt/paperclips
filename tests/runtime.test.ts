@@ -97,6 +97,19 @@ describe('pause and resume', () => {
     expect(runtime.state.ticks).toBe(5);
   });
 
+  it('resumes autosaving on the new clock after a backwards time adjustment', () => {
+    const { runtime, storage, elapse } = setup();
+    runtime.initialize();
+    elapse(60_000); runtime.step(); runtime.save();
+    const checkpoint = () => parseSave(storage.getItem(SAVE_KEY)!);
+    expect(checkpoint().savedAt).toBe(61_000);
+    elapse(-60_000); runtime.step();
+    expect(checkpoint().savedAt).toBe(1000);
+    for (let frame = 0; frame < 50; frame++) { elapse(50); runtime.step(); }
+    expect(checkpoint().savedAt).toBe(3500);
+    expect(checkpoint().state.ticks).toBe(250);
+  });
+
   it('importing or resetting while paused does not restart the simulation', () => {
     const { runtime, elapse } = setup();
     runtime.initialize(); runtime.pause();

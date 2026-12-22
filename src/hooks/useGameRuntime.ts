@@ -37,7 +37,11 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
     const unsubscribe = game.subscribe((_state, replaced) => { publish(replaced); queueWork(); });
     game.setBackgroundRunning(!pauseWhenHidden && !visible());
     game.initialize(canRun());
-    const save = () => { game.save(); };
+    const save = () => {
+      // pause() already saved the final interval. A frozen page can receive
+      // several more lifecycle events. Retry if that checkpoint failed.
+      if (canRun() || game.saveWarning) game.save();
+    };
     const sync = () => {
       if (canRun()) {
         game.setBackgroundRunning(!visible());

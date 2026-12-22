@@ -172,12 +172,14 @@ Native Android Back/IME behavior still requires installed testing.
 `GameEngine.advance(now)` runs the unchanged `tick(state)`. The browser schedules
 batches every 50 ms; each batch gets 12 ms, checked every 10 ticks. Open browser
 tabs continue simulating and autosaving when hidden, without rendering updates.
-The visible callback allowance is one second; hidden browser tabs allow 90 seconds
-to accommodate once-a-minute timer throttling with scheduling jitter. A
+The visible callback allowance is one second. Hidden browser tabs allow 90 seconds
+to accommodate once-a-minute timer throttling with scheduling jitter. The
+engine measures gaps between callbacks, including the last fraction of a tick.
+Only completed ticks advance the checkpoint time. A
 `MessageChannel` drains queued work in cooperative batches without waiting for
 another throttled timer. Pending work is private to the engine and capped at
-9,000 ticks (90 seconds); it is never saved. Sub-tick time is retained. Longer
-unobserved gaps use the offline policy; backwards clock changes rebase the clock.
+9,000 ticks (90 seconds). Longer unobserved gaps use the offline policy.
+Backwards clock changes rebase both simulation and autosave timing.
 
 `src/browser/platform.ts` detects the Android TWA by its package referrer, with
 Android installed-PWA display modes as a fallback. Android apps pause when hidden;
@@ -187,7 +189,8 @@ flags are independent of visibility, so a visibility event cannot undo a freeze.
 Browser/OS resource policies can still suspend or discard a background page.
 
 `GameRuntime.pause()` processes the final allowed interval, saves the checkpoint
-represented by actual ticks and stops ticking. Startup/resume reconciles elapsed wall time only
+represented by actual ticks and stops ticking. Further lifecycle events skip
+serialization while paused unless that save failed. Startup/resume reconciles elapsed wall time only
 when an autonomy project is owned: flags 220/221/222 grant 5/10/15 minutes, never
 added together. Hidden Android-app startup defers reconciliation until visible;
 hidden browser startup runs immediately. Paused saves preserve the absence

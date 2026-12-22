@@ -76,6 +76,19 @@ test('a long callback gap without visibility events is discarded', async ({ page
   expect((await liveState(page)).ticks).toBe(before.ticks + 5);
 });
 
+test('callbacks exactly one second apart keep the partial tick and normal browser progress', async ({ page }) => {
+  const before = await liveState(page);
+  const start = Date.parse('2026-09-13T00:00:00Z');
+  for (const offset of [7, 1007, 2007, 2010]) {
+    await page.clock.setSystemTime(new Date(start + offset));
+    await page.evaluate(async () => {
+      const path = '/src/game/runtime.ts';
+      (await import(path)).game.step();
+    });
+    expect((await liveState(page)).ticks).toBe(before.ticks + Math.floor(offset / 10));
+  }
+});
+
 for (const [pauseEvent, resumeEvent, target] of [
   ['freeze', 'resume', 'document'],
   ['pagehide', 'pageshow', 'window'],

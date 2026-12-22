@@ -71,6 +71,48 @@ test('hide, freeze and pagehide keep the preceding Android checkpoint recoverabl
   expect(backup === previous).toBe(true);
 });
 
+for (const blocked of [false, true]) {
+  test(`an Android app switch saves once and retries a failed checkpoint (blocked: ${blocked})`, async ({ page }) => {
+    await load(page, 0, 'twa');
+    const start = await state(page);
+    await page.clock.runFor(500);
+    const result = await page.evaluate(async blocked => {
+      const path = '/src/game/runtime.ts';
+      const { game } = await import(path);
+      const stringify = JSON.stringify;
+      const write = Storage.prototype.setItem;
+      let attempts = 0;
+      try {
+        Object.defineProperty(JSON, 'stringify', { value(value: { format?: string }, ...args: unknown[]) {
+          if (value?.format === 'paperclips') attempts++;
+          return Reflect.apply(stringify, JSON, [value, ...args]);
+        } });
+        Storage.prototype.setItem = function(key, value) {
+          if (blocked && key === 'upc_v2') throw new Error('Unavailable');
+          write.call(this, key, value);
+        };
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        const warned = !!game.saveWarning;
+        Storage.prototype.setItem = write;
+        const beforeFreeze = attempts;
+        document.dispatchEvent(new Event('freeze'));
+        window.dispatchEvent(new Event('pagehide'));
+        window.dispatchEvent(new Event('beforeunload'));
+        const saved = JSON.parse(localStorage.getItem('upc_v2')!);
+        return { warned, recovered: !game.saveWarning, beforeFreeze, attempts, ticks: saved.state.ticks };
+      } finally {
+        JSON.stringify = stringify;
+        Storage.prototype.setItem = write;
+      }
+    }, blocked);
+    expect(result.warned).toBe(blocked);
+    expect(result.recovered).toBe(true);
+    expect(result.ticks).toBe(start.ticks + 50);
+    expect(result.attempts).toBe(blocked ? result.beforeFreeze + 1 : 1);
+  });
+}
+
 test('an Android browser tab continues while hidden without an offline project', async ({ page }) => {
   await load(page, 0, 'browser');
   const before = await state(page);

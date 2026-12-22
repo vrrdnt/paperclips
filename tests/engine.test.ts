@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_FRAME_GAP_MS, GameEngine } from '../src/game/engine';
+import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine, TICK_MS } from '../src/game/engine';
 import { tick } from '../src/game/loop';
 import { makeInitialState } from '../src/game/state';
 import { fixtureNames, loadFixture } from './fixtures';
@@ -80,6 +80,19 @@ describe('elapsed time accounting', () => {
     const engine = new GameEngine(state, 1000, () => 0);
     for (let now = 1001; now <= 1100; now++) engine.advance(now);
     expect(state.ticks).toBe(10);
+  });
+
+  it.each([ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS])('measures a %i ms gap from the last callback', limit => {
+    for (const remainder of [1, 5, 9]) {
+      const engine = new GameEngine(makeInitialState(7), 0, () => 0);
+      expect(engine.advance(remainder)).toBe(0);
+      expect(engine.advance(remainder + limit, 12, limit)).toBe(limit / TICK_MS);
+      expect(engine.simulatedAt).toBe(limit);
+      expect(engine.advance(limit + TICK_MS)).toBe(1);
+      expect(engine.advance(limit + TICK_MS + remainder)).toBe(0);
+      expect(engine.advance(2 * limit + TICK_MS + remainder + 1, 12, limit)).toBe(0);
+      expect(engine.advance(2 * limit + 2 * TICK_MS + remainder + 1)).toBe(1);
+    }
   });
 
   it('yields to the browser and drains only pending active frames', () => {
