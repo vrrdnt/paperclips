@@ -254,6 +254,15 @@ and ignored on import. Canonical strategy and choice strings remain unchanged in
 saves and are mapped to labels when rendered. See [localization](localization.md)
 for contribution steps, fallback behavior, and validation commands.
 
+Save migration reconstructs missing battle totals from the selected roster
+and its unit scale before the first display or checkpoint. Explicit zero
+counts stay zero. Early tournament scorecards used decimal scores, generic
+choices and immediate payout. Later saves with pending rewards keep their
+one remaining payout. A malformed matrix or reward rejects the candidate
+so storage can try the previous checkpoint. Revenue history retains the
+last ten one-second samples, and map coordinates are deduplicated in the
+same form used for travel.
+
 - `upc_v2` is a versioned envelope containing state and `savedAt` in one write.
 - Before saving or exporting, the encoder rejects non-finite numbers, even
   in nested ship, stock and tournament data. JSON would convert them to

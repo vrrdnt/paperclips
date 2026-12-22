@@ -16,11 +16,27 @@ function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function numbers(value: unknown): boolean { return Array.isArray(value) && value.every(finite); }
-function strings(value: unknown): boolean { return Array.isArray(value) && value.every(v => typeof v === 'string'); }
+function numbers(value: unknown): value is number[] { return Array.isArray(value) && value.every(finite); }
+function strings(value: unknown): value is string[] { return Array.isArray(value) && value.every(v => typeof v === 'string'); }
 
 function optionalNumbers(value: Record<string, unknown>, keys: string[], label: string): void {
   if (keys.some(key => value[key] !== undefined && !finite(value[key]))) throw new SaveFormatError(message('save.invalidField', { field: label }));
+}
+
+function validateTournament(value: unknown): void {
+  if (value == null) return;
+  // Early saves have no choice labels or delay. A present but broken scorecard
+  // must not silently lose its reward and then replace both good checkpoints.
+  if (!object(value) || !Array.isArray(value.payoff) || value.payoff.length !== 2 ||
+      !value.payoff.every(row => numbers(row) && row.length === 2) ||
+      !strings(value.results) ||
+      (value.choiceNames !== undefined && (!strings(value.choiceNames) || value.choiceNames.length !== 2)) ||
+      (value.stratH !== undefined && typeof value.stratH !== 'string') ||
+      (value.stratV !== undefined && typeof value.stratV !== 'string') ||
+      (finite(value.ticksRemaining) && value.ticksRemaining > 0 && value.pendingYomi === undefined && value.baseYomi === undefined)) {
+    throw new SaveFormatError(message('save.invalid.tournament'));
+  }
+  optionalNumbers(value, ['pendingYomi', 'baseYomi', 'ticksRemaining'], 'tournament');
 }
 
 /** Validate before migration. Never spread arbitrary imported fields into live state. */
@@ -84,7 +100,7 @@ export function validateSavedState(input: unknown): Partial<GameState> {
       }
     }
   }
-  if (value.currentTournament != null && !object(value.currentTournament)) throw new SaveFormatError(message('save.invalid.tournament'));
+  validateTournament(value.currentTournament);
   if (![0, 1].includes(value.humanFlag as number)) throw new SaveFormatError(message('save.invalid.game.phase'));
   if (value.investRisk !== undefined && value.investRisk !== 'low' && value.investRisk !== 'med' && value.investRisk !== 'hi') {
     throw new SaveFormatError(message('save.invalid.investment.risk'));

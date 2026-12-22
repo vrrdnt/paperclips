@@ -3,6 +3,7 @@ import type { GameState } from '../state';
 import { A, hasActiveArtifact } from '../artifacts';
 
 export const MIN_CLIP_PRICE = 0.01;
+export const REVENUE_WINDOW_SECONDS = 10;
 
 // ── Wire buying ───────────────────────────────────────────────────────────
 export function buyWire(s: GameState): void {
@@ -57,7 +58,9 @@ export function tickRevenue(s: GameState): void {
   const incomeLastSecond = Math.round((s.income - s.prevIncome) * 100) / 100;
   s.prevIncome = s.income;
   s.incomeTracker.push(incomeLastSecond);
-  if (s.incomeTracker.length > 10) s.incomeTracker.splice(0, 1);
+  if (s.incomeTracker.length > REVENUE_WINDOW_SECONDS) {
+    s.incomeTracker.splice(0, s.incomeTracker.length - REVENUE_WINDOW_SECONDS);
+  }
   let sum = 0;
   for (let i = 0; i < s.incomeTracker.length; i++) {
     sum = Math.round((sum + s.incomeTracker[i]) * 100) / 100;

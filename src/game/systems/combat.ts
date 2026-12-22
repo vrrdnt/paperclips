@@ -218,18 +218,27 @@ export function normalizeBattleQueue(s: GameState): Battle | undefined {
   return selected;
 }
 
-function normalizeBattleRuntime(b: Battle): void {
+// Use one migration before the first report and on the first simulation step.
+// Early saves stored a scale and ship rosters, but no participant totals.
+export function normalizeBattleRuntime(b: Battle, savedScale = 1): void {
   b.id = Number.isFinite(b.id) ? b.id : 0;
   b.name = b.name || (b.id ? `Drifter Attack ${b.id}` : 'Drifter Attack');
-  b.scale = Number.isFinite(b.scale) ? b.scale : b.unitSize;
-  b.unitSize = Number.isFinite(b.unitSize) ? b.unitSize : Math.max(1, b.scale || 1);
-  b.clipProbes = Number.isFinite(b.clipProbes) ? b.clipProbes : b.probeShips.length * b.unitSize;
-  b.drifterProbes = Number.isFinite(b.drifterProbes) ? b.drifterProbes : b.drifterShips.length * b.unitSize;
-  b.initialClipProbes = Number.isFinite(b.initialClipProbes) ? b.initialClipProbes : b.clipProbes;
-  b.initialDrifterProbes = Number.isFinite(b.initialDrifterProbes) ? b.initialDrifterProbes : b.drifterProbes;
+  if (!Number.isFinite(b.scale)) b.scale = b.unitSize > 0 ? b.unitSize : Math.max(1, savedScale);
+  b.unitSize = Number.isFinite(b.unitSize) ? Math.max(0, b.unitSize) : Math.max(1, b.scale);
+  const savedProbes = Number.isFinite(b.clipProbes);
+  const savedDrifters = Number.isFinite(b.drifterProbes);
+  b.clipProbes = savedProbes ? Math.max(0, b.clipProbes) : countAlive(b.probeShips) * b.unitSize;
+  b.drifterProbes = savedDrifters ? Math.max(0, b.drifterProbes) : countAlive(b.drifterShips) * b.unitSize;
+  b.initialClipProbes = Number.isFinite(b.initialClipProbes) ? Math.max(0, b.initialClipProbes)
+    : savedProbes ? b.clipProbes : b.probeShips.length * b.unitSize;
+  b.initialDrifterProbes = Number.isFinite(b.initialDrifterProbes) ? Math.max(0, b.initialDrifterProbes)
+    : savedDrifters ? b.drifterProbes : b.drifterShips.length * b.unitSize;
   b.territory = Number.isFinite(b.territory) ? b.territory : 0;
   b.leftShips = Number.isFinite(b.leftShips) ? b.leftShips : b.probeShips.length;
   b.rightShips = Number.isFinite(b.rightShips) ? b.rightShips : b.drifterShips.length;
+  b.timer ??= 0;
+  b.over ??= false;
+  b.result ??= null;
   b.battleClock = b.battleClock || 0;
   b.masterClock = b.masterClock || 0;
   b.endDelay = b.endDelay || 0;

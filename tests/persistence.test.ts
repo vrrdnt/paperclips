@@ -7,7 +7,8 @@ import { GameRuntime } from '../src/game/runtime';
 import { GameEngine } from '../src/game/engine';
 import { tick } from '../src/game/loop';
 import { loadFixture } from './fixtures';
-import { runTourney } from '../src/game/tournament';
+import { runTourney, tickTournament } from '../src/game/tournament';
+import { tickRevenue } from '../src/game/systems/business';
 import { qComp } from '../src/game/actions';
 import { ENDING_CREDITS } from '../src/game/ending';
 
@@ -78,6 +79,52 @@ describe('save validation and compatibility', () => {
     expect(loaded.currentTournament!.strategies).toEqual(state.strategies);
     expect(loaded.currentTournament!.totalRounds).toBe(state.strategies.length ** 2);
   });
+  it('retains only the ten most recent revenue samples on import and during play', () => {
+    const history = [...Array(110).fill(100), ...Array(10).fill(0)];
+    const loaded = hydrateGameState({ ...makeInitialState(4), incomeTracker: history });
+    expect(loaded.incomeTracker).toEqual(Array(10).fill(0));
+    loaded.incomeTracker = history;
+    loaded.income = 25;
+    tickRevenue(loaded);
+    expect(loaded.avgRev).toBe(2.5);
+    expect(loaded.incomeTracker).toEqual([...Array(9).fill(0), 25]);
+  });
+
+  it('retains the first save format’s unlabeled scorecard without paying it twice', () => {
+    const save = {
+      ...makeInitialState(5), strategyEngineFlag: 1, yomi: 808, strategies: ['RANDOM', 'GREEDY'],
+      currentTournament: {
+        stratH: 'GREEDY', stratV: 'GREEDY', payoff: [[4, 7], [0, 2]], results: ['GREEDY: 55.0', 'RANDOM: 32.5'],
+      },
+    };
+    const loaded = hydrateGameState(save);
+    expect(loaded.currentTournament).toMatchObject({
+      ...save.currentTournament, totalRounds: 4, ticksRemaining: 0, pendingYomi: 0, choiceNames: ['A', 'B'],
+    });
+    const resumed = importSave(exportSave(loaded));
+    for (let i = 0; i < 500; i++) tickTournament(resumed);
+    expect(resumed.yomi).toBe(808);
+    expect(resumed.currentTournament).toEqual(loaded.currentTournament);
+  });
+
+  it('resumes a pending payout saved before the tournament timer or base reward existed', () => {
+    const input = {
+      ...makeInitialState(5), strategyEngineFlag: 1, yomi: 80,
+      currentTournament: {
+        stratH: 'RANDOM', stratV: 'RANDOM', payoff: [[4, 7], [0, 2]], results: ['RANDOM: 120'],
+        choiceNames: ['raise', 'lower'], pendingYomi: 120,
+      },
+    };
+    const loaded = hydrateGameState(input);
+    expect(loaded.currentTournament?.ticksRemaining).toBe(100);
+    expect(loaded.currentTournament?.baseYomi).toBeUndefined();
+    for (let i = 0; i < 99; i++) tickTournament(loaded);
+    expect(loaded.yomi).toBe(80);
+    const resumed = importSave(exportSave(loaded));
+    tickTournament(resumed);
+    tickTournament(resumed);
+    expect(resumed.yomi).toBe(200);
+  });
   it('restores final credits without awarding them again', () => {
     const state = loadFixture('07-phase3-endgame.json');
     state.milestoneFlag = 20;
@@ -89,6 +136,31 @@ describe('save validation and compatibility', () => {
 });
 
 describe('checkpoint integrity', () => {
+  it.each([
+    { baseYomi: null }, { pendingYomi: null }, { ticksRemaining: '20' },
+    { ticksRemaining: 1, baseYomi: undefined, pendingYomi: undefined },
+    { choiceNames: [] }, { results: [{}] }, { stratH: [] },
+    { payoff: [[1, 4], [2]] }, { payoff: [[1, 4], [null, 8]] },
+  ])('falls back on malformed tournament data and preserves both records on failed import %j', fields => {
+    const storage = memoryStorage();
+    const good = loadFixture('03-phase1-late.json');
+    expect(runTourney(good, 'GREEDY')).toBe(true);
+    const backup = serializeSave(good, 200);
+    const damaged = JSON.stringify({ ...good, currentTournament: { ...good.currentTournament, ...fields } });
+    storage.setItem(SAVE_KEY, damaged);
+    storage.setItem(BACKUP_KEY, backup);
+    const runtime = new GameRuntime(makeInitialState(7), new GamePersistence(() => storage), () => 200);
+    runtime.initialize();
+    expect(runtime.state.currentTournament).toEqual(good.currentTournament);
+    expect(() => runtime.import(Buffer.from(damaged).toString('base64'))).toThrow(/tournament/i);
+    expect(runtime.state.currentTournament).toEqual(good.currentTournament);
+    expect(storage.getItem(SAVE_KEY)).toBe(damaged);
+    expect(storage.getItem(BACKUP_KEY)).toBe(backup);
+    expect(runtime.save().ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(backup);
+    expect(importSave(runtime.export()).currentTournament).toEqual(good.currentTournament);
+  });
+
   it.each([0, -1, 1e-321])('repairs a legacy clip price of %s before computing demand', margin => {
     const state = hydrateGameState({ ...makeInitialState(7), margin, clips: 42 });
     expect(state.margin).toBe(0.01);

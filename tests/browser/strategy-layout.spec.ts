@@ -151,6 +151,33 @@ test('the next pick cannot rewrite a running or completed scorecard', async ({ p
   await expect(results).toHaveCount(0);
 });
 
+test('the first save format keeps fractional scores and never pays an old tournament again', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const save = {
+    ...JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8')),
+    strategies: ['RANDOM', 'GREEDY'], autoTourneyFlag: 0, yomi: 808,
+    currentTournament: {
+      stratH: 'RANDOM', stratV: 'GREEDY', payoff: [[4, 7], [0, 2]], results: ['GREEDY: 55.0', 'RANDOM: 32.5'],
+    },
+  };
+  await page.addInitScript(save => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
+  }, save);
+  await page.goto('/');
+  for (const pass of ['legacy', 'versioned']) {
+    if (pass === 'versioned') await page.reload();
+    await page.locator('#section-tab-Strategy').click();
+    const table = page.getByRole('table', { name: 'Tournament payoff matrix' });
+    await expect(table.getByRole('columnheader')).toHaveText(['A', 'B']);
+    await expect(page.locator('.tournament-points')).toHaveText(['55.0', '32.5']);
+    await expect(page.locator('[data-played]')).toContainText('RANDOM');
+    expect((await advance(page, 500)).yomi).toBe(808);
+    await page.getByRole('button', { name: 'Save game', exact: true }).click();
+  }
+});
+
 test('a completed tournament reports missing operations instead of promising an automatic start', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await load(page, 'paper');

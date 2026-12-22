@@ -1,6 +1,55 @@
 import { expect, test } from '@playwright/test';
 import { makeInitialState } from '../../src/game/state';
 import { serializeSave } from '../../src/game/saveCodec';
+import { runTourney } from '../../src/game/tournament';
+
+test('a broken tournament cannot silently displace a recoverable save or its payout', async ({ page }) => {
+  const state = Object.assign(makeInitialState(7), {
+    strategyEngineFlag: 1, operations: 1000, standardOps: 1000, clips: 42, yomi: 123,
+  });
+  expect(runTourney(state, 'RANDOM')).toBe(true);
+  const reward = state.currentTournament!.pendingYomi;
+  expect(reward).toBeGreaterThan(0);
+  state.currentTournament!.ticksRemaining = 1;
+  const backup = serializeSave(state, 1789200000000);
+  const broken = JSON.stringify({
+    ...state, clips: 999, currentTournament: { ...state.currentTournament, baseYomi: null },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(({ broken, backup }) => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    if (!localStorage.getItem('upc_v2')) {
+      localStorage.setItem('upc_v2', broken);
+      localStorage.setItem('upc_v2_backup', backup);
+    }
+  }, { broken, backup });
+  await page.goto('/');
+  await expect(page.locator('.header-clip-number')).toHaveText('42');
+  const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  const before = await records();
+  expect(before[1]).toBe(backup);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Import save', exact: true }).click();
+  const field = page.getByRole('textbox', { name: 'Save string', exact: true });
+  await field.fill(Buffer.from(broken).toString('base64'));
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(/Invalid tournament/);
+  await page.keyboard.press('Escape');
+  expect(await records()).toEqual(before);
+  await page.evaluate(async () => {
+    const runtime = '/src/game/runtime.ts', loop = '/src/game/loop.ts';
+    const { game } = await import(runtime);
+    const { tick } = await import(loop);
+    tick(game.state);
+    tick(game.state);
+    game.save();
+  });
+  await page.reload();
+  await page.locator('#section-tab-Strategy').click();
+  await expect(page.locator('.tournament-standings [data-played]')).toContainText('RANDOM');
+  expect(JSON.parse((await records())[0]!).state.yomi).toBe(123 + reward);
+});
 
 for (const action of ['Export save', 'Download backup']) {
   test(`${action} reports a failed calculation without replacing either checkpoint`, async ({ page }) => {

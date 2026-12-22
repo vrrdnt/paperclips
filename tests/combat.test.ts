@@ -25,6 +25,43 @@ function edgeBattle() {
 }
 
 describe('combat grid', () => {
+  it('restores legacy fleet counts and scale before the first frame or another save', () => {
+    const ship = { x: 5, y: 5, vx: 0, vy: 0, alive: true, side: 'probe' };
+    const roster = {
+      id: 3,
+      probeShips: [ship, { ...ship, alive: false, framesDead: 10 }],
+      drifterShips: [{ ...ship, x: 300, side: 'drifter' }],
+    };
+    const input = { ...makeInitialState(7), battleScale: 25, battles: [roster] };
+    const state = hydrateGameState(input);
+    const report = createSnapshot(state).battleReport;
+    expect(report).toMatchObject({
+      name: 'Drifter Attack 3', scale: 25, probes: 25, initialProbes: 50, drifters: 25, initialDrifters: 25,
+    });
+    expect(state.battles[0]).toMatchObject({
+      unitSize: 25, leftShips: 2, rightShips: 1, endDelay: 0, honorApplied: false, over: false, result: null,
+    });
+    expect(roster).not.toHaveProperty('clipProbes');
+    const restored = hydrateGameState(JSON.parse(serializeSave(state, 123)).state);
+    expect(restored.battles).toEqual(state.battles);
+    tickBattles(restored);
+    tickBattles(restored);
+    expect(createSnapshot(restored).battleReport).toEqual(report);
+    expect(() => hydrateGameState({ ...input, battleScale: Number.MAX_VALUE })).toThrow(/battle/i);
+  });
+
+  it('preserves explicit zero counts and uses local scale ahead of an older global report', () => {
+    const state = edgeBattle();
+    const roster = { ...state.battles[0], scale: 3, unitSize: undefined, clipProbes: 0, initialClipProbes: 0,
+      initialDrifterProbes: undefined, drifterProbes: undefined };
+    const restored = hydrateGameState({ ...state, battleScale: 25, battles: [roster] });
+    expect(restored.battles[0]).toMatchObject({
+      scale: 3, unitSize: 3, clipProbes: 0, initialClipProbes: 0, drifterProbes: 24, initialDrifterProbes: 24,
+    });
+    const spent = hydrateGameState({ ...state, battles: [{ ...roster, unitSize: 0 }] });
+    expect(spent.battles[0]).toMatchObject({ unitSize: 0, drifterProbes: 0 });
+  });
+
   it('publishes battle counts and outcomes without copying moving ships into React', () => {
     const state = edgeBattle();
     const battle = state.battles[0];

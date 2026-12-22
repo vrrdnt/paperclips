@@ -76,9 +76,10 @@ const RoundProgress = memo(function RoundProgress({
 
 function unpackScore(result: string) {
   // The save protocol stores "NAME: score". Preserve unrecognized legacy text.
-  const match = /^(.+): (\d+)$/.exec(result);
-  if (!match || !Number.isSafeInteger(Number(match[2]))) return { name: result, score: null };
-  return { name: match[1], score: Number(match[2]) };
+  const match = /^(.+): (\d+(?:\.\d)?)$/.exec(result);
+  const score = match ? Number(match[2]) : NaN;
+  if (!match || !Number.isSafeInteger(score * 10)) return { name: result, score: null };
+  return { name: match[1], score, decimals: match[2].includes('.') ? 1 : 0 };
 }
 
 const Standings = memo(function Standings({ tournament }: { tournament: Tournament }) {
@@ -86,7 +87,7 @@ const Standings = memo(function Standings({ tournament }: { tournament: Tourname
   const scores = tournament.results.map(unpackScore);
   const high = Math.max(1, scores[0]?.score ?? 0);
   return <ol className="tournament-standings" role="list" aria-label={tr('strategyPanel.scores')}>
-    {scores.map(({ name, score }, index) => {
+    {scores.map(({ name, score, decimals }, index) => {
       const played = name === tournament.stratH;
       return <li key={index} data-played={played || undefined}>
         <span className="tournament-rank">{localizedNumber(index + 1)}</span>
@@ -97,7 +98,7 @@ const Standings = memo(function Standings({ tournament }: { tournament: Tourname
         <span className="tournament-rule" aria-hidden="true">
           <span style={{ width: `${Math.min(100, 100 * (score ?? 0) / high)}%` }} />
         </span>
-        <span className="tournament-points">{score === null ? '' : localizedNumber(score)}</span>
+        <span className="tournament-points">{score === null ? '' : localizedNumber(score, decimals)}</span>
       </li>;
     })}
   </ol>;
