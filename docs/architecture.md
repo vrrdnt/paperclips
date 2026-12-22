@@ -47,8 +47,10 @@ existing calculations unchanged.
 The selected section and scroll offsets live only in the layout component.
 The existing game-revision key resets them after imports and new runs; removed
 sections fall back to Production. `PanelVisibility` cancels held buttons in
-hidden sections. Buttons also cancel on browser background/freeze/pagehide,
-touch movement, and a density change. None of these presentation changes call
+hidden sections. A held button watches only its initiating pointer. Releasing
+after a repeat suppresses the browser's final click. Moving off the control,
+scrolling it away, losing window focus, hiding or freezing the page and
+changing density cancel the hold. None of these presentation changes call
 runtime pause/resume.
 
 Equipment controls use the next price from the save, including the cheaper
