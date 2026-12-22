@@ -2,7 +2,7 @@ import { downloadBackup } from '../browser/backup';
 import { ImportDialog, ExportDialog } from './SaveDialogs';
 import { tr, translate, getLocale, getLocales, setLocale } from '../i18n';
 import { useLocale } from '../i18n/react';
-import { useEffect, useState, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
 import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy } from 'lucide-react';
@@ -40,23 +40,28 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     if (copyFeedbackTimeoutRef.current !== null) window.clearTimeout(copyFeedbackTimeoutRef.current);
   }, []);
 
+  const closeMenu = useCallback(() => {
+    setShowTopMenu(false);
+    headerMenuRef.current?.querySelector<HTMLButtonElement>('[data-header-actions]')?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     if (!showTopMenu) return;
-    const outside = (event: PointerEvent) => {
+    const outside = (event: PointerEvent | FocusEvent) => {
       if (!headerMenuRef.current?.contains(event.target as Node)) setShowTopMenu(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setShowTopMenu(false);
-      headerMenuRef.current?.querySelector<HTMLButtonElement>('[data-header-actions]')?.focus({ preventScroll: true });
+      if (event.key === 'Escape') closeMenu();
     };
     document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
     document.addEventListener('keydown', escape);
     return () => {
       document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', escape);
     };
-  }, [showTopMenu]);
+  }, [showTopMenu, closeMenu]);
 
   const artifactsUnlocked = artifactMapUnlocked(snap);
   const clipUnit = snap.clips === 1 ? tr('gameHeader.clip') : tr('gameHeader.clips2');
@@ -102,17 +107,17 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
 
   function openImport() {
     setShowArtifactMap(false);
-    setShowTopMenu(false);
+    closeMenu();
     setShowImport(true);
   }
 
   return (
     <>
       <header className="app-header">
-        <div className="app-header-title" aria-label={tr("gameHeader.paperclips")} title={tr("gameHeader.paperclips")}>
+        <h1 className="app-header-title" aria-label={tr("gameHeader.paperclips")} title={tr("gameHeader.paperclips")}>
           <Paperclip size={22} aria-hidden="true" />
           <span>{tr('gameHeader.paperclips')}</span>
-        </div>
+        </h1>
         <div className="header-clip-count" aria-label={tr("gameHeader.clips", { clips: spellf(snap.clips), unit: clipUnit })}>
           <span className="header-clip-number">{spellf(snap.clips)}</span>
           <span className="header-clip-unit">{clipUnit}</span>
@@ -131,6 +136,9 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
               <Btn
                 onClick={() => { setShowTopMenu(false); setShowArtifactMap(open => !open); }}
                 title={tr("gameHeader.artifactMap")}
+                aria-label={tr("gameHeader.artifactMap")}
+                aria-haspopup="dialog"
+                aria-expanded={showArtifactMap}
                 variant={showArtifactMap ? 'primary' : 'default'}
               >
                 <MapIcon size={16} />
@@ -146,7 +154,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
               title={tr("gameHeader.moreActions")}
               aria-label={tr("gameHeader.moreActions")}
               aria-expanded={showTopMenu}
-              aria-controls="header-actions"
+              aria-controls={showTopMenu ? 'header-actions' : undefined}
               data-header-actions
             >
               <MoreVertical size={17} />
@@ -156,7 +164,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <button
                   type="button"
                   className="header-action-menu-item"
-                  onClick={() => { void handleExport(); setShowTopMenu(false); }}
+                  onClick={() => { closeMenu(); void handleExport(); }}
                 >
                   <Copy size={14} />
                   <span>{tr('gameHeader.exportSave')}</span>
@@ -164,7 +172,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <button
                   type="button"
                   className="header-action-menu-item"
-                  onClick={() => { downloadBackup(game.export()); setShowTopMenu(false); }}
+                  onClick={() => { closeMenu(); downloadBackup(game.export()); }}
                 >
                   <Download size={14} />
                   <span>{tr('gameHeader.downloadBackup')}</span>
@@ -173,6 +181,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                   type="button"
                   className="header-action-menu-item"
                   onClick={openImport}
+                  aria-haspopup="dialog"
                 >
                   <Upload size={14} />
                   <span>{tr("gameHeader.importSave")}</span>
@@ -180,7 +189,8 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <button
                   type="button"
                   className="header-action-menu-item"
-                  onClick={() => { setShowArtifactMap(false); setShowChangelog(true); setShowTopMenu(false); }}
+                  aria-haspopup="dialog"
+                  onClick={() => { closeMenu(); setShowArtifactMap(false); setShowChangelog(true); }}
                 >
                   <History size={14} />
                   <span>{tr("changelogModal.changelog")}</span>
@@ -188,7 +198,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <button
                   type="button"
                   className="header-action-menu-item is-danger"
-                  onClick={() => { setShowTopMenu(false); handleReset(); }}
+                  onClick={() => { closeMenu(); handleReset(); }}
                 >
                   <RotateCcw size={14} />
                   <span>{tr("gameHeader.resetGame")}</span>

@@ -4,7 +4,10 @@
 .btn, select, input { font-variant-numeric: tabular-nums; }
 .btn { white-space: normal; }
 .btn:focus-visible, .section-tabs button:focus-visible, .game-dialog :focus-visible,
+.app-body :is(input, select):focus-visible, .header-action-menu-item:focus-visible,
 .app-body:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.app-body input.price-slider:focus-visible { outline-offset: 4px; }
+.project-btn:focus-visible { outline-offset: -3px; }
 .stat-label { white-space: normal; overflow: visible; text-overflow: clip; }
 .project-reveal { border: 1px solid var(--border2); background: var(--panel2); }
 .project-reveal:not(.is-affordable) { border: 1px dashed var(--disabled-border); background: var(--disabled-bg); }
@@ -246,7 +249,6 @@
 .artifact-filter + .artifact-list { margin-top: 8px; }
 .artifact-item { flex-shrink: 0; }
 .artifact-tabs :focus-visible, .artifact-view:focus-visible, .artifact-filter:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.header-action-menu { max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; width: min(280px, calc(100vw - 24px)); }
 @media (pointer: coarse), (max-width: 767px) {
   .artifact-map-grid-wrap { min-width: 498px; }
   .artifact-map-cell { min-height: 48px; }

@@ -7,6 +7,8 @@ interface Props {
   className?: string;
 }
 
+let nextDialog = 0;
+
 /** Native focus containment plus a same-page Back entry for browser/TWA overlays. */
 export function Dialog({ title, onClose, children, className = '' }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -20,7 +22,7 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
     const trigger = document.activeElement as HTMLElement | null;
     const root = document.documentElement;
     const previousOverflow = root.style.overflow;
-    const marker = crypto.randomUUID();
+    const marker = `${performance.timeOrigin}-${++nextDialog}`;
     let disposed = false;
     let pushed = false;
     dialog.showModal();
@@ -28,11 +30,13 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
     // React StrictMode's trial mount must not create a history entry.
     queueMicrotask(() => {
       if (disposed) return;
-      history.pushState({ ...history.state, paperclipsOverlay: marker }, '');
-      pushed = true;
+      try {
+        history.pushState({ ...history.state, paperclipsOverlay: marker }, '');
+        pushed = true;
+      } catch { /* Restricted webviews still support Escape and Close. */ }
     });
     const back = () => {
-      if (history.state?.paperclipsOverlay === marker) return;
+      if (!pushed || history.state?.paperclipsOverlay === marker) return;
       pushed = false;
       closeRef.current();
     };
@@ -52,7 +56,9 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
       viewport?.removeEventListener('scroll', resize);
       dialog.close();
       root.style.overflow = previousOverflow;
-      if (pushed && history.state?.paperclipsOverlay === marker) history.back();
+      if (pushed && history.state?.paperclipsOverlay === marker) {
+        try { history.back(); } catch { /* History access can change while open. */ }
+      }
       const target = trigger?.isConnected && trigger !== document.body
         ? trigger : document.querySelector<HTMLElement>('[data-header-actions]');
       target?.focus({ preventScroll: true });

@@ -122,7 +122,7 @@ export function StrategyPanel({ snap: s }: Props) {
             disabled={tournamentRunning || s.operations < s.newTourneyCost}
           >{tr("strategyPanel.runTournamentOps", { newTourneyCost: formatWithCommas(s.newTourneyCost) })}</Btn>
           {s.autoTourneyFlag === 1 && (
-            <Btn onClick={() => { game.act(toggleAutoTourney); }}
+            <Btn onClick={() => { game.act(toggleAutoTourney); }} aria-pressed={s.autoTourneyStatus === 1}
               variant={s.autoTourneyStatus === 1 ? 'success' : 'default'}>{tr("strategyPanel.auto", { value1: s.autoTourneyStatus === 1 ? tr("businessPanel.on") : tr("businessPanel.off") })}</Btn>
           )}
         </div>

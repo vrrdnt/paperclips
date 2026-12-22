@@ -147,6 +147,19 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
 
   return (
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
+      onFocusCapture={event => {
+        const target = event.target;
+        if (!target.matches(':focus-visible') || target.closest('dialog, .section-tabs') ||
+            target.id === 'game-section-panel') return;
+        // Native Tab scrolling can leave a control behind a sticky header
+        // or the bottom tabs. Use live bounds for density and wrapped labels.
+        const top = (document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0) + 6;
+        const bottom = (navRef.current?.getBoundingClientRect().top ?? window.innerHeight) - 6;
+        const bounds = target.getBoundingClientRect();
+        if (bounds.height > bottom - top) return;
+        if (bounds.top < top) window.scrollBy(0, Math.floor(bounds.top - top));
+        else if (bounds.bottom > bottom) window.scrollBy(0, Math.ceil(bounds.bottom - bottom));
+      }}
       style={mobile && hasTabs ? { paddingBottom: navigationHeight + 15 } : undefined}>
       <div className="app-console"><Console readouts={s.readouts} /></div>
       {mobile && hasTabs && <nav ref={navRef} className="section-tabs" role="tablist" aria-label={tr("gameLayout.gameSections")}>

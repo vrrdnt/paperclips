@@ -129,6 +129,8 @@
     "businessPanel.off": "OFF",
     "businessPanel.on": "ON",
     "businessPanel.pricePerClip": "Price per clip",
+    "businessPanel.decreasePrice": "Decrease price per clip",
+    "businessPanel.increasePrice": "Increase price per clip",
     "businessPanel.productionRate": "Production rate",
     "businessPanel.revenueRate": "Revenue rate",
     "businessPanel.s": "{clipRate}/s",

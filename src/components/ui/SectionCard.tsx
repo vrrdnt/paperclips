@@ -37,10 +37,10 @@ export function SectionCard({
       onFocusCapture={e => { acknowledgeReveal(); onFocusCapture?.(e); }}
       {...rest}
     >
-      <div className="section-title">
+      <h2 className="section-title">
         {icon}
         {title}
-      </div>
+      </h2>
       {children}
     </div>
   );

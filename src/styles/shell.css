@@ -15,6 +15,9 @@
   z-index: 100;
 }
 
+/* Lift only the open menu above the fixed phone navigation. */
+.app-header:has(.header-action-menu) { z-index: 120; }
+
 .save-warning {
   display: flex;
   flex-wrap: wrap;
@@ -98,16 +101,20 @@
 }
 
 .header-menu-wrap {
-  position: relative;
   display: flex;
 }
 
 .header-action-menu {
   position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
+  /* Anchor to the whole header, including a wrapped clip count. */
+  right: max(var(--gutter, 10px), env(safe-area-inset-right));
+  top: calc(100% + 4px);
   z-index: 260;
-  width: 190px;
+  max-height: calc(100dvh - 100% - 12px - env(safe-area-inset-bottom));
+  width: min(280px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 5px;
   padding: 6px;
   background: var(--panel);
   border: 1px solid var(--border2);
@@ -139,7 +146,6 @@
 
 .header-action-menu-item:hover,
 .header-action-menu-item:focus-visible {
-  outline: 0;
   background: rgba(var(--ink-rgb),0.08);
 }
 

@@ -142,7 +142,8 @@ export function BusinessPanel({ snap: s, histories }: Props) {
             <span className="stat-value">${price}</span>
           </div>
           <div className="row">
-            <Btn holdRepeat onClick={() => { game.act(lowerPrice); }} disabled={s.margin <= MIN_CLIP_PRICE}>−</Btn>
+            <Btn holdRepeat onClick={() => { game.act(lowerPrice); }} disabled={s.margin <= MIN_CLIP_PRICE}
+              aria-label={tr('businessPanel.decreasePrice')}>−</Btn>
             <div style={{ flex: 1 }}>
               <Slider
                 className="price-slider"
@@ -158,7 +159,7 @@ export function BusinessPanel({ snap: s, histories }: Props) {
                 onInput={v => { game.act(setPrice, v); }}
               />
             </div>
-            <Btn holdRepeat onClick={() => { game.act(raisePrice); }}>+</Btn>
+            <Btn holdRepeat onClick={() => { game.act(raisePrice); }} aria-label={tr('businessPanel.increasePrice')}>+</Btn>
           </div>
           {hasRevTracker && (
             <div className="stat-row" style={{ marginTop: 2 }}>
@@ -191,7 +192,7 @@ export function BusinessPanel({ snap: s, histories }: Props) {
           <div className="row" style={{ marginTop: 6 }}>
             <Btn holdRepeat onClick={() => { game.act(buyWire); }} disabled={!canBuyWire}>{tr("businessPanel.buyWire", { wireCost: formatWithCommas(s.wireCost) })}</Btn>
             {s.wireBuyerFlag === 1 && (
-              <Btn onClick={() => { game.act(toggleWireBuyer); }}
+              <Btn onClick={() => { game.act(toggleWireBuyer); }} aria-pressed={s.wireBuyerStatus === 1}
                 variant={s.wireBuyerStatus === 1 ? 'success' : 'default'}>{tr("businessPanel.wirebuyer", { value1: s.wireBuyerStatus === 1 ? tr("businessPanel.on") : tr("businessPanel.off") })}</Btn>
             )}
           </div>
