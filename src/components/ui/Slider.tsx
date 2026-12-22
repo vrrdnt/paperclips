@@ -93,7 +93,11 @@ function PriceInput({ value, label, onCommit, description }: {
         aria-invalid={invalid}
         aria-describedby={description && !invalid ? `${helpId} ${description}` : helpId}
         onChange={event => setDraft(event.currentTarget.value)}
-        onBlur={finish}
+        onBlur={event => {
+          // The return meter temporarily takes focus while commands are
+          // blocked. Keep the draft until the player leaves the field.
+          if (!event.currentTarget.closest('[inert]')) finish();
+        }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
           event.preventDefault();

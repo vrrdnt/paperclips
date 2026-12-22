@@ -121,6 +121,7 @@ test('legacy save import replaces the stage and resets the displayed strategy', 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.locator('.strat-select:not(.investment-risk-select)')).toHaveValue('B100');
   expect((await liveState(page)).clips).toBe(oldSave.clips);
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeFocused();
 });
 
 test('final wire is clickable and the final credits become reachable', async ({ page }) => {

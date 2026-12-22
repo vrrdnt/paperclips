@@ -58,6 +58,11 @@ export function createGameStore() {
     revision: 0,
     offlineProgress: null,
     publish: (state, kind, offlineProgress = null) => set(previous => {
+      // Only the progress meter changes between batches. Keep the covered
+      // panels and their histories at the same tick until the final report.
+      if (kind !== 'replace' && previous.offlineProgress !== null && offlineProgress !== null) {
+        return previous.offlineProgress === offlineProgress ? previous : { offlineProgress };
+      }
       const snap = createSnapshot(state, previous.snap);
       const sales = sampleSales(kind === 'replace' ? null : previous.sales, state);
       const histories = kind === 'replace' || !previous.snap ? sample(emptyHistories(), state)

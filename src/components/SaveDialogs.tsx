@@ -61,6 +61,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   }
 
   function confirmImport() {
+    // A click queued before backgrounding must not cancel a pending return.
+    if (game.offlineProgress !== null) return;
     if (!summary) { field.current?.focus(); return; }
     // Revalidate at the transaction boundary, including the cross-tab guard.
     try {

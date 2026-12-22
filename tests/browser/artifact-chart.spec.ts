@@ -116,6 +116,7 @@ test('inspection is safe and a warp requires a separate confirmed action', async
   expect(await checkpoints()).toEqual(before);
   await warp.click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-header-actions]')).toBeFocused();
   const [primary, backup] = await checkpoints();
   const { state } = JSON.parse(primary!);
   expect(state).toMatchObject({ clips: 0, prestigeU: 5, prestigeS: 9, completedMapCells: ['1:1', '6:10', '9:9'] });

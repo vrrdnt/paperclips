@@ -156,3 +156,39 @@ it('publishes the layout key and offline controls in the same frame as the save'
   publish(state, 'replace');
   expect(frames).toEqual([[1, 0, 0], [1, .5, 0], [2, null, 10], [3, null, 10]]);
 });
+
+it('keeps a stable display behind the progress meter and publishes the completed run atomically', () => {
+  const store = createGameStore();
+  const state = makeInitialState(7);
+  state.projectFlags[42] = 1;
+  const { publish } = store.getState();
+  publish(state, 'replace', .01);
+  const first = store.getState();
+  for (let batch = 2; batch < 100; batch++) {
+    state.clips = batch * 2;
+    state.funds = batch;
+    state.ticks = batch * 100;
+    state.clipsSold = batch;
+    publish(state, batch % 2 ? 'update' : 'sample', batch / 100);
+    const frame = store.getState();
+    expect(frame.snap).toBe(first.snap);
+    expect(frame.sales).toBe(first.sales);
+    expect(frame.histories).toBe(first.histories);
+    expect(frame.offlineProgress).toBe(batch / 100);
+  }
+  const pending = store.getState();
+  publish(state, 'update', .99);
+  expect(store.getState()).toBe(pending);
+  const frames: Array<[number | null, number | undefined]> = [];
+  store.subscribe(frame => frames.push([frame.offlineProgress, frame.snap?.clips]));
+  publish(state, 'update');
+  expect(frames).toEqual([[null, 198]]);
+  expect(store.getState().sales?.clipsPerSecond).toBeNull();
+  expect(first.snap?.clips).toBe(0);
+  publish(state, 'sample');
+  expect(store.getState().histories.revenue).toEqual([0, 99]);
+  publish(state, 'update', .1);
+  publish(makeInitialState(8), 'replace', .2);
+  expect(store.getState().snap?.clips).toBe(0);
+  expect(store.getState().revision).toBe(2);
+});

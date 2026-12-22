@@ -220,8 +220,12 @@ are blocked while simulation work is pending so decisions cannot affect earlier
 ticks; the runtime does not queue player commands for later execution.
 
 `AutonomousCycle` runs the unchanged `tick` in 12 ms batches, checking the budget
-every 10 ticks. The transient progress overlay makes controls inert and runtime
-commands are blocked during reconciliation. Android backgrounding or browser
+every 10 ticks. A temporary modal keeps the progress meter above any open
+dialog without adding a Back entry. A pending import or price draft stays
+intact. Only the meter updates between batches. The covered panels keep
+their first snapshot, chart histories and sales counters. Held controls
+and animations stop. The final display frame includes the whole result
+before controls become available again. Android backgrounding or browser
 suspension pauses an in-flight cycle without adding more time to it. A final report follows simulation messages,
 then state and its fresh timestamp are saved atomically. Sub-second returns are
 simulated without log spam. Repeated lifecycle events do not replay a cycle.

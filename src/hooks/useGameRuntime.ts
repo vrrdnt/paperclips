@@ -4,9 +4,9 @@ import { useGameStore } from '../store/useGameStore';
 import { isAndroidApp } from '../browser/platform';
 
 /** React owns only subscriptions; the runtime owns all gameplay and elapsed time. */
-export function useGameRuntime(): { revision: number; offlineProgress: number | null } {
+export function useGameRuntime(): { revision: number; reconciling: boolean } {
   const revision = useGameStore(state => state.revision);
-  const offlineProgress = useGameStore(state => state.offlineProgress);
+  const reconciling = useGameStore(state => state.offlineProgress !== null);
   useEffect(() => {
     const pauseWhenHidden = isAndroidApp();
     let frozen = false;
@@ -82,5 +82,5 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
       game.pause();
     };
   }, []);
-  return { revision, offlineProgress };
+  return { revision, reconciling };
 }

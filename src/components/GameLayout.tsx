@@ -25,19 +25,20 @@ import { useGameStore, type DisplaySnapshot } from '../store/useGameStore';
 interface PanelSlotProps {
   section: Section;
   visible: boolean;
+  reconciling: boolean;
   children: ReactNode;
 }
 
 // Keep drafts and focus state mounted. Commit both visibility transitions so
 // held controls stop immediately and the first visible frame is always fresh.
-const PanelSlot = memo(function PanelSlot({ section, visible, children }: PanelSlotProps) {
-  return <PanelVisibility.Provider value={visible}>
+const PanelSlot = memo(function PanelSlot({ section, visible, reconciling, children }: PanelSlotProps) {
+  return <PanelVisibility.Provider value={visible && !reconciling}>
     <div className="game-panel-slot" data-section={section} hidden={!visible}>{children}</div>
   </PanelVisibility.Provider>;
 }, (before, after) => !before.visible && !after.visible && before.section === after.section);
 
 /** Panel placement and navigation are presentation state, never part of a save. */
-export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
+export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; reconciling: boolean }) {
   useLocale();
   const reveals = useLayoutReveals();
   // A direct subscription inside a panel would bypass the hidden slot.
@@ -86,7 +87,8 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     // Unlocking and dismantling add/remove sections even when another tab
     // is active. Mount their first frame so project reveals stay in sync.
     if (!sections.includes(section)) return null;
-    return <PanelSlot key={key} section={section} visible={!mobile || active === section}>{node}</PanelSlot>;
+    return <PanelSlot key={key} section={section} visible={!mobile || active === section}
+      reconciling={reconciling}>{node}</PanelSlot>;
   }
   const businessPanel = panel('Production', <BusinessPanel snap={s} histories={histories} sales={sales} />, 'business');
   const wirePanel = panel('Production', <WireProductionPanel snap={s} />, 'wire');

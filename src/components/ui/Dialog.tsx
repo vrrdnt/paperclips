@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useModalSurface } from '../../hooks/useModalSurface';
 
 interface Props {
   title: string;
@@ -11,7 +12,7 @@ let nextDialog = 0;
 
 /** Native focus containment plus a same-page Back entry for browser/TWA overlays. */
 export function Dialog({ title, onClose, children, className = '' }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModalSurface('dialog');
   const closeRef = useRef(onClose);
   useLayoutEffect(() => {
     closeRef.current = onClose;
@@ -43,32 +44,6 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
       if (pushed && history.state?.paperclipsOverlay === marker) {
         try { history.back(); } catch { /* History access can change while open. */ }
       }
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    const trigger = document.activeElement as HTMLElement | null;
-    const root = document.documentElement;
-    const previousOverflow = root.style.overflow;
-    dialog.showModal();
-    root.style.overflow = 'hidden';
-    const viewport = window.visualViewport;
-    const resize = () => {
-      dialog.style.setProperty('--viewport-height', `${viewport?.height ?? window.innerHeight}px`);
-      dialog.style.setProperty('--viewport-top', `${viewport?.offsetTop ?? 0}px`);
-    };
-    resize();
-    viewport?.addEventListener('resize', resize);
-    viewport?.addEventListener('scroll', resize);
-    return () => {
-      viewport?.removeEventListener('resize', resize);
-      viewport?.removeEventListener('scroll', resize);
-      dialog.close();
-      root.style.overflow = previousOverflow;
-      const target = trigger?.isConnected && trigger !== document.body
-        ? trigger : document.querySelector<HTMLElement>('[data-header-actions]');
-      target?.focus({ preventScroll: true });
     };
   }, []);
 

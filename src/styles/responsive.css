@@ -52,6 +52,8 @@
 .console-preview-content { display: block; position: absolute; inset: auto 0 0; }
 .console-preview .console-line { line-height: 1.4; }
 .console-line { display: block; overflow-wrap: anywhere; }
+/* Nested dialogs can close in either order during a return to the app. */
+html:has(dialog[open]) { overflow: hidden; }
 .game-dialog {
   /* The visual viewport resize event can arrive after a rotation reflow.
      Honor whichever is smaller, including a keyboard covering the layout. */
@@ -234,15 +236,23 @@
   .changelog-entry-head { flex-wrap: wrap; gap: 4px 12px; }
   .changelog-commits { overflow-wrap: anywhere; }
 }
-.autonomous-overlay {
+.autonomous-overlay[open] {
   position: fixed;
-  inset: 0;
-  z-index: 1000;
+  inset: var(--viewport-top, 0px) 0 auto;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: min(100dvh, var(--viewport-height, 100dvh));
+  max-height: none;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
   display: grid;
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: rgba(var(--shadow-rgb),.72);
 }
+.autonomous-overlay::backdrop { background: rgba(var(--shadow-rgb),.72); }
 .autonomous-status {
   width: min(100%, 380px);
   box-sizing: border-box;

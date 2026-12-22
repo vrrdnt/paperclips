@@ -121,6 +121,7 @@ test('viewed projects remain read across rotation; imports and new runs reset no
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset game', exact: true }).click();
   await expect(tab).toHaveCount(0);
+  await expect(page.locator('[data-header-actions]')).toBeFocused();
   await change(page, { projectsFlag: 1, compFlag: 1, activeProjectIds: [1], hiddenProjectIds: fixture.hiddenProjectIds });
   await expect(tab).toHaveAccessibleDescription('Available: 1. Purchasable: 0. New: 1.');
   await tab.click();
