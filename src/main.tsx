@@ -16,7 +16,7 @@ initializeTheme();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
-    <Analytics />
+    {import.meta.env.PROD && <Analytics />}
   </React.StrictMode>
 );
 

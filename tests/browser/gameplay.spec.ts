@@ -22,6 +22,8 @@ async function liveState(page: Page) {
 }
 
 test('development shortcuts open the stage loader and a fresh local state editor', async ({ page }) => {
+  const origins = new Set<string>();
+  page.on('request', request => origins.add(new URL(request.url()).origin));
   await page.goto('/');
   const makeClip = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await expect(makeClip).toBeVisible();
@@ -37,6 +39,8 @@ test('development shortcuts open the stage loader and a fresh local state editor
   await makeClip.click();
   await page.keyboard.type('admin');
   await expect(clips).toHaveValue('26');
+  expect([...origins]).toEqual([new URL(page.url()).origin]);
+  await expect(page.locator('script[src*="vercel-scripts"], script[src*="/_vercel/insights/"]')).toHaveCount(0);
 });
 
 test('artifact controls preserve one-use bonuses when toggled and saved', async ({ page }) => {

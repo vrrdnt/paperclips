@@ -320,8 +320,16 @@ npm run benchmark -- 3600     # One simulated hour in four fixed scenarios
 ```
 
 Run the production suite after a current build. Browser suites start their own
-servers; configuration is in `playwright.config.ts` and
-`playwright.production.config.ts`. CI uses two Windows runners with Node 24
+servers. The development suite uses `scripts/serveBrowserTests.ts` to bundle
+JavaScript once with development controls enabled, without writing to `dist`.
+It serves the original HTML, CSS and fonts through Vite. Module aliases keep
+test imports and the UI on the same game, preferences and display store.
+Add any new browser-side module URLs to the entry list. The bundle reduces
+network requests on Windows across hundreds of isolated pages. A local
+Vite dev server on port 5173 can still be reused outside CI.
+Analytics loads only in production builds. See `playwright.config.ts` and
+`playwright.production.config.ts`.
+CI uses two Windows runners with Node 24
 to split the browser suite. The first runner also audits dependencies, builds
 the app and tests the production output.
 

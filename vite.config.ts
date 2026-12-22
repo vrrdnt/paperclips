@@ -11,11 +11,11 @@ function currentCommit(): string {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), offlineWorker()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), mode !== 'browser-test' && offlineWorker()],
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
   define: {
     __APP_COMMIT__: JSON.stringify(currentCommit()),
   },
-})
+}))
