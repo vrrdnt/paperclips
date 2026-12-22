@@ -52,7 +52,7 @@ def twaManifest = [
 
 android {
     compileSdkVersion 36
-    namespace "ps.papercli.app"
+    namespace = "ps.papercli.app"
     defaultConfig {
         applicationId "ps.papercli.app"
         minSdkVersion 24
@@ -77,12 +77,6 @@ android {
             // is used by Chrome OS and Meta Quest to open the Web version of the PWA instead of
             // the TWA, as it will probably give a better user experience for non-mobile devices.
             resValue "string", "webManifestUrl", 'https://papercli.ps/manifest.webmanifest'
-
-
-
-            // This is used by Meta Quest.
-            resValue "string", "fullScopeUrl", 'https://papercli.ps/'
-
 
 
 
@@ -174,9 +168,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-    lintOptions {
-        checkReleaseBuilds false
-    }
 }
 
 task generateShorcutsFile {
@@ -184,8 +175,8 @@ task generateShorcutsFile {
     twaManifest.shortcuts.eachWithIndex { s, i ->
         assert s.name != null, 'Missing `name` in shortcut #' + i
         assert s.short_name != null, 'Missing `short_name` in shortcut #' + i
-        assert s.url != null, 'Missing `icon` in shortcut #' + i
-        assert s.icon != null, 'Missing `url` in shortcut #' + i
+        assert s.url != null, 'Missing `url` in shortcut #' + i
+        assert s.icon != null, 'Missing `icon` in shortcut #' + i
     }
 
     def shortcutsFile = new File("$projectDir/src/main/res/xml", "shortcuts.xml")

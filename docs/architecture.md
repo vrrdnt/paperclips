@@ -221,7 +221,9 @@ npm run benchmark -- 3600     # One simulated hour in four fixed scenarios
 
 Run the production suite after a current build. Browser suites start their own
 servers; configuration is in `playwright.config.ts` and
-`playwright.production.config.ts`. CI runs these checks on Windows with Node 24.
+`playwright.production.config.ts`. CI uses two Windows runners with Node 24
+to split the browser suite. The first runner also audits dependencies, builds
+the app and tests the production output.
 
 1. Keep game-rule changes in the domain modules and route player input through
    actions. Review changes to tick order, costs, and saved fields explicitly.

@@ -94,7 +94,7 @@ jobs:
           ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
           ANDROID_VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
-          bash ./gradlew --no-daemon bundleRelease \
+          bash ./gradlew --no-daemon lintRelease bundleRelease \
             "-PappVersionCode=$ANDROID_VERSION_CODE" "-PappVersionName=$ANDROID_VERSION_NAME"
           # jarsigner can exit zero for a completely unsigned archive.
           jarsigner -J-Duser.language=en -J-Duser.country=US -verify -strict \
