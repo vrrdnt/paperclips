@@ -360,6 +360,7 @@ npx playwright install chromium
 npm run test:browser          # Gameplay, responsive UI, lifecycle and screenshots
 npm run test:production       # Previously built PWA: saves, lifecycle and offline reload
 npm run benchmark -- 3600     # One simulated hour in four fixed scenarios
+npm run verify:simulation     # Fail on any difference from the four reference runs
 ```
 
 Run the production suite after a current build. Browser suites start their own
@@ -372,14 +373,18 @@ network requests on Windows across hundreds of isolated pages. A local
 Vite dev server on port 5173 can still be reused outside CI.
 Analytics loads only in production builds. See `playwright.config.ts` and
 `playwright.production.config.ts`.
-CI uses two Windows runners with Node 24
-to split the browser suite. The first runner also audits dependencies, builds
-the app and tests the production output.
+CI uses two Windows runners with Node 24 to split the browser suite. The
+first runner also audits dependencies, builds the app and tests the production
+output. The second checks the four seeded simulations against commit
+`9d2d39a`. Each scenario starts with seed 1234. A failure reports both hashes
+and continues through the remaining scenarios. Investigate where the states
+first differ before changing gameplay or the reference.
 
 The benchmark keeps its original final-state hash and `snapshotMs` sample
 (100 changes to operations). `liveSnapshotMs` measures the median time to
 prepare a display frame during 30 seconds of play on an independent copy.
-It excludes simulation time and browser rendering.
+It excludes simulation time and browser rendering. The verification command
+compares only state hashes. A slow runner cannot fail the timing samples.
 
 1. Keep game-rule changes in the domain modules and route player input through
    actions. Review changes to tick order, costs, and saved fields explicitly.

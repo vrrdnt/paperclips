@@ -16,6 +16,7 @@
     "locale:new": "tsx scripts/new-locale.ts",
     "check": "npm run lint && npm run check:locales && npm test && npm run build",
     "benchmark": "tsx scripts/benchmark.ts",
+    "verify:simulation": "tsx scripts/benchmark.ts --verify",
     "verify:original": "tsx scripts/verify-original.ts",
     "test:production": "playwright test -c playwright.production.config.ts"
   },
