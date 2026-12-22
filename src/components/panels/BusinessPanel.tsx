@@ -101,9 +101,11 @@ export function BusinessPanel({ snap: s, histories }: Props) {
                     </div>
                     <div className="row" style={{ marginTop: 4 }}>
                       <Btn holdRepeat onClick={() => { game.act(makeFactory); }}
+                        aria-label={tr('equipment.buildFactory')} title={tr('equipment.cost', { amount: spellf(s.factoryCost) })}
                         disabled={s.unusedClips < s.factoryCost}>{tr("businessPanel.build", { factoryCost: spellf(s.factoryCost) })}</Btn>
                       {s.factoryLevel > 0 && (
                         <Btn onClick={() => { game.act(factoryReboot); }}
+                          aria-label={tr('equipment.disassemble', { item: tr('businessPanel.factories') })}
                           title={tr("businessPanel.clips", { factoryBill: spellf(s.factoryBill) })}>{tr("businessPanel.disassembleAll")}</Btn>
                       )}
                     </div>

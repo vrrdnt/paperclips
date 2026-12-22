@@ -6,21 +6,12 @@ import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
 import { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
-import {
-  makeProbe, makeHarvester, makeWireDrone,
-  harvesterReboot, wireDroneReboot,
-} from '../../game/actions';
+import { makeProbe } from '../../game/actions';
+import { EquipmentControls } from './EquipmentControls';
 import { localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { A, effectiveProbeAttr } from '../../game/artifacts';
 
 interface Props { snap: DisplaySnapshot; }
-
-function droneBulkCost(baseLevel: number, qty: number): number {
-  let total = 0;
-  const level = Math.floor(baseLevel);
-  for (let i = 0; i < qty; i++) total += Math.pow(level + 1 + i, 2.25) * 1_000_000;
-  return total;
-}
 
 export function WireProductionPanel({ snap: s }: Props) {
   useLocale();
@@ -94,33 +85,7 @@ export function WireProductionPanel({ snap: s }: Props) {
                 <span className="stat-label">{showUniverse ? tr("spacePanel.harvesterProbes") : tr("spacePanel.harvesterDrones")}</span>
                 <span className="stat-value">{showUniverse ? spellf(s.harvesterLevel) : formatWithCommas(s.harvesterLevel)}</span>
               </div>
-              {!showUniverse && (
-                <div className="drone-build-controls">
-                  <Btn className="drone-build-primary" holdRepeat onClick={() => { game.act(makeHarvester); }}
-                    disabled={s.unusedClips < s.harvesterCost}>
-                    <span>{tr("powerPanel.build")}</span>
-                    <span className="drone-build-cost">({spellf(s.harvesterCost)})</span>
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeHarvester, 10); }}
-                    disabled={s.unusedClips < droneBulkCost(s.harvesterLevel, 10)}>
-                    ×10
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeHarvester, 100); }}
-                    disabled={s.unusedClips < droneBulkCost(s.harvesterLevel, 100)}>
-                    ×100
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeHarvester, 1000); }}
-                    disabled={s.unusedClips < droneBulkCost(s.harvesterLevel, 1000)}>
-                    ×1000
-                  </Btn>
-                  {s.harvesterLevel > 0 && (
-                    <div className="drone-disassemble-row">
-                      <Btn variant="danger" onClick={() => { game.act(harvesterReboot); }}
-                        title={tr("spacePanel.clips", { harvesterBill: spellf(s.harvesterBill) })}>{tr("businessPanel.disassembleAll")}</Btn>
-                    </div>
-                  )}
-                </div>
-              )}
+              {!showUniverse && <EquipmentControls kind="harvester" snap={s} />}
             </>
           )}
 
@@ -131,33 +96,7 @@ export function WireProductionPanel({ snap: s }: Props) {
                 <span className="stat-label">{showUniverse ? tr("spacePanel.wireProbes") : tr("spacePanel.wireDrones")}</span>
                 <span className="stat-value">{showUniverse ? spellf(s.wireDroneLevel) : formatWithCommas(s.wireDroneLevel)}</span>
               </div>
-              {!showUniverse && (
-                <div className="drone-build-controls">
-                  <Btn className="drone-build-primary" holdRepeat onClick={() => { game.act(makeWireDrone); }}
-                    disabled={s.unusedClips < s.wireDroneCost}>
-                    <span>{tr("powerPanel.build")}</span>
-                    <span className="drone-build-cost">({spellf(s.wireDroneCost)})</span>
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeWireDrone, 10); }}
-                    disabled={s.unusedClips < droneBulkCost(s.wireDroneLevel, 10)}>
-                    ×10
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeWireDrone, 100); }}
-                    disabled={s.unusedClips < droneBulkCost(s.wireDroneLevel, 100)}>
-                    ×100
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeWireDrone, 1000); }}
-                    disabled={s.unusedClips < droneBulkCost(s.wireDroneLevel, 1000)}>
-                    ×1000
-                  </Btn>
-                  {s.wireDroneLevel > 0 && (
-                    <div className="drone-disassemble-row">
-                      <Btn variant="danger" onClick={() => { game.act(wireDroneReboot); }}
-                        title={tr("spacePanel.clips2", { wireDroneBill: spellf(s.wireDroneBill) })}>{tr("businessPanel.disassembleAll")}</Btn>
-                    </div>
-                  )}
-                </div>
-              )}
+              {!showUniverse && <EquipmentControls kind="wireDrone" snap={s} />}
             </>
           )}
         </SectionCard>

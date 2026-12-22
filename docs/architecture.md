@@ -13,6 +13,7 @@ rewards, production, project discovery, or elapsed game time.
 | `src/game/loop.ts` | Order and cadence of a single 10 ms game tick |
 | `src/game/systems/` | Computing, business, investments, space, combat, swarm, progression |
 | `src/game/actions.ts` | Player commands and affordability checks |
+| `src/game/equipment.ts` | Shared unit prices and quotes for bulk drone, farm and battery builds |
 | `src/game/projects.ts`, `src/game/projectCatalog/` | Ordered project definitions, discovery, and purchase transactions |
 | `src/game/tournament.ts` | Tournament simulation, duration, rewards and automatic reruns |
 | `src/game/engine.ts` | Active-frame timing, bounded simulation batches and suspension detection |
@@ -49,6 +50,12 @@ sections fall back to Production. `PanelVisibility` cancels held buttons in
 hidden sections. Buttons also cancel on browser background/freeze/pagehide,
 touch movement, and a density change. None of these presentation changes call
 runtime pause/resume.
+
+Equipment controls use the next price from the save, including the cheaper
+first solar farm and battery after disassembly. The remaining prices follow
+the purchase command. Quotes for 10, 100 and 1,000 units share one calculation
+until the level or price changes. Close to a price boundary, the affordability
+check repeats the per-unit deductions to account for rounding.
 
 Project titles and costs share a wrapping purchase row; descriptions stay
 visible below it. Auto preserves the existing responsive sizing, including

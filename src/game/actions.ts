@@ -4,6 +4,7 @@ import { GameState } from './state';
 import { displayMessage } from './messages';
 import { buyWire as autoBuyWire } from './systems/business';
 import { produceClips } from './production';
+import { nextEquipmentPrice } from './equipment';
 import { creativitySpeedForProcessors } from './systems/computing';
 import { random } from './random';
 import {
@@ -242,7 +243,7 @@ export function makeHarvester(s: GameState, qty = 1): void {
     s.unusedClips -= s.harvesterCost;
     s.harvesterBill += s.harvesterCost;
     s.harvesterLevel++;
-    s.harvesterCost = Math.pow(s.harvesterLevel + 1, 2.25) * 1_000_000;
+    s.harvesterCost = nextEquipmentPrice.harvester(s.harvesterLevel);
   }
 }
 
@@ -252,7 +253,7 @@ export function makeWireDrone(s: GameState, qty = 1): void {
     s.unusedClips -= s.wireDroneCost;
     s.wireDroneBill += s.wireDroneCost;
     s.wireDroneLevel++;
-    s.wireDroneCost = Math.pow(s.wireDroneLevel + 1, 2.25) * 1_000_000;
+    s.wireDroneCost = nextEquipmentPrice.wireDrone(s.wireDroneLevel);
   }
 }
 
@@ -262,7 +263,7 @@ export function makeFarm(s: GameState, qty = 1): void {
     s.unusedClips -= s.farmCost;
     s.farmBill += s.farmCost;
     s.farmLevel++;
-    s.farmCost = Math.pow(s.farmLevel + 1, 2.78) * 100_000_000;
+    s.farmCost = nextEquipmentPrice.farm(s.farmLevel);
   }
 }
 
@@ -272,7 +273,7 @@ export function makeBattery(s: GameState, qty = 1): void {
     s.unusedClips -= s.batteryCost;
     s.batteryBill += s.batteryCost;
     s.batteryLevel++;
-    s.batteryCost = Math.pow(s.batteryLevel + 1, 2.54) * 10_000_000;
+    s.batteryCost = nextEquipmentPrice.battery(s.batteryLevel);
   }
 }
 
