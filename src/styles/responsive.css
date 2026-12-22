@@ -74,6 +74,9 @@
 .save-dialog textarea { min-height: 72px; max-height: 30dvh; }
 
 @media (max-width: 767px) {
+  /* GameLayout restores each section's own offset. Browser anchoring can
+     otherwise move it again as the tablet columns collapse into tabs. */
+  html:has(.has-section-tabs) { overflow-anchor: none; }
   .app-header { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
   .app-wrap { padding-top: 8px; gap: var(--density-panel-gap, 8px); }
   .app-body { display: flex; flex-direction: column; }
