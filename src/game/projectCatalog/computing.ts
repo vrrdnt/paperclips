@@ -1,4 +1,4 @@
-import { message } from '../../i18n/message';
+import { groupedValue, message } from '../../i18n/message';
 import { displayMessage } from '../messages';
 import { type Project } from './types';
 
@@ -22,7 +22,7 @@ export const computingProjects: Project[] = [
   {
     id: 51,
     title: message("projects.51.title"),
-    priceTag: (s) => message("projects.51.priceTag", { value1: s.qChipCost.toLocaleString() }),
+    priceTag: (s) => message("projects.51.priceTag", { value1: groupedValue(s.qChipCost) }),
     description: message("projects.51.description"),
     trigger: (s) => s.projectFlags[50] === 1,
     cost: (s) => s.operations >= s.qChipCost,

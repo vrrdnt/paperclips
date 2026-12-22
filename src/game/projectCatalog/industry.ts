@@ -1,4 +1,4 @@
-import { message } from '../../i18n/message';
+import { groupedValue, message } from '../../i18n/message';
 import { displayMessage } from '../messages';
 import { type Project } from './types';
 import { portfolioValue } from '../systems/investments';
@@ -116,7 +116,7 @@ export const industryProjects: Project[] = [
       s.standardOps -= 1750;
       s.operations = Math.floor(s.standardOps + s.tempOps);
       s.wireSupply *= 1.5;
-      displayMessage(s, message("log.wireExtrusionTechniqueImprovedSupplyFromEverySpool", { value1: s.wireSupply.toLocaleString() }));
+      displayMessage(s, message("log.wireExtrusionTechniqueImprovedSupplyFromEverySpool", { value1: groupedValue(s.wireSupply) }));
     },
   },
 
@@ -132,7 +132,7 @@ export const industryProjects: Project[] = [
       s.standardOps -= 3500;
       s.operations = Math.floor(s.standardOps + s.tempOps);
       s.wireSupply *= 1.75;
-      displayMessage(s, message("log.wireExtrusionTechniqueOptimizedSupplyFromEverySpool", { value1: s.wireSupply.toLocaleString() }));
+      displayMessage(s, message("log.wireExtrusionTechniqueOptimizedSupplyFromEverySpool", { value1: groupedValue(s.wireSupply) }));
     },
   },
 
@@ -148,7 +148,7 @@ export const industryProjects: Project[] = [
       s.standardOps -= 7500;
       s.operations = Math.floor(s.standardOps + s.tempOps);
       s.wireSupply *= 2;
-      displayMessage(s, message("log.usingMicrolatticeShapecastingTechniquesWeNowGetSupply", { value1: s.wireSupply.toLocaleString() }));
+      displayMessage(s, message("log.usingMicrolatticeShapecastingTechniquesWeNowGetSupply", { value1: groupedValue(s.wireSupply) }));
     },
   },
 
@@ -164,7 +164,7 @@ export const industryProjects: Project[] = [
       s.standardOps -= 12000;
       s.operations = Math.floor(s.standardOps + s.tempOps);
       s.wireSupply *= 3;
-      displayMessage(s, message("log.usingSpectralFrothAnnealmentWeNowGetSupply", { value1: s.wireSupply.toLocaleString() }));
+      displayMessage(s, message("log.usingSpectralFrothAnnealmentWeNowGetSupply", { value1: groupedValue(s.wireSupply) }));
     },
   },
 
@@ -181,7 +181,7 @@ export const industryProjects: Project[] = [
       s.standardOps -= 15000;
       s.operations = Math.floor(s.standardOps + s.tempOps);
       s.wireSupply *= 11;
-      displayMessage(s, message("log.usingQuantumFoamAnnealmentWeNowGetSupply", { value1: s.wireSupply.toLocaleString() }));
+      displayMessage(s, message("log.usingQuantumFoamAnnealmentWeNowGetSupply", { value1: groupedValue(s.wireSupply) }));
     },
   },
 

@@ -2,6 +2,32 @@ import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ARTIFACTS } from '../../src/game/artifacts';
+import { makeInitialState } from '../../src/game/state';
+
+test.describe('independent browser and game locales', () => {
+  test.use({ locale: 'de-DE', viewport: { width: 1280, height: 720 } });
+
+  test('English prices and the supply log use the same separators on a German device', async ({ page }) => {
+    await page.addInitScript(state => {
+      Date.now = () => 1789200000000;
+      window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+      localStorage.setItem('paperclips.locale', 'en');
+      localStorage.setItem('upc_v2', JSON.stringify(state));
+    }, {
+      ...makeInitialState(), clips: 999_999, wireSupply: 1001, wirePurchase: 1,
+      projectsFlag: 1, compFlag: 1, memory: 10, operations: 5000, standardOps: 5000,
+      activeProjectIds: [7, 51, 133], projectFlags: { 50: 1 },
+    });
+    await openGame(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.header-clip-number')).toHaveText('1.0 million');
+    const project = (id: number) => page.locator(`[data-reveal-id="project:${id}"]`);
+    await expect(project(51).locator('.project-btn-price')).toHaveText('(10,000 ops)');
+    await expect(project(133).locator('.project-btn-price')).toHaveText('(50,000 creat, 20,000 yomi)');
+    await project(7).getByRole('button').click();
+    await expect(page.locator('.console-preview')).toContainText('1,501.5 supply from every spool');
+  });
+});
 
 for (const density of ['auto', 'compact', 'comfortable'] as const) {
   test.describe(density, () => {

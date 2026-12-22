@@ -7,13 +7,24 @@ const SUFFIXES = [
   'quattuordecillion', 'quindecillion', 'sexdecillion', 'septendecillion',
   'octodecillion', 'novemdecillion', 'vigintillion',
 ];
+const UNITS = SUFFIXES.map((suffix, index) => ({ suffix, scale: Math.pow(10, 3 * index) }));
 
 export function formatWithCommas(n: number, decimals = 0): string {
   if (!isFinite(n)) return '0';
-  const s = decimals > 0 ? n.toFixed(decimals) : Math.floor(n).toString();
-  const parts = s.split('.');
-  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return parts.join('.');
+  const text = decimals > 0 ? n.toFixed(decimals) : Math.floor(n).toString();
+  // JS switches to exponential notation at 1e21. Group only the integer
+  // part of the rounded decimal, leaving its sign and trailing zeros intact.
+  if (text.length <= 3 || Math.abs(n) >= 1e21) return text;
+  const dot = text.indexOf('.');
+  let end = dot < 0 ? text.length : dot;
+  const first = text[0] === '-' ? 1 : 0;
+  if (end - first <= 3) return text;
+  let tail = text.slice(end);
+  while (end - first > 3) {
+    tail = ',' + text.slice(end - 3, end) + tail;
+    end -= 3;
+  }
+  return text.slice(0, end) + tail;
 }
 
 export function spellf(n: number): string {
@@ -21,12 +32,14 @@ export function spellf(n: number): string {
   const abs = Math.abs(n);
   if (abs < 1000) return formatWithCommas(Math.round(n));
 
-  const exp = Math.floor(Math.log10(abs));
-  const group = Math.floor(exp / 3);
-
-  if (group < SUFFIXES.length) {
-    const val = n / Math.pow(10, group * 3);
-    return val.toFixed(1) + ' ' + SUFFIXES[group];
+  const group = Math.floor(Math.log10(abs) / 3);
+  const unit = UNITS[group];
+  if (unit) {
+    const shown = (n / unit.scale).toFixed(1);
+    if (shown !== '1000.0' && shown !== '-1000.0') return shown + ' ' + unit.suffix;
+    // Carry after rounding, including when the next unit is scientific.
+    const next = UNITS[group + 1];
+    if (next) return (n < 0 ? '-1.0 ' : '1.0 ') + next.suffix;
   }
 
   // Scientific notation fallback

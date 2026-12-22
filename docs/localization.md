@@ -107,6 +107,12 @@ groups identify the panel or kind of log message. Search for a key in `src/` to
 find its context. When adding text, add English first, then call the typed helper;
 the locale check also verifies placeholders at static call sites.
 
+Pass project prices and spool quantities through `groupedValue()` so grouping
+and fractional separators follow the selected language when displayed.
+`numberValue()` uses a fixed decimal count. `compactValue()` abbreviates large
+numbers and carries a rounded 1,000 into the next English unit. The simulation
+always uses the underlying number.
+
 Log entries resolve when displayed, so retained history changes language with the
 interface. Saves still omit readouts; imports ignore transient readout payloads
 and reconstruct messages from progression. Version-1 saves, tournament protocol

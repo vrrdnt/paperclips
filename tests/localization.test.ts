@@ -9,6 +9,7 @@ import { runTourney, tickTournament, STRATEGIES } from '../src/game/tournament';
 import { formatWithCommas, spellf } from '../src/game/format';
 import { autonomousDuration, autonomousDurationText } from '../src/game/offline';
 import { tickMilestoneChecks } from '../src/game/systems/progression';
+import { PROJECT_BY_ID } from '../src/game/projects';
 
 const french: LocaleCatalog = { locale: 'fr', name: 'Français', direction: 'ltr', numberLocale: 'fr-FR', messages: {
   'sections.projects': 'Projets',
@@ -73,6 +74,27 @@ describe('catalogs and presentation', () => {
       expect(formatNumber(compactValue(n))).toBe(spellf(finite));
     }
   });
+  it('groups only the integer after rounding, including negative values and trailing zeros', () => {
+    expect(formatWithCommas(999.999, 2)).toBe('1,000.00');
+    expect(formatWithCommas(-999.5)).toBe('-1,000');
+    expect(formatWithCommas(-1_234_567.125, 4)).toBe('-1,234,567.1250');
+    expect(formatWithCommas(-1e20)).toBe('-100,000,000,000,000,000,000');
+    expect(formatWithCommas(1e21, 3)).toBe('1e+21');
+    expect(formatWithCommas(Number.MAX_VALUE)).toBe(Number.MAX_VALUE.toString());
+    expect(formatWithCommas(-0.001, 2)).toBe('-0.00');
+  });
+  it('carries rounded thousands into the next named unit and eventually scientific notation', () => {
+    expect(spellf(999_949)).toBe('999.9 thousand');
+    expect(spellf(999_950)).toBe('1.0 million');
+    expect(spellf(-999_999_990)).toBe('-1.0 billion');
+    for (let exponent = 6; exponent <= 66; exponent += 3) {
+      for (const sign of [-1, 1]) {
+        const full = sign * 10 ** exponent;
+        expect(spellf(full * .99999)).toBe(spellf(full));
+      }
+    }
+    expect(spellf(9.9999e65)).toBe('1.000e+66');
+  });
   it('formats non-English numbers without changing their values or expanding late-game values', () => {
     const n = numberValue(1234.5, 1);
     expect(formatNumber(n, french)).toBe(new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1 }).format(1234.5));
@@ -82,6 +104,26 @@ describe('catalogs and presentation', () => {
 });
 
 describe('gameplay and save boundary', () => {
+  it('resolves project prices and supply logs in the active language without editing a save', () => {
+    const state = makeInitialState();
+    Object.assign(state, { wireSupply: 1001, standardOps: 5000, operations: 5000 });
+    const price = (id: number) => {
+      const tag = PROJECT_BY_ID.get(id)!.priceTag;
+      return typeof tag === 'function' ? tag(state) : tag;
+    };
+    const chip = price(51);
+    const threnody = price(133);
+    PROJECT_BY_ID.get(7)!.effect(state);
+    const line = state.readouts[0];
+    const saved = serializeSave(state, 123);
+    for (const locale of [french, ENGLISH, french]) {
+      const format = new Intl.NumberFormat(locale.numberLocale).format;
+      expect(renderText(chip, locale)).toBe(`(${format(10000)} ops)`);
+      expect(renderText(threnody, locale)).toBe(`(${format(50000)} creat, ${format(20000)} yomi)`);
+      expect(renderText(line, locale)).toContain(format(1501.5));
+      expect(serializeSave(state, 123)).toBe(saved);
+    }
+  });
   it('preserves duration wording, including milestone whitespace', () => {
     for (const ms of [0, 500, 1000, 60000, 65000, 1800000]) expect(renderText(autonomousDurationText(ms))).toBe(autonomousDuration(ms));
     const state = makeInitialState();

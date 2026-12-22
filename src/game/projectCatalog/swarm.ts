@@ -1,4 +1,4 @@
-import { message } from '../../i18n/message';
+import { groupedValue, message } from '../../i18n/message';
 import { displayMessage } from '../messages';
 import { A, activeArtifactMultiplier, hasActiveArtifact } from '../artifacts';
 import { type Project } from './types';
@@ -298,7 +298,7 @@ export const swarmProjects: Project[] = [
   {
     id: 133,
     title: (s) => message("projects.133.title", { threnodyDisplayTitle: s.threnodyDisplayTitle }),
-    priceTag: (s) => message("projects.133.priceTag", { value1: s.threnodyCost.toLocaleString(), value2: (2 * (s.threnodyCost / 5)).toLocaleString() }),
+    priceTag: (s) => message("projects.133.priceTag", { value1: groupedValue(s.threnodyCost), value2: groupedValue(2 * (s.threnodyCost / 5)) }),
     description: message("projects.133.description"),
     trigger: (s) =>
       s.projectFlags[121] === 1 && s.probeTrustUsed === s.maxTrust,
