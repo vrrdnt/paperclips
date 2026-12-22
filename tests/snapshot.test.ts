@@ -112,6 +112,36 @@ it('bounds all chart histories without mutating previously published frames', ()
   expect(histories.revenue).toEqual(Array.from({ length: 80 }, (_, i) => i + 21));
 });
 
+it('reuses full flat histories while allowing prices, progress and commands to change independently', () => {
+  const store = createGameStore();
+  const state = makeInitialState(4);
+  const { publish } = store.getState();
+  for (let i = 0; i < 80; i++) publish(state, 'sample');
+  const initial = store.getState();
+  for (let i = 0; i < 100; i++) publish(state, 'sample');
+  expect(store.getState()).toBe(initial);
+  state.clips++;
+  publish(state, 'sample', .5);
+  expect(store.getState().histories).toBe(initial.histories);
+  expect(store.getState().snap?.clips).toBe(1);
+  expect(store.getState().offlineProgress).toBe(.5);
+  state.wireCost++;
+  publish(state, 'update');
+  expect(store.getState().histories).toBe(initial.histories);
+  publish(state, 'sample');
+  const moved = store.getState().histories;
+  expect(moved.portfolio).toBe(initial.histories.portfolio);
+  expect(moved.revenue).toBe(initial.histories.revenue);
+  expect(moved.wireCost).toEqual([...initial.histories.wireCost.slice(1), state.wireCost]);
+  for (let i = 0; i < 79; i++) publish(state, 'sample');
+  const settled = store.getState().histories;
+  expect(settled.wireCost).toEqual(Array(80).fill(state.wireCost));
+  publish(state, 'sample');
+  expect(store.getState().histories).toBe(settled);
+  publish(state, 'replace');
+  expect(store.getState().histories.wireCost).toEqual([state.wireCost]);
+});
+
 it('publishes the layout key and offline controls in the same frame as the save', () => {
   const store = createGameStore();
   const state = makeInitialState();

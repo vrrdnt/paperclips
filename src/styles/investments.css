@@ -1,7 +1,7 @@
 .investment-panel { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.investment-panel .stat-row { flex-wrap: wrap; align-items: center; row-gap: 3px; }
+.investment-panel .stat-row { align-items: center; }
 .investment-panel .investment-engine { flex-wrap: nowrap; }
-.investment-panel .stat-row :is(.stat-value, .stat-value-lg, .btn, select) {
+.investment-panel .stat-row :is(.btn, select) {
   max-width: 100%;
   margin-inline-start: auto;
   white-space: normal;

@@ -3,20 +3,18 @@ import type { Stock } from '../../game/state';
 import { localizedNumber, localizedShort, tr } from '../../i18n';
 import { numberValue } from '../../i18n/message';
 import { useLocale } from '../../i18n/react';
+import { priceTrace } from '../ui/priceTrace';
+
+const plot = { left: 3, right: 89, top: 3, bottom: 15 };
 
 function PriceTrace({ history }: { history: readonly number[] }) {
-  const low = Math.min(...history);
-  const high = Math.max(...history);
-  const y = (price: number) => low === high ? 9 : 15 - (price - low) / (high - low) * 12;
-  const last = history.length - 1;
-  const points = last <= 0 ? '3,9 89,9' : history.map((price, i) =>
-    `${(3 + i / last * 86).toFixed(1)},${y(price).toFixed(1)}`).join(' ');
-
+  const trace = priceTrace(history, plot);
+  if (!trace) return null;
   return <svg className="stock-trace" viewBox="0 0 92 18" preserveAspectRatio="none" aria-hidden="true">
     <path d="M3 9H89" stroke="var(--border2)" strokeDasharray="2 3" />
-    <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5"
+    <polyline points={trace.points} fill="none" stroke="currentColor" strokeWidth="1.5"
       strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    <circle cx="89" cy={last < 0 ? 9 : y(history[last])} r="2.4" fill="currentColor" />
+    <circle cx="89" cy={trace.endY} r="2.4" fill="currentColor" />
   </svg>;
 }
 
@@ -51,7 +49,7 @@ function Holding({ stock }: { stock: Stock }) {
     <td className={`stock-${direction}`} aria-label={quote} title={quote}>
       <span aria-hidden="true">{direction === 'up' ? '▲' : direction === 'down' ? '▼' : '='} </span>
       {dollars(price, 7)}
-      <PriceTrace history={stock.priceHistory} />
+      <PriceTrace history={stock.priceHistory.length ? stock.priceHistory : [price]} />
     </td>
     <td aria-label={position} title={position}>
       <span>{dollars(val, 11)}</span>

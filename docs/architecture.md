@@ -235,9 +235,12 @@ the UI before sending a command.
 
 Snapshots copy nested mutable data and reuse unchanged subtrees. Treat them as
 read-only. The frame includes the layout revision and offline progress so a
-restored game mounts once with the right controls. Chart history is sampled
-separately at 100 ms, so extra command
-publications do not change chart speed. Logs retain their newest 500 entries.
+restored game mounts once with the right controls. Charts sample every 100 ms
+independently of commands. Each history holds 80 readings. A full, flat series
+keeps its identity until its value changes. Price plots show observed bounds,
+with a single label for steady values and a stepped trace for wire quotes.
+The accessible title includes precise readings even if axis labels round to
+the same amount. Logs retain their newest 500 entries.
 Combat uses the same battle selection for migration, simulation and display.
 The canvas reads the live battle without changing it. The Fleet tab cancels
 its animation loop while hidden, draws on return and palette changes, and

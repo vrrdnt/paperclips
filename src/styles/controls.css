@@ -252,8 +252,22 @@
 .stat-value-lg { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; flex-shrink: 0; white-space: nowrap; }
 .stat-value-lg { font-family: var(--font-mono); }
 
+/* Keep an exact balance together under its label when the two cannot fit. */
+:is(.business-panel, .investment-panel) .stat-row {
+  flex-wrap: wrap;
+  row-gap: 3px;
+  overflow-wrap: anywhere;
+}
+:is(.business-panel, .investment-panel) .stat-row :is(.stat-value, .stat-value-lg) {
+  max-width: 100%;
+  margin-inline-start: auto;
+  white-space: normal;
+}
+.business-panel .btn { max-width: 100%; overflow-wrap: anywhere; }
+
 .sparkline {
   display: grid;
+  height: 38px;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: 1fr 1fr;
   gap: 0 6px;
@@ -288,10 +302,11 @@
 
 .sparkline-axis-label {
   color: var(--text-muted);
-  font: 10px/1 var(--font-mono);
+  font: 12px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.sparkline-axis-label.is-steady { grid-row: 1 / -1; }
 .sparkline.is-up { color: var(--chart-positive); }
 .sparkline.is-down { color: var(--chart-negative); }
 

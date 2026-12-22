@@ -1,4 +1,4 @@
-import { tr } from '../../i18n';
+import { tr, localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { DollarSign, TrendingUp, Paperclip } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
@@ -8,11 +8,11 @@ import { Btn } from '../ui/Btn';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
 import {
-  clipClick, buyWire, lowerPrice, raisePrice, setPrice, buyAds, toggleWireBuyer,
+  clipClick, lowerPrice, raisePrice, setPrice, buyAds,
   makeFactory, factoryReboot, effectiveAdCost,
   MIN_CLIP_PRICE, PRICE_SLIDER_MAX,
 } from '../../game/actions';
-import { localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
+import { WireMarket } from './WireMarket';
 import { A, hasActiveArtifact } from '../../game/artifacts';
 
 interface Props { snap: DisplaySnapshot; histories: Histories; }
@@ -22,11 +22,6 @@ export function BusinessPanel({ snap: s, histories }: Props) {
   const hasRevTracker = s.projectFlags[42] === 1;
   const price = s.margin.toFixed(2);
   const adCost = effectiveAdCost(s);
-  const canBuyWire = s.funds >= s.wireCost || hasActiveArtifact(s, A.UNSTABLE_WIRE_PORTAL);
-  const wireTrendUp = s.wireCost > s.wireBasePrice;
-  const wireTrendDown = s.wireCost < s.wireBasePrice;
-  const wireTrendChar = wireTrendUp ? '▲' : wireTrendDown ? '▼' : '–';
-  const wireTrendColor = wireTrendUp ? 'var(--danger)' : wireTrendDown ? 'var(--success)' : 'var(--text-muted)';
   const showPostHumanRate = s.humanFlag === 0 && s.dismantle < 3;
   const showFactorySection = s.factoryFlag === 1 && !(s.spaceFlag === 1 && s.dismantle >= 3);
   const factoriesWaitingOnWire = s.spaceFlag === 1 && s.factoryLevel > 0 && s.wire < 1;
@@ -119,14 +114,14 @@ export function BusinessPanel({ snap: s, histories }: Props) {
 
       {/* Funds / revenue — human phase only */}
       {s.humanFlag === 1 && (
-        <SectionCard titleKey="businessPanel.business" icon={<DollarSign size={14} />}>
+        <SectionCard className="business-panel" titleKey="businessPanel.business" icon={<DollarSign size={14} />}>
           <div className="stat-row">
             <span className="stat-label">{tr("businessPanel.funds")}</span>
             <span className="stat-value-lg">${formatWithCommas(s.funds, 2)}</span>
           </div>
           {hasRevTracker && (
             <div style={{ marginTop: 4 }}>
-              <Sparkline data={histories.revenue} height={38} valuePrefix="$" />
+              <Sparkline data={histories.revenue} metric="funds" />
             </div>
           )}
           {hasRevTracker && (
@@ -174,26 +169,10 @@ export function BusinessPanel({ snap: s, histories }: Props) {
               <span className="stat-value">{spellf(s.wire)}</span>
             </div>
           </div>
-          <div className={hasRevTracker ? 'stat-with-graph' : ''} style={{ marginTop: hasRevTracker ? 4 : 0 }}>
-            <div className="stat-row">
-              <span className="stat-label">{tr("businessPanel.wireCost")}</span>
-              <span className="stat-value">
-                ${formatWithCommas(s.wireCost)}{"\u00a0"}<span style={{ color: wireTrendColor, fontSize: 'var(--mobile-label-size, 10px)' }}>{wireTrendChar}</span>
-              </span>
-            </div>
-            {hasRevTracker && (
-              <div style={{ marginTop: 4 }}>
-                <Sparkline data={histories.wireCost} height={38} invertTrend valuePrefix="$" />
-              </div>
-            )}
-          </div>
-          <div className="row" style={{ marginTop: 6 }}>
-            <Btn holdRepeat onClick={() => { game.act(buyWire); }} disabled={!canBuyWire}>{tr("businessPanel.buyWire", { wireCost: formatWithCommas(s.wireCost) })}</Btn>
-            {s.wireBuyerFlag === 1 && (
-              <Btn onClick={() => { game.act(toggleWireBuyer); }} aria-pressed={s.wireBuyerStatus === 1}
-                variant={s.wireBuyerStatus === 1 ? 'success' : 'default'}>{tr("businessPanel.wirebuyer", { value1: s.wireBuyerStatus === 1 ? tr("businessPanel.on") : tr("businessPanel.off") })}</Btn>
-            )}
-          </div>
+          <WireMarket cost={s.wireCost} basePrice={s.wireBasePrice}
+            canAfford={s.funds >= s.wireCost} portal={hasActiveArtifact(s, A.UNSTABLE_WIRE_PORTAL)}
+            buyer={s.wireBuyerFlag === 1 ? s.wireBuyerStatus === 1 : null}
+            history={hasRevTracker ? histories.wireCost : null} />
         </SectionCard>
       )}
 

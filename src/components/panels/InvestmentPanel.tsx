@@ -26,7 +26,7 @@ const Portfolio = memo(function Portfolio({
       <span className="stat-label">{tr('investmentPanel.portfolio')}</span>
       <span className="stat-value-lg">${localizedNumber(bankroll + invested, 2)}</span>
     </div>
-    {history.length > 0 && <Sparkline data={history} height={38} valuePrefix="$" />}
+    {history.length > 0 && <Sparkline data={history} metric="portfolio" />}
     <hr className="divider" />
     <div className="stat-row">
       <span className="stat-label">{tr('investmentPanel.cash')}</span>

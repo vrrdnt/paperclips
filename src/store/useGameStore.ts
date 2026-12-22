@@ -14,6 +14,9 @@ export interface Histories {
 }
 
 function append(series: number[], value: number): number[] {
+  // Shifting a full, constant history produces the same chart. Keep its
+  // identity until a different value arrives, including across commands.
+  if (series.length === HISTORY_LEN && series.every(sample => Object.is(sample, value))) return series;
   const next = series.slice(1 - HISTORY_LEN);
   next.push(value);
   return next;
@@ -24,12 +27,13 @@ const emptyHistories = (): Histories => ({
 });
 
 function sample(histories: Histories, state: GameState): Histories {
-  return {
-    clipRate: append(histories.clipRate, state.clipRate),
-    revenue: append(histories.revenue, state.funds),
-    wireCost: append(histories.wireCost, state.wireCost),
-    portfolio: append(histories.portfolio, portfolioValue(state)),
-  };
+  const clipRate = append(histories.clipRate, state.clipRate);
+  const revenue = append(histories.revenue, state.funds);
+  const wireCost = append(histories.wireCost, state.wireCost);
+  const portfolio = append(histories.portfolio, portfolioValue(state));
+  if (clipRate === histories.clipRate && revenue === histories.revenue &&
+      wireCost === histories.wireCost && portfolio === histories.portfolio) return histories;
+  return { clipRate, revenue, wireCost, portfolio };
 }
 
 type FrameKind = 'update' | 'sample' | 'replace';

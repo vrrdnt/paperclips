@@ -1,86 +1,64 @@
-import { localizedCompact, localizedNumber } from '../../i18n';
+import { memo } from 'react';
+import { localizedNumber, localizedShort, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
+import { priceTrace } from './priceTrace';
+
+const names = {
+  funds: 'businessPanel.funds',
+  wireCost: 'businessPanel.wireCost',
+  portfolio: 'investmentPanel.portfolio',
+} as const;
+
 interface Props {
-  data: number[];
-  yMax?: number;
-  height?: number;
-  invertTrend?: boolean;
-  valuePrefix?: string;
+  data: readonly number[];
+  metric: keyof typeof names;
 }
 
-const FLAT_EPSILON = 1e-9;
+const plot = { left: 30, right: 970, top: 45, bottom: 315 };
 
-export function Sparkline({ data: samples, yMax, height = 32, invertTrend = false, valuePrefix = '' }: Props) {
-  const locale = useLocale();
-  if (samples.length === 0) return <div style={{ width: '100%', height }} />;
-  // Extend a single observation across the plot until the next sample arrives.
-  const data = samples.length === 1 ? [samples[0], samples[0]] : samples;
-
-  const vw = 100;
-  const dataMin = Math.min(...data);
-  const dataMax = Math.max(...data);
-  const explicitMax = yMax != null && yMax > 0;
-  let ceil = explicitMax ? yMax : dataMax;
-  let floor = explicitMax ? 0 : dataMin;
-  if (ceil === floor) {
-    const spread = Math.max(Math.abs(ceil) * 0.1, 1);
-    ceil += spread;
-    floor = Math.max(0, floor - spread);
-  }
-  const range = ceil - floor;
-  const p = 3;
-  const plotTop = 4;
-  const plotBottom = height - 7;
-  const plotHeight = Math.max(1, plotBottom - plotTop);
-  const midY = plotTop + plotHeight / 2;
-  const points = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * (vw - p * 2) + p;
-    const normalized = Math.max(0, Math.min(1, (v - floor) / range));
-    const y = plotBottom - normalized * plotHeight;
-    return `${x.toFixed(2)},${y.toFixed(2)}`;
-  }).join(' ');
-
-  const trend = data[data.length - 1] - data[0];
-  const adjustedTrend = invertTrend ? -trend : trend;
-  const latestTrendClass = Math.abs(adjustedTrend) <= FLAT_EPSILON ? 'flat' : adjustedTrend > 0 ? 'up' : 'down';
-  const axis = (value: number) => locale === 'en' || locale === 'en-XA' ? formatAxisValue(value)
-    : Math.abs(value) >= 1000 ? localizedCompact(value) : localizedNumber(value, Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2);
-  const minLabel = `${valuePrefix}${axis(floor)}`;
-  const maxLabel = `${valuePrefix}${axis(ceil)}`;
-
-  return (
-    <div className={`sparkline is-${latestTrendClass}`} style={{ height }}>
-      <svg
-        width="100%"
-        height={height}
-        viewBox={`0 0 ${vw} ${height}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <line className="sparkline-axis" x1={p} y1={plotTop} x2={vw - p} y2={plotTop} />
-        <line className="sparkline-axis sparkline-axis-mid" x1={p} y1={midY} x2={vw - p} y2={midY} />
-        <line className="sparkline-axis" x1={p} y1={plotBottom} x2={vw - p} y2={plotBottom} />
-        <polygon points={`${p},${plotBottom} ${points} ${vw - p},${plotBottom}`} fill="currentColor" opacity=".12" />
-        <polyline points={points} stroke="currentColor" fill="none" strokeWidth="1.5"
-          strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <span className="sparkline-axis-label is-max">{maxLabel}</span>
-      <span className="sparkline-axis-label is-min">{minLabel}</span>
-    </div>
-  );
+function dollars(value: number, axis = false, wire = false) {
+  const absolute = Math.abs(value);
+  const sign = value < 0 ? '−$' : '$';
+  if (axis && absolute >= 1e6) return sign + localizedShort(absolute);
+  return sign + localizedNumber(absolute, axis && wire && Number.isInteger(absolute) ? 0 : 2);
 }
 
-function formatAxisValue(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1e12) return `${trim(value / 1e12)}T`;
-  if (abs >= 1e9) return `${trim(value / 1e9)}B`;
-  if (abs >= 1e6) return `${trim(value / 1e6)}M`;
-  if (abs >= 1e3) return `${trim(value / 1e3)}K`;
-  if (abs >= 100) return value.toFixed(0);
-  if (abs >= 10) return value.toFixed(1);
-  return value.toFixed(2);
-}
+export const Sparkline = memo(function Sparkline({ data, metric }: Props) {
+  useLocale();
+  const name = tr(names[metric]);
+  const wire = metric === 'wireCost';
+  const trace = priceTrace(data, plot, wire);
+  if (!trace) return <div className="sparkline" role="img" aria-label={tr('chart.unavailable', { name })} />;
 
-function trim(value: number): string {
-  return value.toFixed(value >= 10 ? 1 : 2).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
-}
+  const { low, high, first, latest, points, flat, endY } = trace;
+  const trend = wire ? first - latest : latest - first;
+  const direction = Math.abs(trend) < 0.005 ? 'flat' : trend > 0 ? 'up' : 'down';
+  const count = data.length;
+  const description = flat
+    ? tr(count === 1 ? 'chart.first' : 'chart.steady', { name, amount: dollars(latest), count })
+    : tr('chart.history', { name, count, first: dollars(first), latest: dollars(latest), low: dollars(low), high: dollars(high) });
+
+  // If large endpoints abbreviate to the same text, show the size of the
+  // movement. The full high and low remain in the chart description.
+  const upper = dollars(flat ? latest : high, true, wire);
+  const lower = flat ? upper : dollars(low, true, wire);
+  const showRange = upper === lower;
+  return <div className={`sparkline is-${direction}`}>
+    <svg width="100%" viewBox="0 0 1000 360" preserveAspectRatio="none" role="img">
+      <title>{description}</title>
+      <path className="sparkline-axis" d="M30 45H970M30 315H970M265 45V315M500 45V315M735 45V315" />
+      <path className="sparkline-axis sparkline-axis-mid" d="M30 180H970" />
+      {!flat && <polygon points={`30,315 ${points} 970,315`} fill="currentColor" opacity=".12" />}
+      <polyline points={points} stroke="currentColor" fill="none" strokeWidth="1.5"
+        strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={`M970 ${endY}h.1`} stroke="currentColor" strokeWidth="5"
+        strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+    {flat
+      ? <span className="sparkline-axis-label is-steady" aria-hidden="true">{upper}</span>
+      : <>
+        <span className="sparkline-axis-label" aria-hidden="true">{showRange ? tr('chart.range') : upper}</span>
+        <span className="sparkline-axis-label" aria-hidden="true">{showRange ? dollars(high - low, true, wire) : lower}</span>
+      </>}
+  </div>;
+});
