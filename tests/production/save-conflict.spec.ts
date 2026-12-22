@@ -23,6 +23,7 @@ test('closing a stale tab preserves the newer save and offers an export', async 
   await page.locator('.header-save-btn').click();
   const warning = page.getByRole('alert');
   await expect(warning).toContainText('Saving paused');
+  await expect(page.getByRole('button', { name: 'Save game' })).toHaveAccessibleDescription(/Saving paused/);
   await expect(warning.getByRole('button', { name: 'Export save' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.close({ runBeforeUnload: true });

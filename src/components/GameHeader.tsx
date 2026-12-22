@@ -5,7 +5,7 @@ import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
-import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy } from 'lucide-react';
+import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning } from 'lucide-react';
 import { game } from '../game/runtime';
 import { copyText } from '../browser/clipboard';
 import { ClipTotal } from './ui/ClipTotal';
@@ -64,6 +64,8 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   }, [showTopMenu, closeMenu]);
 
   const artifactsUnlocked = artifactMapUnlocked(snap);
+  const saved = saveConfirmed && !saveWarning;
+  const saveLabel = saved ? tr("gameHeader.gameSaved") : tr("gameHeader.saveGame");
 
   function handleReset() {
     if (!confirm(tr("gameHeader.resetAllProgressIncludingPrestigeAndArtifactsThis"))) return;
@@ -98,9 +100,18 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     }, 1800);
   }
 
-  async function handleExport() {
-    const encoded = game.export();
-    if (await copyText(encoded)) showCopied();
+  async function handleExport(destination: 'copy' | 'file' = 'copy') {
+    const encoded = game.tryExport();
+    if (!encoded) {
+      setSaveConfirmed(false);
+      setExportCopied(false);
+      // The sticky menu can be opened several screens below the warning.
+      // Bring it into view for this explicit action. Autosaves never scroll.
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (destination === 'file') downloadBackup(encoded);
+    else if (await copyText(encoded)) showCopied();
     else setExportText(encoded);
   }
 
@@ -120,12 +131,14 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
         <ClipTotal clips={snap.clips} />
         <div className="app-header-right">
           <Btn
-            className={saveConfirmed ? 'header-save-btn is-saved' : 'header-save-btn'}
+            className={saved ? 'header-save-btn is-saved' : 'header-save-btn'}
+            variant={saveWarning ? 'danger' : 'default'}
             onClick={handleSave}
-            title={saveConfirmed ? tr("gameHeader.gameSaved") : tr("gameHeader.saveGame")}
-            aria-label={saveConfirmed ? tr("gameHeader.gameSaved") : tr("gameHeader.saveGame")}
+            title={saveWarning ? translate(saveWarning) : saveLabel}
+            aria-label={saveLabel}
+            aria-describedby={saveWarning ? 'save-warning-text' : undefined}
           >
-            <Save size={16} />
+            {saveWarning ? <FileWarning size={16} aria-hidden="true" /> : <Save size={16} />}
           </Btn>
           {artifactsUnlocked && (
             <div className="artifact-header-wrap">
@@ -168,7 +181,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <button
                   type="button"
                   className="header-action-menu-item"
-                  onClick={() => { closeMenu(); downloadBackup(game.export()); }}
+                  onClick={() => { closeMenu(); void handleExport('file'); }}
                 >
                   <Download size={14} />
                   <span>{tr('gameHeader.downloadBackup')}</span>
@@ -231,10 +244,10 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
 
       {saveWarning && (
         <div role="alert" className="save-warning">
-          <span>{translate(saveWarning)}</span>
-          <Btn onClick={() => void handleExport()}>
+          <span id="save-warning-text">{translate(saveWarning)}</span>
+          {game.canExport && <Btn onClick={() => void handleExport()}>
             {exportCopied ? tr('gameHeader.saveCopied') : tr('gameHeader.exportSave')}
-          </Btn>
+          </Btn>}
         </div>
       )}
 

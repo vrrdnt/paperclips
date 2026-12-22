@@ -88,6 +88,109 @@ describe('save validation and compatibility', () => {
   });
 });
 
+describe('checkpoint integrity', () => {
+  it.each([0, -1, 1e-321])('repairs a legacy clip price of %s before computing demand', margin => {
+    const state = hydrateGameState({ ...makeInitialState(7), margin, clips: 42 });
+    expect(state.margin).toBe(0.01);
+    for (let i = 0; i < 100; i++) tick(state);
+    expect(Number.isFinite(state.demand)).toBe(true);
+    expect(importSave(exportSave(state)).clips).toBe(42);
+  });
+
+  it('recovers a checkpoint where division by a zero price already left null demand', () => {
+    const storage = memoryStorage();
+    const state = { ...makeInitialState(7), clips: 42, demand: null, margin: 0 };
+    storage.setItem(SAVE_KEY, JSON.stringify({ format: 'paperclips', version: 1, savedAt: 10, state }));
+    storage.setItem(BACKUP_KEY, JSON.stringify({ ...state, clips: 23 }));
+    const persistence = new GamePersistence(() => storage);
+    const loaded = persistence.load();
+    expect(loaded.warning).toBeUndefined();
+    expect(loaded.savedAt).toBe(10);
+    expect(loaded.state).toMatchObject({ margin: 0.01, clips: 42 });
+    tick(loaded.state);
+    expect(loaded.state.demand).toBe(80);
+    expect(persistence.save(loaded.state, 20).ok).toBe(true);
+    expect(() => hydrateGameState({ ...state, margin: 0.25 })).toThrow(/demand/i);
+    expect(() => hydrateGameState({ ...state, funds: null })).toThrow(/funds/i);
+  });
+
+  it('logs one warning across export, automatic and pause saves, and resumes on a valid write', () => {
+    const storage = memoryStorage();
+    let now = 1000;
+    const runtime = new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => now);
+    runtime.initialize();
+    runtime.state.clips = 42;
+    runtime.save();
+    const previous = storage.getItem(SAVE_KEY);
+    runtime.state.incomeTracker.push(Infinity);
+    expect(runtime.tryExport()).toBeNull();
+    expect(runtime.canExport).toBe(false);
+    expect(runtime.saveWarning).toMatchObject({ key: 'save.invalidRun' });
+    for (let i = 0; i < 6; i++) { now += 500; runtime.step(); }
+    runtime.pause();
+    expect(storage.getItem(SAVE_KEY)).toBe(previous);
+    expect(storage.getItem(BACKUP_KEY)).toBeNull();
+    expect(runtime.state.readouts.filter(line => typeof line !== 'string' && line.key === 'save.invalidRun')).toHaveLength(1);
+    runtime.resume();
+    runtime.state.incomeTracker = [0];
+    runtime.state.avgSales = 0;
+    runtime.state.avgRev = 0;
+    expect(runtime.save('manual').ok).toBe(true);
+    expect(runtime.saveWarning).toBeNull();
+    expect(runtime.canExport).toBe(true);
+    expect(importSave(runtime.tryExport()!).clips).toBe(42);
+  });
+
+  it.each([NaN, Infinity, -Infinity])('keeps both checkpoints when a calculation yields %s', number => {
+    const storage = memoryStorage();
+    const persistence = new GamePersistence(() => storage);
+    const state = makeInitialState(7);
+    state.clips = 23;
+    expect(persistence.save(state, 1).ok).toBe(true);
+    state.clips = 42;
+    expect(persistence.save(state, 2).ok).toBe(true);
+    const primary = storage.getItem(SAVE_KEY);
+    const previous = storage.getItem(BACKUP_KEY);
+    state.avgRev = number;
+    for (const intent of ['auto', 'manual', 'replace'] as const) {
+      expect(persistence.save(state, 3, intent)).toMatchObject({
+        ok: false, detail: { key: 'save.invalidRun' }, canExport: false,
+      });
+      expect(storage.getItem(SAVE_KEY)).toBe(primary);
+      expect(storage.getItem(BACKUP_KEY)).toBe(previous);
+    }
+    expect(() => exportSave(state)).toThrow(/invalid value/i);
+    expect(new GamePersistence(() => storage).load()).toMatchObject({ state: { clips: 42 }, savedAt: 2 });
+    state.avgRev = 0;
+    expect(persistence.save(state, 4).ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(primary);
+  });
+
+  it('checks nested stock histories and tournament data, but skips transient readouts', () => {
+    const state = loadFixture('03-phase1-late.json');
+    runTourney(state, state.selectedStrategy);
+    const round = state.currentTournament!;
+    round.payoff[0][1] = Infinity;
+    expect(() => serializeSave(state, 1)).toThrow(/invalid value/i);
+    round.payoff[0][1] = 1;
+    state.stocks.push({ symbol: 'AB', price: 2, amount: 3, val: 6, age: 7, prevPrice: 1, profit: 1, priceHistory: [1, NaN] });
+    expect(() => exportSave(state)).toThrow(/invalid value/i);
+    state.stocks.pop();
+    state.readouts = [{ key: 'gameHeader.clips', values: { clips: NaN } }];
+    expect(serializeSave(state, 1)).not.toContain('readouts');
+  });
+
+  it.each([-1, NaN, Infinity])('rejects an unreadable timestamp of %s but leaves export available', time => {
+    const storage = memoryStorage();
+    const persistence = new GamePersistence(() => storage);
+    const state = makeInitialState(7);
+    expect(() => serializeSave(state, time)).toThrow(/timestamp/i);
+    expect(persistence.save(state, time)).toMatchObject({ ok: false, detail: { key: 'save.invalid.save.timestamp' } });
+    expect(storage.getItem(SAVE_KEY)).toBeNull();
+    expect(importSave(exportSave(state)).randomState).toBe(7);
+  });
+});
+
 describe('persistence failures', () => {
   it('keeps a distinct recovery point when several events save the same checkpoint', () => {
     const storage = memoryStorage();

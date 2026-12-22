@@ -2,6 +2,7 @@ import { renderText } from '../i18n/core';
 import { message, type LocalizedText } from '../i18n/message';
 import { makeInitialState, MAX_SHIPS_PER_SIDE, type GameState } from './state';
 import { validStrategies } from './tournament';
+import { MIN_CLIP_PRICE } from './systems/business';
 
 export class SaveFormatError extends Error {
   constructor(readonly localized: LocalizedText = message('save.invalid.save.data')) { super(renderText(localized)); this.name = 'SaveFormatError'; }
@@ -23,8 +24,12 @@ function optionalNumbers(value: Record<string, unknown>, keys: string[], label: 
 }
 
 /** Validate before migration. Never spread arbitrary imported fields into live state. */
-export function validateSavedState(value: unknown): Partial<GameState> {
-  if (!object(value)) throw new SaveFormatError();
+export function validateSavedState(input: unknown): Partial<GameState> {
+  if (!object(input)) throw new SaveFormatError();
+  // Old builds serialized non-finite demand as null after loading a zero
+  // price. Only this derived reading can be rebuilt from the repaired price.
+  const value = input.humanFlag === 1 && finite(input.margin) && input.margin < MIN_CLIP_PRICE && input.demand === null
+    ? { ...input, demand: undefined } : input;
   for (const key of ['clips', 'wire', 'humanFlag', 'processors', 'memory', 'operations']) {
     if (!finite(value[key])) throw new SaveFormatError(message('save.missingField', { field: key }));
   }

@@ -1,7 +1,8 @@
 import { message, type LocalizedText } from '../i18n/message';
 import { makeInitialState, type GameState } from './state';
 import { normalizeArtifactState } from './artifacts';
-import { parseSave, serializeSave } from './saveCodec';
+import { InvalidRunError, parseSave, serializeSave } from './saveCodec';
+import { SaveFormatError } from './saveValidation';
 
 export const SAVE_KEY = 'upc_v2';
 export const BACKUP_KEY = 'upc_v2_backup';
@@ -9,8 +10,12 @@ const LEGACY_TIME_KEY = 'upc_v2_saved_at';
 const LEGACY_PRESTIGE_KEY = 'upc_v2_prestige';
 type StorageAccess = () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type SaveIntent = 'auto' | 'manual' | 'replace';
-export type SaveResult = { ok: true } | { ok: false; error: string; detail?: LocalizedText };
+export type SaveResult = { ok: true } | { ok: false; error: string; detail?: LocalizedText; canExport?: boolean };
 export interface LoadedGame { state: GameState; savedAt: number; warning?: string; warningText?: LocalizedText }
+
+export function formatFailure(error: SaveFormatError): SaveResult {
+  return { ok: false, error: error.message, detail: error.localized, canExport: !(error instanceof InvalidRunError) };
+}
 
 /** Browser storage is isolated here; the engine never saves or reads the clock. */
 export class GamePersistence {
@@ -63,8 +68,8 @@ export class GamePersistence {
   save(state: GameState, savedAt: number, intent: SaveIntent = 'auto'): SaveResult {
     if (this.preserveUnreadableSave && intent !== 'replace') return { ok: false, error: 'The unreadable save is preserved. Import a valid save or reset before saving.', detail: message('save.the.unreadable.save.is.preserved.import.a.valid.save') };
     try {
-      const storage = this.storage();
       const next = serializeSave(state, savedAt);
+      const storage = this.storage();
       // Check before touching either checkpoint, even during pagehide, reset
       // or import. A stale tab can still export its independent in-memory run.
       const previous = storage.getItem(SAVE_KEY);
@@ -85,7 +90,8 @@ export class GamePersistence {
       this.validPrimary = true;
       this.preserveUnreadableSave = false;
       return { ok: true };
-    } catch {
+    } catch (error) {
+      if (error instanceof SaveFormatError) return formatFailure(error);
       return { ok: false, error: 'Game could not be saved. Browser storage may be full or unavailable. Export a backup.', detail: message('save.game.could.not.be.saved.browser.storage.may.be') };
     }
   }

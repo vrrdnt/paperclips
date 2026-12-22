@@ -1,7 +1,8 @@
 import { G, makeInitialState, type GameState } from './state';
 import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine } from './engine';
-import { GamePersistence, makeNextRun, type SaveResult } from './persistence';
+import { formatFailure, GamePersistence, makeNextRun, type SaveResult } from './persistence';
 import { importSave, exportSave } from './saveCodec';
+import { SaveFormatError } from './saveValidation';
 import { hydrateGameState } from './hydrate';
 import { updateProjects } from './projects';
 import { displayMessage } from './messages';
@@ -72,6 +73,7 @@ export class GameRuntime {
   get hasPendingWork(): boolean { return this.offlineCycle !== null || this.engine.hasPendingTicks; }
 
   get saveWarning() { return this.saveFailure?.detail ?? this.saveFailure?.error ?? null; }
+  get canExport() { return this.saveFailure?.canExport !== false; }
 
   step(): void {
     if (this.paused) return;
@@ -138,6 +140,16 @@ export class GameRuntime {
   export(): string {
     this.completeReset();
     return exportSave(this.state);
+  }
+
+  tryExport(): string | null {
+    try {
+      return this.export();
+    } catch (error) {
+      if (!(error instanceof SaveFormatError)) throw error;
+      this.reportSaveError(formatFailure(error));
+      return null;
+    }
   }
 
   import(encoded: string): SaveResult {

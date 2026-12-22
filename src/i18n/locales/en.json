@@ -5,6 +5,7 @@
   "numberLocale": "en-US",
   "messages": {
     "save.changedElsewhere": "Saving paused. The save changed outside this tab. Export this tab’s progress before reloading.",
+    "save.invalidRun": "Saving paused. This run contains an invalid value. Your previous saves are unchanged. Reload to recover your last save or import a backup.",
     "gameLayout.projectStatus": "Available: {count}. Purchasable: {purchasable}. New: {new}.",
     "theme.title": "Theme",
     "theme.graphite": "Graphite",

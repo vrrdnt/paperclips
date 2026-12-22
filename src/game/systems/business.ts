@@ -2,6 +2,8 @@ import { random } from '../random';
 import type { GameState } from '../state';
 import { A, hasActiveArtifact } from '../artifacts';
 
+export const MIN_CLIP_PRICE = 0.01;
+
 // ── Wire buying ───────────────────────────────────────────────────────────
 export function buyWire(s: GameState): void {
   const free = hasActiveArtifact(s, A.UNSTABLE_WIRE_PORTAL) && random(s) < 0.5;

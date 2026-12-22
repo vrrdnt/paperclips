@@ -8,6 +8,7 @@ import { displayMessage } from './messages';
 import { creativitySpeedForProcessors } from './systems/computing';
 import { PROBE_ATTRIBUTES, syncProbeDesign } from './probes';
 import { normalizeBattleQueue } from './systems/combat';
+import { MIN_CLIP_PRICE } from './systems/business';
 
 type WholeLevelKey = 'factoryLevel' | 'harvesterLevel' | 'wireDroneLevel';
 type PartialSpawnKey = 'partialFactorySpawn' | 'partialHarvesterSpawn' | 'partialWireDroneSpawn';
@@ -162,6 +163,9 @@ export function hydrateGameState(input: unknown): GameState {
   const loaded = validateSavedState(input);
   const initial = makeInitialState();
   const merged = { ...initial, ...structuredClone(loaded) };
+  // Legacy saves bypassed the controls' one-cent floor. Demand divides by
+  // this price on the very first tick, including during offline progress.
+  merged.margin = Math.max(MIN_CLIP_PRICE, merged.margin);
   merged.qChips = Array.from({ length: 10 }, (_, i) => merged.qChips[i] ?? 0);
   merged.nextQchip = Math.max(0, Math.min(10, Math.floor(merged.nextQchip)));
   normalizeArtifactState(merged);

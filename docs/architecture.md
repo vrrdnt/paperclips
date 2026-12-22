@@ -232,6 +232,12 @@ saves and are mapped to labels when rendered. See [localization](localization.md
 for contribution steps, fallback behavior, and validation commands.
 
 - `upc_v2` is a versioned envelope containing state and `savedAt` in one write.
+- Before saving or exporting, the encoder rejects non-finite numbers, even
+  in nested ship, stock and tournament data. JSON would convert them to
+  `null`. Both checkpoints survive a failed calculation. A storage failure
+  still allows a valid in-memory run to be exported. Older clip prices below
+  one cent return to the controls' minimum on load. If such a price already
+  left null demand, the next simulation tick recomputes it.
 - `upc_v2_backup` retains the previous distinct valid checkpoint. Repeated
   lifecycle events at the same saved state and time skip storage writes.
   Manual saves still verify writability. If a new primary write fails after

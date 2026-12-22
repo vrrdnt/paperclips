@@ -2,7 +2,7 @@ import { numberValue, message } from '../i18n/message';
 // Player commands mutate only the supplied GameState. No browser or storage I/O.
 import { GameState } from './state';
 import { displayMessage } from './messages';
-import { buyWire as autoBuyWire } from './systems/business';
+import { buyWire as autoBuyWire, MIN_CLIP_PRICE } from './systems/business';
 import { produceClips } from './production';
 import { nextEquipmentPrice } from './equipment';
 import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
@@ -22,7 +22,7 @@ import {
 export { probeUsed } from './probes';
 export { runTourney } from './tournament';
 
-export const MIN_CLIP_PRICE = 0.01;
+export { MIN_CLIP_PRICE };
 export const PRICE_SLIDER_MAX = 3.00;
 
 // ── Clips ─────────────────────────────────────────────────────────────────
