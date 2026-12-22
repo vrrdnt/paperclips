@@ -89,6 +89,55 @@ describe('save validation and compatibility', () => {
 });
 
 describe('persistence failures', () => {
+  it('refuses stale writes before touching either checkpoint, including an import or reset', () => {
+    const storage = memoryStorage();
+    const original = serializeSave({ ...makeInitialState(), clips: 99 }, 1000);
+    storage.setItem(SAVE_KEY, original);
+    const createTab = () => new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => 2000);
+    const first = createTab();
+    const second = createTab();
+    first.initialize();
+    second.initialize();
+    first.state.clips = 100;
+    second.state.clips = 101;
+    expect(second.save().ok).toBe(true);
+    const saved = storage.getItem(SAVE_KEY);
+    first.pause();
+    expect(first.saveWarning).toBeTruthy();
+    expect(first.save().ok).toBe(false);
+    expect(first.import(exportSave(makeInitialState())).ok).toBe(false);
+    expect(first.resetAll().ok).toBe(false);
+    expect(storage.getItem(SAVE_KEY)).toBe(saved);
+    expect(storage.getItem(BACKUP_KEY)).toBe(original);
+    expect(importSave(first.export()).clips).toBe(100);
+    const reopened = createTab();
+    reopened.initialize();
+    expect(reopened.state.clips).toBe(101);
+    expect(reopened.save().ok).toBe(true);
+    expect(reopened.saveWarning).toBeNull();
+  });
+  it('respects a storage clear in another tab', () => {
+    const storage = memoryStorage();
+    const persistence = new GamePersistence(() => storage);
+    const state = makeInitialState();
+    persistence.save(state, 1);
+    storage.removeItem(SAVE_KEY);
+    expect(persistence.save(state, 2).ok).toBe(false);
+    expect(storage.getItem(SAVE_KEY)).toBeNull();
+    expect(storage.getItem(BACKUP_KEY)).toBeNull();
+  });
+  it('clears a transient failure after a successful write', () => {
+    const storage = memoryStorage();
+    const runtime = new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => 1000);
+    runtime.initialize();
+    const write = storage.setItem;
+    storage.setItem = () => { throw new Error('quota'); };
+    runtime.save();
+    expect(runtime.saveWarning).toBeTruthy();
+    storage.setItem = write;
+    runtime.save();
+    expect(runtime.saveWarning).toBeNull();
+  });
   it.each([null, ''])('recovers a backup when the primary record is %j', raw => {
     const storage = memoryStorage();
     if (raw !== null) storage.setItem(SAVE_KEY, raw);

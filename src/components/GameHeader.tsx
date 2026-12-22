@@ -17,8 +17,12 @@ import { ArtifactsDropdown } from './panels/ArtifactsPanel';
 import { ChangelogModal } from './ChangelogModal';
 import { Dialog } from './ui/Dialog';
 
+const subscribeToSave = (notify: () => void) => game.subscribe(notify);
+const getSaveWarning = () => game.saveWarning;
+
 export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   useLocale();
+  const saveWarning = useSyncExternalStore(subscribeToSave, getSaveWarning);
   const density = useSyncExternalStore(subscribeDensity, getDensity);
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
   const [showImport, setShowImport] = useState(false);
@@ -86,7 +90,11 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
 
   function handleSave() {
     const result = game.save();
-    if (!result.ok) { window.alert(translate(result.detail ?? result.error)); return; }
+    if (!result.ok) {
+      setSaveConfirmed(false);
+      window.alert(translate(result.detail ?? result.error));
+      return;
+    }
     setSaveConfirmed(true);
     if (saveFeedbackTimeoutRef.current !== null) {
       window.clearTimeout(saveFeedbackTimeoutRef.current);
@@ -254,6 +262,15 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           </div>
         </div>
       </header>
+
+      {saveWarning && (
+        <div role="alert" className="save-warning">
+          <span>{translate(saveWarning)}</span>
+          <Btn onClick={() => void handleExport()}>
+            {exportCopied ? tr('gameHeader.saveCopied') : tr('gameHeader.exportSave')}
+          </Btn>
+        </div>
+      )}
 
       {/* Import modal */}
       {showImport && (

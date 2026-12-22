@@ -26,6 +26,9 @@ credited to their creators below.
   stays in this browser independently of saves, imports, and new runs.
   Progress stays in browser storage; export a backup before changing
   devices or clearing site data. Import replaces the current run.
+- If saving pauses after opening another tab, export the progress you want
+  to keep before reloading. Reloading opens the latest browser save. You can
+  import the export if you prefer the other run.
 - The PWA can reopen without a network after its assets have been cached. The
   Android app opens the same hosted game through its Bubblewrap wrapper.
 

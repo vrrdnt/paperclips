@@ -179,6 +179,11 @@ for contribution steps, fallback behavior, and validation commands.
 
 - `upc_v2` is a versioned envelope containing state and `savedAt` in one write.
 - `upc_v2_backup` retains the previous valid checkpoint.
+- Each tab compares the primary record with its last successful read or write
+  before updating either checkpoint. A mismatch blocks saving, importing and
+  resetting in that tab. A warning offers an export of the in-memory run.
+  This catches stale writers, but localStorage cannot lock simultaneous writes
+  by two tabs between the comparison and the write.
 - Legacy raw JSON remains readable from browser storage. The import dialog
   accepts Base64 exports. Legacy aliases are normalized in `hydrate.ts`;
   unknown top-level fields are discarded.

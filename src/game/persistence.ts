@@ -13,6 +13,8 @@ export interface LoadedGame { state: GameState; savedAt: number; warning?: strin
 
 /** Browser storage is isolated here; the engine never saves or reads the clock. */
 export class GamePersistence {
+  // A recovered backup may differ from the primary we observed on load.
+  private observedPrimary: string | null = null;
   private lastGoodRaw: string | null = null;
   private preserveUnreadableSave = false;
 
@@ -25,6 +27,7 @@ export class GamePersistence {
       this.preserveUnreadableSave = false;
       for (const key of [SAVE_KEY, BACKUP_KEY]) {
         const raw = storage.getItem(key);
+        if (key === SAVE_KEY) this.observedPrimary = raw;
         if (raw === null) continue;
         let loaded: LoadedGame;
         try {
@@ -53,9 +56,19 @@ export class GamePersistence {
     try {
       const storage = this.storage();
       const next = serializeSave(state, savedAt);
+      // Check before touching either checkpoint, even during pagehide, reset
+      // or import. A stale tab can still export its independent in-memory run.
+      if (storage.getItem(SAVE_KEY) !== this.observedPrimary) {
+        return {
+          ok: false,
+          error: 'The save changed outside this tab. Export this tab’s progress before reloading.',
+          detail: message('save.changedElsewhere'),
+        };
+      }
       if (this.lastGoodRaw) storage.setItem(BACKUP_KEY, this.lastGoodRaw);
       // State and timestamp are written atomically in the same record.
       storage.setItem(SAVE_KEY, next);
+      this.observedPrimary = next;
       this.lastGoodRaw = next;
       this.preserveUnreadableSave = false;
       return { ok: true };

@@ -17,7 +17,7 @@ export class GameRuntime {
   private backgroundRunning = false;
   private lastSavedAt = 0;
   private listeners = new Set<Listener>();
-  private lastSaveError = '';
+  private saveFailure: Extract<SaveResult, { ok: false }> | null = null;
   private pausedAt = 0;
   private lastActiveAt = 0;
   private offlineCycle: AutonomousCycle | null = null;
@@ -70,6 +70,8 @@ export class GameRuntime {
   }
 
   get hasPendingWork(): boolean { return this.offlineCycle !== null || this.engine.hasPendingTicks; }
+
+  get saveWarning() { return this.saveFailure?.detail ?? this.saveFailure?.error ?? null; }
 
   step(): void {
     if (this.paused) return;
@@ -154,19 +156,14 @@ export class GameRuntime {
   private completeReset(): SaveResult | undefined {
     if (this.state.resetFlag !== 1) return;
     // Finish prestige before publishing or saving, including page-hide saves.
-    const fresh = makeNextRun(this.state);
-    const result = this.replace(fresh);
-    if (!result.ok) {
-      this.install(fresh);
-      this.reportSaveError(result);
-    }
-    return result;
+    return this.replace(makeNextRun(this.state), 'prestige');
   }
 
-  private replace(next: GameState): SaveResult {
+  private replace(next: GameState, reason: 'manual' | 'prestige' = 'manual'): SaveResult {
     updateProjects(next);
     const result = this.persistence.save(next, this.now(), true);
-    if (result.ok) this.install(next);
+    if (result.ok || reason === 'prestige') this.install(next);
+    if (!result.ok) this.reportSaveError(result);
     return result;
   }
 
@@ -178,14 +175,20 @@ export class GameRuntime {
     this.lastActiveAt = now;
     this.pausedAt = now;
     this.offlineCycle = null;
-    this.lastSaveError = '';
+    this.saveFailure = null;
     this.publish(true);
   }
 
   private reportSaveError(result: SaveResult): void {
-    if (result.ok) { this.lastSaveError = ''; return; }
-    if (result.error === this.lastSaveError) return;
-    this.lastSaveError = result.error;
+    if (result.ok) {
+      if (this.saveFailure) {
+        this.saveFailure = null;
+        this.publish();
+      }
+      return;
+    }
+    if (result.error === this.saveFailure?.error) return;
+    this.saveFailure = result;
     displayMessage(this.state, result.detail ?? result.error);
     this.publish();
   }

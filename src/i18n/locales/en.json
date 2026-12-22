@@ -4,6 +4,7 @@
   "direction": "ltr",
   "numberLocale": "en-US",
   "messages": {
+    "save.changedElsewhere": "Saving paused. The save changed outside this tab. Export this tab’s progress before reloading.",
     "gameLayout.projectStatus": "Available: {count}. Purchasable: {purchasable}. New: {new}.",
     "theme.title": "Theme",
     "theme.graphite": "Graphite",

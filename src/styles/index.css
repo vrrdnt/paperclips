@@ -116,6 +116,24 @@ textarea {
   z-index: 100;
 }
 
+.save-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  background: var(--panel);
+  color: var(--danger-text);
+  border-bottom: 1px solid var(--danger);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.save-warning span {
+  flex: 1 1 280px;
+  overflow-wrap: anywhere;
+}
+
 .app-header-title {
   flex: 0 0 38px;
   width: 38px;
