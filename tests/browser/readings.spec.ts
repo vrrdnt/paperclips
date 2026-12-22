@@ -13,12 +13,15 @@ async function checkReadings(page: Page) {
     };
     // A panel can fit the viewport while the label paints over the number
     // or a narrower button silently cuts off its price.
-    const items = '.stat-row, .drone-build-controls button, .drone-build-cost, .compute-batch-actions button';
+    const items = '.stat-row, .equipment-controls button, .equipment-price, .equipment-refund, .compute-batch-actions button';
     for (const el of document.querySelectorAll<HTMLElement>(items)) {
       if (!el.offsetWidth) continue;
       const box = el.getBoundingClientRect();
       if (el.scrollWidth > el.clientWidth + 1 || ink(el).some(r => r.left < box.left - 1 || r.right > box.right + 1)) {
         problems.push('Clipped ' + el.textContent);
+      }
+      if (el.matches('.drone-batch-btn .equipment-price') && ink(el).length > 1) {
+        problems.push('Split batch price ' + el.textContent);
       }
       const label = el.querySelector(':scope > .stat-label');
       const reading = el.querySelector(':scope > :is(.stat-value, .stat-value-lg)');
@@ -46,7 +49,10 @@ for (const [width, theme] of [[320, 'amber'], [390, 'graphite'], [768, 'phosphor
     }, { state: JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')), theme });
     await openGame(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.locator('.drone-build-cost:visible')).toHaveCount(4);
+    await expect(page.locator('.drone-build-controls .equipment-build .equipment-price:visible')).toHaveCount(4);
+    await expect(page.locator('.factory-build-controls .equipment-build .equipment-price:visible')).toHaveCount(1);
+    await expect(page.locator('.drone-batch-btn .equipment-price:visible')).toHaveCount(12);
+    await expect(page.locator('.equipment-refund:visible')).toHaveCount(5);
     await checkReadings(page);
     await page.evaluate(async () => {
       const locale = '/src/i18n/index.ts', runtime = '/src/game/runtime.ts';

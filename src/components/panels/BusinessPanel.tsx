@@ -7,7 +7,8 @@ import { WireProductionPanel } from './SpacePanel';
 import { Btn } from '../ui/Btn';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
-import { clipClick, makeFactory, factoryReboot } from '../../game/actions';
+import { clipClick } from '../../game/actions';
+import { EquipmentControls } from './EquipmentControls';
 import { productionForecast } from '../../game/systems/space';
 import type { SalesWindow } from '../../store/sales';
 
@@ -91,16 +92,7 @@ export function BusinessPanel({ snap: s, histories, sales }: Props) {
                       <span className="stat-label">{tr("businessPanel.factories")}</span>
                       <span className="stat-value">{formatWithCommas(s.factoryLevel)}</span>
                     </div>
-                    <div className="row" style={{ marginTop: 4 }}>
-                      <Btn holdRepeat onClick={() => { game.act(makeFactory); }}
-                        aria-label={tr('equipment.buildFactory')} title={tr('equipment.cost', { amount: spellf(s.factoryCost) })}
-                        disabled={s.unusedClips < s.factoryCost}>{tr("businessPanel.build", { factoryCost: spellf(s.factoryCost) })}</Btn>
-                      {s.factoryLevel > 0 && (
-                        <Btn onClick={() => { game.act(factoryReboot); }}
-                          aria-label={tr('equipment.disassemble', { item: tr('businessPanel.factories') })}
-                          title={tr("businessPanel.clips", { factoryBill: spellf(s.factoryBill) })}>{tr("businessPanel.disassembleAll")}</Btn>
-                      )}
-                    </div>
+                    <EquipmentControls kind="factory" snap={s} />
                   </>
                 )}
               </>

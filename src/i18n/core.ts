@@ -76,10 +76,10 @@ export function formatScientific(value: number, catalog: LocaleCatalog = ENGLISH
 }
 
 /** Space-limited columns retain their full values in the accessible cell labels. */
-export function formatShort(value: number, catalog: LocaleCatalog = ENGLISH): string {
+export function formatShort(value: number, catalog: LocaleCatalog = ENGLISH, decimals: 1 | 2 = 2): string {
   return numberFormat(catalog.numberLocale, {
     notation: Math.abs(value) >= 1e15 ? 'scientific' : 'compact',
-    maximumFractionDigits: 2,
+    maximumFractionDigits: decimals,
   }).format(value);
 }
 

@@ -65,6 +65,13 @@ the purchase command. Quotes for 10, 100 and 1,000 units share one calculation
 until the level or price changes. Close to a price boundary, the affordability
 check repeats the per-unit deductions to account for rounding.
 
+Controls show the total batch price and the refund recorded in the save.
+Charged batteries also warn that disassembly clears the stored energy.
+The button labels update at affordability boundaries or when a quote,
+inventory, locale or warning changes. When a keyboard purchase disables a
+button, or disassembly removes it, focus returns to the equipment group.
+Tab then reaches the next available action without a held Enter triggering it.
+
 The Wire Production panel projects the next 10 ms from current settings.
 It runs the same grid, exploration, harvesting and wire calculations on
 local numbers without advancing the game. The press can consume wire

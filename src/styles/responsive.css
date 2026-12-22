@@ -165,10 +165,10 @@ html:has(dialog[open]) { overflow: hidden; }
   .console-title, .console-history-label { font-size: 14px; }
   .game-dialog { --dialog-top: max(8px, env(safe-area-inset-top)); padding: 12px; }
   .stat-label, .stat-value, .btn, .project-btn-title, .project-btn-price, .project-btn-desc,
-  .empty-state, .idle-note, .probe-label, .probe-val, .drone-build-cost, .header-idle-note,
+  .empty-state, .idle-note, .probe-label, .probe-val, .equipment-price, .header-idle-note,
   .header-action-menu-item, .header-clip-unit, .console-preview, .log-history, .slider-mobile-value { font-size: 14px; }
   .stat-row { column-gap: 12px; }
-  .drone-build-cost { opacity: 1; }
+  .equipment-price { opacity: 1; }
   .log-dialog {
     margin-top: max(12px, calc(var(--viewport-height, 100dvh) * .15));
     width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));

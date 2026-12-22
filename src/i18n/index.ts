@@ -61,8 +61,8 @@ export const localizedExploration = (percent: number): string =>
   formatExploration(percent, catalogs.get(selected));
 export const localizedScientific = (number: number): string =>
   formatScientific(number, catalogs.get(selected));
-export const localizedShort = (number: number): string =>
-  formatShort(number, catalogs.get(selected));
+export const localizedShort = (number: number, decimals: 1 | 2 = 2): string =>
+  formatShort(number, catalogs.get(selected), decimals);
 
 /** Keep a partial supply distinct from a stopped or fully supplied line. */
 export function localizedUtilization(ratio: number, decimals: 0 | 1): string {

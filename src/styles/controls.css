@@ -133,29 +133,35 @@
   box-shadow: 0 0 0 1px rgba(var(--success-rgb),0.35), 0 0 14px rgba(var(--success-rgb),0.32);
 }
 
-.drone-build-controls {
+.equipment-controls {
   display: grid;
-  /* Share narrow tablet columns with the price, keeping 48px tap targets. */
-  grid-template-columns: minmax(0, 1fr) repeat(3, clamp(48px, 18%, 64px));
   gap: 6px;
   margin-top: 4px;
   align-items: stretch;
+  border-radius: 4px;
 }
 
-.drone-build-controls .btn {
+.equipment-controls:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.factory-build-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.drone-build-controls {
+  /* Share narrow tablet columns with the price, keeping 48px tap targets. */
+  grid-template-columns: minmax(0, 1fr) repeat(3, clamp(48px, 18%, 64px));
+}
+
+.equipment-controls .btn {
   width: 100%;
   min-width: 0;
-}
-
-.drone-build-primary, .drone-batch-btn { padding-inline: 2px; }
-.drone-build-primary {
-  flex-direction: column;
-  gap: 0;
-  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-.drone-build-cost {
+.equipment-build, .drone-batch-btn, .factory-build-controls .equipment-disassemble {
+  padding-inline: 2px;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.2;
+}
+
+.equipment-price {
   display: block;
   max-width: 100%;
   min-width: 0;
@@ -163,11 +169,19 @@
   opacity: 0.86;
 }
 
-.drone-disassemble-row {
+.drone-batch-btn { padding-inline: 1px; }
+.drone-batch-btn .equipment-price { font-size: 12px; }
+.equipment-return { display: grid; min-width: 0; }
+.drone-build-controls .equipment-return {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
+
+.equipment-disassemble { padding-inline: 3px; }
+.equipment-refund { font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+.drone-build-controls .equipment-refund { align-self: center; text-align: end; }
+.equipment-loss { display: block; color: var(--danger-text); }
 
 .compute-batch-control {
   margin-top: 8px;

@@ -64,6 +64,78 @@ test('every equipment control names its target and gives its cost or refund', as
   }
 });
 
+for (const width of [320, 1280]) {
+  test(`buying the last affordable unit and disassembling keep keyboard focus at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 568 });
+    await load(page, 1e25);
+    for (const [kind, item, single] of [
+      ['factory', 'Factories', 'factory'], ['harvester', 'Harvester Drones', 'harvester drone'],
+      ['wireDrone', 'Wire Drones', 'wire drone'], ['farm', 'Solar farms', 'solar farm'], ['battery', 'Batteries', 'battery'],
+    ]) {
+      const group = page.getByRole('group', { name: item, exact: true });
+      const build = group.getByRole('button', { name: 'Build ' + single, exact: true });
+      await page.evaluate(async kind => {
+        const path = '/src/game/runtime.ts';
+        const { game } = await import(path);
+        game.state.unusedClips = game.state[kind + 'Cost'];
+        game.publish();
+      }, kind);
+      await build.press('Space');
+      await expect(build).toBeDisabled();
+      await expect(group).toBeFocused();
+      const dismantle = group.getByRole('button', { name: 'Disassemble All ' + item });
+      await page.keyboard.press('Tab');
+      await expect(dismantle).toBeFocused();
+      await page.keyboard.down('Enter');
+      await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+      await expect(group).toBeFocused();
+      await expect(group).toHaveAccessibleDescription('0 built');
+      await expect(dismantle).toHaveCount(0);
+      await expect(build).toBeEnabled();
+      await page.keyboard.press('Tab');
+      await expect(build).toBeFocused();
+      await expect(group).not.toHaveAttribute('tabindex');
+    }
+  });
+}
+
+test.describe('touch equipment controls', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
+
+  test('show the batch price and separate the refund and charge warning from the destructive tap target', async ({ page }) => {
+    await load(page, 11_595_000_000);
+    const group = page.getByRole('group', { name: 'Batteries', exact: true });
+    const ten = group.getByRole('button', { name: 'Build ×10 Batteries' });
+    await expect(ten.locator('.equipment-price')).toHaveText('11.6B');
+    await ten.tap();
+    await expect(ten).toBeDisabled();
+    await expect(group).not.toBeFocused();
+    const refund = group.locator('.equipment-refund');
+    const dismantle = group.getByRole('button', { name: 'Disassemble All Batteries' });
+    await expect(refund).toHaveText('+11.6B clips');
+    await page.evaluate(async () => {
+      const path = '/src/game/runtime.ts';
+      const { game } = await import(path);
+      game.state.storedPower = 5000;
+      game.publish();
+    });
+    await expect(refund.getByText('Clears charge')).toBeVisible();
+    await expect(dismantle).toHaveAccessibleDescription('Recover 11.6 billion clips and discard stored energy');
+    await refund.tap();
+    await expect(group).toHaveAccessibleDescription('10 built');
+    await dismantle.tap();
+    await expect(group).toHaveAccessibleDescription('0 built');
+    await expect(group).not.toBeFocused();
+    await expect(ten).toBeEnabled();
+    expect(await page.evaluate(async () => {
+      const path = '/src/game/runtime.ts';
+      const { storedPower, unusedClips } = (await import(path)).game.state;
+      return { storedPower, unusedClips };
+    })).toEqual({ storedPower: 0, unusedClips: 11_595_000_000 });
+  });
+});
+
 test('the power diagram reports the signed grid balance and real storage limits', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await load(page, 1e25);
