@@ -32,10 +32,10 @@ export default function App() {
   if (!snap) return <div style={{ padding: 24, color: 'var(--text-dim)' }}>{tr("app.loading")}</div>;
 
   return (
-    <div id="root">
+    <>
       <div {...(offlineProgress !== null ? { inert: '' } : {})}>
-        <DevMenu />
-        <AdminMenu />
+        {import.meta.env.DEV && <DevMenu />}
+        {import.meta.env.DEV && <AdminMenu />}
         <GameHeader key={`header-${gameRevision}`} snap={snap} />
         <GameLayout key={`layout-${gameRevision}`} snap={snap} />
       </div>
@@ -78,6 +78,6 @@ export default function App() {
         </div>
       )}
 
-    </div>
+    </>
   );
 }

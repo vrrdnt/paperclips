@@ -201,16 +201,18 @@ Use Node.js 24, matching CI, from the existing checkout. `package.json` accepts
 Node 24 or newer; later major versions are not the CI baseline.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+npm audit --include=dev --audit-level=low
 npm run dev
 ```
 
-The development server provides a local review of the app. `npm run build`
+Development and preview servers bind to `127.0.0.1` by default. Only development
+builds include the stage loader and state editor shortcuts. `npm run build`
 type-checks and writes the static production output to `dist/`; it does not
 publish a web or Android release.
 
 ```sh
-npm run check                 # Type-check source, tests and config; unit tests; build
+npm run check                 # Lint, validate locales, run unit tests, type-check and build
 npx playwright install chromium
 npm run test:browser          # Gameplay, responsive UI, lifecycle and screenshots
 npm run test:production       # Previously built PWA: saves, lifecycle and offline reload

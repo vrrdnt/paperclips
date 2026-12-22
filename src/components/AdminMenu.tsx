@@ -39,15 +39,12 @@ const FIELDS: Field[] = [
 export function AdminMenu() {
   useLocale();
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Record<string, string>>({});
   const bufRef = useRef('');
-
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') { setOpen(false); return; }
-      const el = document.activeElement;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;
       if (e.key.length !== 1) return;
       bufRef.current = (bufRef.current + e.key).slice(-TRIGGER.length);
       if (bufRef.current === TRIGGER) {
@@ -59,15 +56,13 @@ export function AdminMenu() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Snapshot the live values into the form each time the menu opens.
-  useEffect(() => {
-    if (!open) return;
-    const snap: Record<string, string> = {};
-    for (const f of FIELDS) snap[f.label] = String(f.get(game.state));
-    setValues(snap);
-  }, [open]);
+  return open ? <AdminForm onClose={() => setOpen(false)} /> : null;
+}
 
-  if (!open) return null;
+function AdminForm({ onClose }: { onClose: () => void }) {
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(FIELDS.map(field => [field.label, String(field.get(game.state))]))
+  );
 
   function commit(f: Field, raw: string) {
     const v = Number(raw);
@@ -78,7 +73,7 @@ export function AdminMenu() {
 
   return (
     <div
-      onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       style={{
         position: 'fixed', inset: 0, zIndex: 500,
         background: 'var(--dev-backdrop)',
@@ -102,9 +97,9 @@ export function AdminMenu() {
             const parsed = Number(raw);
             const hint = raw.trim() !== '' && isFinite(parsed) ? spellf(parsed) : '';
             return (
-              <div key={tr(f.label)} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <label key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ flex: '0 0 130px', fontSize: 12, color: 'var(--text)' }}>
-                  {f.label}
+                  {tr(f.label)}
                 </span>
                 <input
                   value={raw}
@@ -112,7 +107,7 @@ export function AdminMenu() {
                   spellCheck={false}
                   onChange={e => setValues(v => ({ ...v, [f.label]: e.target.value }))}
                   onBlur={() => commit(f, raw)}
-                  onKeyDown={e => { if (e.key === 'Enter') { commit(f, raw); (e.target as HTMLInputElement).blur(); } }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                   style={{
                     flex: 1, minWidth: 0,
                     background: 'var(--input-bg)', border: '1px solid var(--border)',
@@ -121,10 +116,10 @@ export function AdminMenu() {
                     padding: '5px 8px', outline: 'none',
                   }}
                 />
-                <span style={{ flex: '0 0 90px', fontSize: 10, color: 'var(--text-muted)', textAlign: 'right', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span aria-hidden="true" style={{ flex: '0 0 90px', fontSize: 10, color: 'var(--text-muted)', textAlign: 'right', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {hint}
                 </span>
-              </div>
+              </label>
             );
           })}
         </div>

@@ -21,6 +21,24 @@ async function liveState(page: Page) {
   });
 }
 
+test('development shortcuts open the stage loader and a fresh local state editor', async ({ page }) => {
+  await page.goto('/');
+  const makeClip = page.getByRole('button', { name: 'Make Paperclip', exact: true });
+  await expect(makeClip).toBeVisible();
+  await page.keyboard.type('paperclips');
+  await expect(page.getByText('Dev: Load Stage', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('admin');
+  const clips = page.getByRole('textbox', { name: 'Clips (total)', exact: true });
+  await expect(clips).toHaveValue('0');
+  await clips.fill('25');
+  await clips.press('Enter');
+  await page.keyboard.press('Escape');
+  await makeClip.click();
+  await page.keyboard.type('admin');
+  await expect(clips).toHaveValue('26');
+});
+
 test('artifact controls preserve one-use bonuses when toggled and saved', async ({ page }) => {
   await loadStage(page, '01-phase1-start.json', {
     prestigeU: 3, prestigeS: 2, creativity: 100, collectedArtifacts: ['superluminous-supernova'],
@@ -81,6 +99,11 @@ test('invalid imports leave current progress intact and show an error', async ({
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Missing or invalid clips.', { exact: true })).toBeVisible();
   expect((await liveState(page)).clips).toBe(before);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Import save' }).click();
+  await expect(page.getByPlaceholder('Paste save string here…')).toHaveValue('');
+  await expect(page.getByText('Missing or invalid clips.', { exact: true })).toHaveCount(0);
 });
 
 test('legacy save import replaces the stage and resets the displayed strategy', async ({ page }) => {

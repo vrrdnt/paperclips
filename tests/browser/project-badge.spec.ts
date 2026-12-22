@@ -70,6 +70,29 @@ for (const density of ['auto', 'compact', 'comfortable']) {
   });
 }
 
+test('new project highlights persist until acknowledged and removed tabs restore focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(save => {
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    localStorage.setItem('upc_v2', JSON.stringify(save));
+  }, fixture);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Projects', exact: true }).click();
+  await expect(page.locator('[data-reveal-id="project:1"]')).not.toHaveClass(/is-reveal-highlighted/);
+  const added = page.locator('[data-reveal-id="project:7"]');
+  await change(page, { activeProjectIds: [1, 7] });
+  await expect(added).toHaveClass(/is-reveal-highlighted/);
+  await added.hover();
+  await expect(added).not.toHaveClass(/is-reveal-highlighted/);
+  await change(page, { projectsFlag: 0 });
+  const production = page.getByRole('tab', { name: 'Production' });
+  await expect(production).toHaveAttribute('aria-selected', 'true');
+  await expect(production).toBeFocused();
+  await change(page, { projectsFlag: 1 });
+  await expect(production).toHaveAttribute('aria-selected', 'true');
+  await expect(added).not.toHaveClass(/is-reveal-highlighted/);
+});
+
 test('viewed projects remain read across rotation; imports and new runs reset notification state', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(fixture => {

@@ -8,12 +8,13 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint --react-plugin --deny-warnings src scripts tests public/sw.js *.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
     "check:locales": "tsx scripts/check-locales.ts",
     "locale:new": "tsx scripts/new-locale.ts",
-    "check": "npm run check:locales && npm run typecheck && npm test && npm run build",
+    "check": "npm run lint && npm run check:locales && npm test && npm run build",
     "benchmark": "tsx scripts/benchmark.ts",
     "verify:original": "tsx scripts/verify-original.ts",
     "test:production": "playwright test -c playwright.production.config.ts"
@@ -31,10 +32,11 @@
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^6.0.2",
+    "oxlint": "^1.99.0",
     "tsx": "^4.23.13",
     "typescript": "^5.5.3",
-    "vite": "^8.3.0",
-    "vitest": "^5.0.0"
+    "vite": "^8.3.8",
+    "vitest": "^5.0.5"
   },
   "engines": {
     "node": ">=24.0.0"

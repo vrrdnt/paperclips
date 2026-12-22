@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { PanelVisibility } from './PanelVisibility';
 import { subscribeDensity } from '../../browser/density';
 
@@ -48,17 +48,9 @@ export function Btn({
   const pointerStartRef = useRef<{ id: number; x: number; y: number; type: string } | null>(null);
   const suppressClickRef = useRef(false);
   const internalClickRef = useRef(false);
-  const clickRef = useRef(onClick);
-  const disabledRef = useRef(disabled);
-  const repeatRef = useRef(holdRepeat);
-  const delayRef = useRef(holdDelayMs);
+  const canRepeat = holdRepeat && visible && !disabled && !!onClick;
+  const canRepeatRef = useRef(canRepeat);
   const intervalMsRef = useRef(holdIntervalMs);
-
-  clickRef.current = onClick;
-  disabledRef.current = disabled;
-  repeatRef.current = holdRepeat;
-  delayRef.current = holdDelayMs;
-  intervalMsRef.current = holdIntervalMs;
 
   const clearRepeat = useCallback(() => {
     if (repeatDelayRef.current !== null) {
@@ -73,12 +65,14 @@ export function Btn({
 
   useEffect(() => clearRepeat, [clearRepeat]);
 
-  useEffect(() => {
-    if (disabled || !visible) {
+  useLayoutEffect(() => {
+    canRepeatRef.current = canRepeat;
+    intervalMsRef.current = holdIntervalMs;
+    if (!canRepeat) {
       clearRepeat();
       if (holdStartedRef.current || pointerStartRef.current) suppressClickRef.current = true;
     }
-  }, [clearRepeat, disabled, visible]);
+  }, [canRepeat, clearRepeat, holdIntervalMs]);
 
   useEffect(() => {
     if (!holdRepeat) return;
@@ -120,8 +114,8 @@ export function Btn({
   }
 
   function fireClick() {
-    if (disabledRef.current || !clickRef.current || !buttonRef.current) return;
-    if (document.visibilityState !== 'visible' || buttonRef.current.closest('[inert]') || !buttonRef.current.getClientRects().length) {
+    if (!canRepeatRef.current || !buttonRef.current || document.visibilityState !== 'visible'
+      || buttonRef.current.closest('[inert]') || !buttonRef.current.getClientRects().length) {
       clearRepeat();
       return;
     }
@@ -134,9 +128,7 @@ export function Btn({
     onPointerDown?.(e);
     if (
       e.defaultPrevented ||
-      !repeatRef.current ||
-      disabledRef.current ||
-      !clickRef.current ||
+      !canRepeat ||
       !e.isPrimary ||
       e.button !== 0
     ) {
@@ -160,23 +152,13 @@ export function Btn({
 
     clearRepeat();
     const effectiveDelay = e.pointerType === 'touch' || e.pointerType === 'pen'
-      ? Math.max(delayRef.current, 650)
-      : delayRef.current;
+      ? Math.max(holdDelayMs, 650)
+      : holdDelayMs;
     repeatDelayRef.current = window.setTimeout(() => {
-      if (disabledRef.current || !repeatRef.current || !clickRef.current) {
-        clearRepeat();
-        return;
-      }
       holdStartedRef.current = true;
       suppressClickRef.current = true;
+      repeatIntervalRef.current = window.setInterval(fireClick, intervalMsRef.current);
       fireClick();
-      repeatIntervalRef.current = window.setInterval(() => {
-        if (disabledRef.current || !repeatRef.current || !clickRef.current) {
-          clearRepeat();
-          return;
-        }
-        fireClick();
-      }, intervalMsRef.current);
     }, effectiveDelay);
   }
 
