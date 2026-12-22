@@ -167,6 +167,12 @@ tracks stable message keys and project IDs for one run, so changing language
 keeps prior acknowledgements and importing a save starts a fresh set. A newly
 arrived project that cannot yet be purchased gets one stop in the tab order
 to read and acknowledge it while its purchase button stays disabled.
+If every card is familiar and unaffordable, the first card remains a Tab
+stop. Up and Down read adjacent projects. Home and End jump to either end.
+Keyboard focus follows a purchase to the next project, the previous project
+at the end, or the empty message. When the current project becomes too
+expensive, focus moves to its description. Holding Enter never purchases
+the next project. Pointer purchases leave focus and scrolling to the browser.
 
 `Console` reserves a window three visual lines high in a single large history
 button. Entries wrap normally; the last visual line stays at the bottom and older

@@ -892,6 +892,7 @@
     "projects.9.priceTag": "(7,500 ops)",
     "projects.9.title": "Microlattice Shapecasting ",
     "projectsPanel.areYouSureYouWantToRestart": "Are you sure you want to restart?",
+    "projectsPanel.browse": "Use Up and Down to read projects. Home and End jump to the first and last.",
     "projectsPanel.noActiveProjects": "No active projects",
     "projectsPanel.projects": "Projects",
     "projectsPanel.text": "{title} {priceTag} {description}",

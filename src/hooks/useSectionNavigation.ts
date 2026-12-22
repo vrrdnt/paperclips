@@ -8,9 +8,18 @@ const phone = '(max-width: 767px)';
 function showControl(target: Element, nav: HTMLElement | null) {
   const top = (document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0) + 6;
   const bottom = (nav?.getBoundingClientRect().top ?? window.innerHeight) - 6;
-  const bounds = target.getBoundingClientRect();
+  // Prefer the full project description. If a translated card cannot fit,
+  // keep at least its name and price clear of both bars.
+  const card = target.closest('.project-reveal');
+  let bounds = (card ?? target).getBoundingClientRect();
+  if (bounds.height > bottom - top && card) {
+    bounds = (card.querySelector('button') ?? target).getBoundingClientRect();
+  }
   if (bounds.height > bottom - top) return;
-  if (bounds.top < top) window.scrollBy(0, Math.floor(bounds.top - top));
+  const heading = card && !card.previousElementSibling
+    ? card.closest('.projects-panel')?.getBoundingClientRect().top : undefined;
+  const start = heading !== undefined && bounds.bottom - heading <= bottom - top ? heading : bounds.top;
+  if (start < top) window.scrollBy(0, Math.floor(start - top));
   else if (bounds.bottom > bottom) window.scrollBy(0, Math.ceil(bounds.bottom - bottom));
 }
 

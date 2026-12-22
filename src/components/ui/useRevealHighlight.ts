@@ -30,9 +30,14 @@ export function useLayoutReveals() {
   return reveals;
 }
 
-export function useRevealHighlight(key: string) {
+export function useReveals() {
   const reveals = useContext(RevealContext);
   if (!reveals) throw new Error('A reveal must belong to a game layout.');
+  return reveals;
+}
+
+export function useRevealHighlight(key: string) {
+  const reveals = useReveals();
   useLayoutEffect(() => reveals.mount(key), [reveals, key]);
   const isHighlighted = useSyncExternalStore(reveals.subscribe, () => reveals.isNew(key));
   const acknowledgeReveal = useCallback(() => reveals.acknowledge(key), [reveals, key]);

@@ -29,8 +29,18 @@
   border-radius: 4px;
 }
 
-/* A new project can arrive before the purchase button can receive focus. */
-.project-reveal:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+/* Reading an unaffordable project does not enable its purchase button. */
+.project-reveal:focus-visible, .project-list .empty-state:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.projects-panel:has(#project-keys):has(.project-list :focus-visible) .section-title::after {
+  content: '↑ ↓' / '';
+  margin-inline-start: auto;
+  color: var(--focus);
+  white-space: nowrap;
+}
 
 .project-reveal.is-reveal-highlighted::after,
 .project-reveal.is-affordable::after {
