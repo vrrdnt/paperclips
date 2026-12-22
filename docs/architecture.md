@@ -300,6 +300,10 @@ same form used for travel.
   The preview decodes a separate state. Only the Import button commits it
   after revalidation. `hydrate.ts` normalizes legacy aliases and discards
   unknown top-level fields.
+- A rejected clipboard request can use the selection fallback only for the
+  current export. Changing focus, starting another export or dismissing its
+  dialog keeps an old request from replacing the current selection. If a
+  browser cannot start a download, the dialog offers the same save text.
 - Imports and explicit resets validate and persist before replacing live state.
   A failed import or storage write leaves the current run intact.
 - An unreadable save is preserved until the player imports or resets. If a valid

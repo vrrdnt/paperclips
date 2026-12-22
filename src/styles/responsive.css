@@ -181,6 +181,7 @@
   .save-dialog { --dialog-top: max(12px, env(safe-area-inset-top)); }
   .save-dialog textarea { font-size: 16px; }
   .save-dialog > div { font-size: 14px; }
+  .save-actions .btn { flex-grow: 1; padding-inline: 8px; overflow-wrap: anywhere; }
 }
 /* Keep the destination and both actions together on a landscape phone. */
 @media (max-height: 420px) and (min-width: 520px) {

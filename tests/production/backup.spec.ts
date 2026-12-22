@@ -74,3 +74,40 @@ test('a delayed file read cannot override a newer paste', async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new Event('finish-read')));
   await expect(text).toHaveValue('pasted');
 });
+
+for (const step of ['object URL', 'download'] as const) {
+  test(`a blocked ${step} leaves a selected, usable backup even without clipboard access`, async ({ page, context }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await context.setOffline(true);
+    await page.evaluate(step => {
+      const blocked = () => { throw new Error('Unavailable'); };
+      if (step === 'object URL') URL.createObjectURL = blocked;
+      else HTMLAnchorElement.prototype.click = blocked;
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      document.execCommand = () => false;
+    }, step);
+    await button(page, 'More actions').click();
+    await button(page, 'Download backup').click();
+    const field = page.getByRole('textbox', { name: 'Exported save string' });
+    await expect(field).toHaveAccessibleDescription(/download couldn’t start/);
+    await expect(field).toBeFocused();
+    const encoded = await field.inputValue();
+    const save = JSON.parse(Buffer.from(encoded, 'base64').toString());
+    expect(save.state.clips).toBe(1);
+    expect(save.savedAt).toBe(0);
+    await button(page, 'Copy').click();
+    await expect(field).toHaveAccessibleDescription(/Copy the selected text/);
+    await button(page, 'Download backup').click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(encoded);
+    expect(await field.evaluate(el => {
+      const area = el as HTMLTextAreaElement;
+      return area.selectionStart === 0 && area.selectionEnd === area.value.length;
+    })).toBe(true);
+    await expect(page.locator('a[download]')).toHaveCount(0);
+    await button(page, 'Close').click();
+    await expect(page.locator('.header-clip-number')).toHaveText('1');
+    expect(errors).toEqual([]);
+  });
+}

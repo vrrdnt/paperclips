@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 interface Props {
   title: string;
@@ -17,17 +17,13 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
     closeRef.current = onClose;
   }, [onClose]);
 
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    const trigger = document.activeElement as HTMLElement | null;
-    const root = document.documentElement;
-    const previousOverflow = root.style.overflow;
+  // A dialog can mount after a clipboard permission prompt. On asynchronous
+  // renders, layout microtasks can run before StrictMode's trial cleanup.
+  // Wait for passive effects so only the lasting mount adds a Back entry.
+  useEffect(() => {
     const marker = `${performance.timeOrigin}-${++nextDialog}`;
     let disposed = false;
     let pushed = false;
-    dialog.showModal();
-    root.style.overflow = 'hidden';
-    // React StrictMode's trial mount must not create a history entry.
     queueMicrotask(() => {
       if (disposed) return;
       try {
@@ -40,6 +36,23 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
       pushed = false;
       closeRef.current();
     };
+    window.addEventListener('popstate', back);
+    return () => {
+      disposed = true;
+      window.removeEventListener('popstate', back);
+      if (pushed && history.state?.paperclipsOverlay === marker) {
+        try { history.back(); } catch { /* History access can change while open. */ }
+      }
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const trigger = document.activeElement as HTMLElement | null;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    dialog.showModal();
+    root.style.overflow = 'hidden';
     const viewport = window.visualViewport;
     const resize = () => {
       dialog.style.setProperty('--viewport-height', `${viewport?.height ?? window.innerHeight}px`);
@@ -48,17 +61,11 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
     resize();
     viewport?.addEventListener('resize', resize);
     viewport?.addEventListener('scroll', resize);
-    window.addEventListener('popstate', back);
     return () => {
-      disposed = true;
-      window.removeEventListener('popstate', back);
       viewport?.removeEventListener('resize', resize);
       viewport?.removeEventListener('scroll', resize);
       dialog.close();
       root.style.overflow = previousOverflow;
-      if (pushed && history.state?.paperclipsOverlay === marker) {
-        try { history.back(); } catch { /* History access can change while open. */ }
-      }
       const target = trigger?.isConnected && trigger !== document.body
         ? trigger : document.querySelector<HTMLElement>('[data-header-actions]');
       target?.focus({ preventScroll: true });

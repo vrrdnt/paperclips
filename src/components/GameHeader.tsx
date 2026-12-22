@@ -1,5 +1,5 @@
 import { downloadBackup } from '../browser/backup';
-import { ImportDialog, ExportDialog } from './SaveDialogs';
+import { ImportDialog, ExportDialog, type ExportFallback } from './SaveDialogs';
 import { tr, translate, getLocale, getLocales, setLocale } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
@@ -7,7 +7,7 @@ import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
 import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning } from 'lucide-react';
 import { game } from '../game/runtime';
-import { copyText } from '../browser/clipboard';
+import { useSaveClipboard } from '../hooks/useSaveClipboard';
 import { ClipTotal } from './ui/ClipTotal';
 import { autonomousMinutes, needsCentralCoordination } from '../game/autonomy';
 import { artifactMapUnlocked } from '../game/artifacts';
@@ -27,7 +27,8 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   const [showImport, setShowImport] = useState(false);
   const [exportCopied, setExportCopied] = useState(false);
   const [saveConfirmed, setSaveConfirmed] = useState(false);
-  const [exportText, setExportText] = useState('');
+  const [fallback, setFallback] = useState<ExportFallback | null>(null);
+  const clipboard = useSaveClipboard();
   const [showArtifactMap, setShowArtifactMap] = useState(false);
   const closeArtifactMap = useCallback(() => setShowArtifactMap(false), []);
   const [showChangelog, setShowChangelog] = useState(false);
@@ -102,18 +103,24 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   }
 
   async function handleExport(destination: 'copy' | 'file' = 'copy') {
+    setExportCopied(false);
     const encoded = game.tryExport();
     if (!encoded) {
+      clipboard.cancel();
       setSaveConfirmed(false);
-      setExportCopied(false);
       // The sticky menu can be opened several screens below the warning.
       // Bring it into view for this explicit action. Autosaves never scroll.
       window.scrollTo(0, 0);
       return;
     }
-    if (destination === 'file') downloadBackup(encoded);
-    else if (await copyText(encoded)) showCopied();
-    else setExportText(encoded);
+    if (destination === 'file') {
+      clipboard.cancel();
+      if (!downloadBackup(encoded)) setFallback({ encoded, blocked: 'file' });
+      return;
+    }
+    const result = await clipboard.copy(encoded);
+    if (result === 'copied') showCopied();
+    else if (result === 'blocked') setFallback({ encoded, blocked: 'copy' });
   }
 
   function openImport() {
@@ -159,7 +166,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           )}
           <div className="header-menu-wrap" ref={headerMenuRef}>
             <Btn
-              onClick={() => { setShowArtifactMap(false); setShowTopMenu(open => !open); }}
+              onClick={() => { clipboard.cancel(); setShowArtifactMap(false); setShowTopMenu(open => !open); }}
               title={tr("gameHeader.moreActions")}
               aria-label={tr("gameHeader.moreActions")}
               aria-expanded={showTopMenu}
@@ -259,7 +266,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           usedRunArtifactTriggers={snap.usedRunArtifactTriggers} onClose={closeArtifactMap} />
       )}
       {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
-      {exportText && <ExportDialog encoded={exportText} onCopied={showCopied} onClose={() => setExportText('')} />}
+      {fallback && <ExportDialog {...fallback} onCopied={showCopied} onClose={() => setFallback(null)} />}
 
       {showChangelog && <ChangelogModal onClose={() => setShowChangelog(false)} />}
     </>

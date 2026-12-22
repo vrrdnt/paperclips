@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { copyText } from '../browser/clipboard';
+import { useSaveClipboard } from '../hooks/useSaveClipboard';
 import { downloadBackup, MAX_BACKUP_BYTES } from '../browser/backup';
 import { currentWorld, currentSim } from '../game/artifacts';
 import { game } from '../game/runtime';
@@ -99,28 +99,44 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
-interface ExportProps { encoded: string; onClose: () => void; onCopied: () => void }
+export interface ExportFallback { encoded: string; blocked: 'copy' | 'file' }
+interface ExportProps extends ExportFallback { onClose: () => void; onCopied: () => void }
 
-export function ExportDialog({ encoded, onClose, onCopied }: ExportProps) {
+export function ExportDialog({ encoded, blocked, onClose, onCopied }: ExportProps) {
   const field = useSaveField(true);
+  const clipboard = useSaveClipboard();
+  const [manual, setManual] = useState(false);
+  const instruction = manual ? tr('gameHeader.manualBackup')
+    : blocked === 'file' ? tr('gameHeader.downloadBlocked')
+    : tr('gameHeader.clipboardAccessWasBlockedCopyThisSaveString');
+
+  function selectForBackup() {
+    setManual(true);
+    field.current?.focus();
+    field.current?.select();
+  }
 
   async function retryCopy() {
-    if (await copyText(encoded)) {
+    const result = await clipboard.copy(encoded);
+    if (result === 'copied') {
       onCopied();
       onClose();
-    } else {
-      field.current?.focus();
-      field.current?.select();
-    }
+    } else if (result === 'blocked') selectForBackup();
+  }
+
+  function retryDownload() {
+    clipboard.cancel();
+    if (!downloadBackup(encoded)) selectForBackup();
   }
 
   return <Dialog title={tr('gameHeader.exportSave2')} className="save-dialog" onClose={onClose}>
     <h2>{tr('gameHeader.exportSave2')}</h2>
-    <p>{tr('gameHeader.clipboardAccessWasBlockedCopyThisSaveString')}</p>
-    <textarea ref={field} aria-label={tr('gameHeader.exportedSaveString')} value={encoded} readOnly rows={4} />
+    <p id="export-status" role="status">{instruction}</p>
+    <textarea ref={field} aria-label={tr('gameHeader.exportedSaveString')} aria-describedby="export-status"
+      value={encoded} readOnly rows={4} />
     <div className="save-actions">
       <Btn className="dialog-close" onClick={onClose}>{tr('console.close')}</Btn>
-      <Btn onClick={() => downloadBackup(encoded)}>{tr('gameHeader.downloadBackup')}</Btn>
+      <Btn onClick={retryDownload}>{tr('gameHeader.downloadBackup')}</Btn>
       <Btn variant="primary" onClick={retryCopy}>{tr('gameHeader.copy')}</Btn>
     </div>
   </Dialog>;
