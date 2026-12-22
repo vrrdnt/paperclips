@@ -18,12 +18,8 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
     const publish = (replaced = false, sampleHistory = false) => {
       // Keep background simulation and saving independent of React rendering.
       if (!replaced && !visible()) return;
-      const store = useGameStore.getState();
-      if (replaced) {
-        store.resetHistories(game.state);
-        setRevision(value => value + 1);
-      }
-      store.setSnap(game.state, sampleHistory || replaced);
+      if (replaced) setRevision(value => value + 1);
+      useGameStore.getState().publish(game.state, replaced ? 'replace' : sampleHistory ? 'sample' : 'update');
       setOfflineProgress(game.offlineProgress);
     };
     const queueWork = () => {

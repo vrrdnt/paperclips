@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { GameState } from '../game/state';
+import type { GameState } from '../game/state';
 import { createSnapshot } from './snapshot';
 
 export type DisplaySnapshot = Readonly<GameState>;
@@ -7,58 +7,54 @@ export type DisplaySnapshot = Readonly<GameState>;
 const HISTORY_LEN = 80;
 
 export interface Histories {
-  clipRate:      number[];
-  revenue:       number[];
-  wireCost:      number[];
-  portfolio:     number[];
+  clipRate: number[];
+  revenue: number[];
+  wireCost: number[];
+  portfolio: number[];
 }
 
-function append(arr: number[], val: number): number[] {
-  const next = arr.concat(val);
-  return next.length > HISTORY_LEN ? next.slice(next.length - HISTORY_LEN) : next;
+function append(series: number[], value: number): number[] {
+  const next = series.slice(1 - HISTORY_LEN);
+  next.push(value);
+  return next;
 }
 
 const emptyHistories = (): Histories => ({
   clipRate: [], revenue: [], wireCost: [], portfolio: [],
 });
 
-function seedHistories(s: GameState): Histories {
+function sample(histories: Histories, state: GameState): Histories {
   return {
-    clipRate: [s.clipRate],
-    revenue: [s.funds],
-    wireCost: [s.wireCost],
-    portfolio: [s.bankroll + s.stocks.reduce((a, st) => a + st.val, 0)],
+    clipRate: append(histories.clipRate, state.clipRate),
+    revenue: append(histories.revenue, state.funds),
+    wireCost: append(histories.wireCost, state.wireCost),
+    portfolio: append(histories.portfolio, state.bankroll + state.stocks.reduce((sum, stock) => sum + stock.val, 0)),
   };
 }
 
-function appendSnapshot(histories: Histories, s: GameState): Histories {
-  return {
-    clipRate:      append(histories.clipRate,      s.clipRate),
-    revenue:       append(histories.revenue,       s.funds),
-    wireCost:      append(histories.wireCost,      s.wireCost),
-    portfolio:     append(histories.portfolio,     s.bankroll + s.stocks.reduce((a, st) => a + st.val, 0)),
-  };
-}
+type FrameKind = 'update' | 'sample' | 'replace';
 
 interface GameStore {
   snap: DisplaySnapshot | null;
   histories: Histories;
-  setSnap: (s: GameState, sampleHistory?: boolean) => void;
-  resetHistories: (s: GameState) => void;
+  publish: (state: GameState, kind: FrameKind) => void;
 }
 
-export const useGameStore = create<GameStore>(set => ({
-  snap: null,
-  histories: emptyHistories(),
-  setSnap: (s: GameState, sampleHistory = false) => set(prev => {
-    const shouldSample = sampleHistory || prev.histories.clipRate.length === 0;
+// Publish a complete frame in one notification. Loading a save seeds exactly
+// one chart sample, and commands between timer samples only refresh the state.
+export function createGameStore() {
+  return create<GameStore>(set => ({
+    snap: null,
+    histories: emptyHistories(),
+    publish: (state, kind) => set(previous => {
+      const snap = createSnapshot(state, previous.snap);
+      const histories = kind === 'replace' || !previous.snap ? sample(emptyHistories(), state)
+        : kind === 'sample' ? sample(previous.histories, state)
+        : previous.histories;
+      if (snap === previous.snap && histories === previous.histories) return previous;
+      return { snap, histories };
+    }),
+  }));
+}
 
-    return {
-      snap: createSnapshot(s, prev.snap),
-      histories: shouldSample ? appendSnapshot(prev.histories, s) : prev.histories,
-    };
-  }),
-  resetHistories: (s: GameState) => set({
-    histories: seedHistories(s),
-  }),
-}));
+export const useGameStore = createGameStore();

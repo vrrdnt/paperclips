@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { createSnapshot } from '../src/store/snapshot';
+import { createGameStore } from '../src/store/useGameStore';
 import { makeInitialState } from '../src/game/state';
 import { displayMessage, MAX_READOUTS } from '../src/game/messages';
 
@@ -21,4 +22,56 @@ it('bounds the log without discarding the newest messages', () => {
   for (let i = 0; i < 2000; i++) displayMessage(state, String(i));
   expect(state.readouts).toHaveLength(MAX_READOUTS);
   expect(state.readouts[0]).toBe('1999');
+});
+
+it('tracks edits, insertion, removal and movement inside nested arrays', () => {
+  const state = makeInitialState();
+  const stock = { symbol: 'A', price: 7, prevPrice: 6, amount: 2, profit: 1, age: 0, val: 14 };
+  state.stocks = [{ ...stock, priceHistory: [5, 6, 7] }, { ...stock, symbol: 'B', priceHistory: [] }];
+  const before = createSnapshot(state);
+  state.stocks[1].priceHistory.push(9);
+  const after = createSnapshot(state, before);
+  expect(before.stocks[1].priceHistory).toEqual([]);
+  expect(after.stocks[0]).toBe(before.stocks[0]);
+  expect(after.stocks[1].priceHistory).toEqual([9]);
+  state.stocks.shift();
+  const smaller = createSnapshot(state, after);
+  expect(smaller.stocks).toEqual(state.stocks);
+  expect(smaller.stocks[0]).not.toBe(state.stocks[0]);
+  expect(after.stocks).toHaveLength(2);
+});
+
+it('publishes one complete chart frame on a replacement, even for an identical save', () => {
+  const store = createGameStore();
+  const state = makeInitialState();
+  const { publish } = store.getState();
+  publish(state, 'replace');
+  state.funds = 20;
+  publish(state, 'sample');
+  expect(store.getState().histories.revenue).toEqual([0, 20]);
+  const frames: number[][] = [];
+  store.subscribe(({ histories }) => frames.push(histories.revenue));
+  publish(state, 'replace');
+  publish(state, 'update');
+  expect(frames).toEqual([[20]]);
+  state.funds = 21;
+  publish(state, 'update');
+  expect(store.getState().snap?.funds).toBe(21);
+  expect(store.getState().histories.revenue).toEqual([20]);
+});
+
+it('bounds all chart histories without mutating previously published frames', () => {
+  const store = createGameStore();
+  const state = makeInitialState();
+  const { publish } = store.getState();
+  publish(state, 'update');
+  const initial = store.getState().histories;
+  for (let i = 1; i <= 100; i++) {
+    state.funds = i;
+    publish(state, 'sample');
+  }
+  expect(initial.revenue).toEqual([0]);
+  const { histories } = store.getState();
+  for (const series of Object.values(histories)) expect(series).toHaveLength(80);
+  expect(histories.revenue).toEqual(Array.from({ length: 80 }, (_, i) => i + 21));
 });
