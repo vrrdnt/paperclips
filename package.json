@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --react-plugin --deny-warnings src scripts tests public/sw.js *.config.ts",
+    "lint": "oxlint --react-plugin --deny-warnings src scripts tests *.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",

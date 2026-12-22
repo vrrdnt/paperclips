@@ -205,6 +205,21 @@ For a new persisted field, add its type and default to `state.ts`, add nested
 validation/migration if needed, and test an older save without the field. Bump
 the envelope version only for incompatible format changes and supply a migration.
 
+## Offline updates
+
+The build plugin in `scripts/offlineWorker.ts` writes `/sw.js` from
+`src/service-worker.js`. It includes the exact hashed output paths and a
+short list of public app files. A change to the worker, HTML, filenames or
+public shell creates a separate cache revision. Keep the list limited to
+public assets needed offline.
+
+Each worker stages its own shell and checks that the document references
+the expected entry. Missing files, HTML returned in place of a bundle, and
+deployment changes during install leave the previous cache active. Network
+navigations never replace individual files in the last known good copy.
+Activation retires older Paperclips caches. Saves live in local storage and
+are independent of these updates.
+
 ## Maintainer checks
 
 Use Node.js 24, matching CI, from the existing checkout. `package.json` accepts
