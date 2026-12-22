@@ -5,7 +5,7 @@ import { displayMessage } from './messages';
 import { buyWire as autoBuyWire } from './systems/business';
 import { produceClips } from './production';
 import { nextEquipmentPrice } from './equipment';
-import { creativitySpeedForProcessors } from './systems/computing';
+import { creativitySpeedForProcessors, quantumPulse } from './systems/computing';
 import { random } from './random';
 import {
   A,
@@ -155,22 +155,14 @@ export function qComp(s: GameState): void {
     displayMessage(s, message("log.needPhotonicChips"));
     return;
   }
-  let q = 0;
-  for (let i = 0; i < 10; i++) q += s.qChips[i];
-  let qq = Math.ceil(q * 360);
-  if (qq < 0 && hasActiveArtifact(s, A.EVERETTS_MIRROR)) qq = Math.abs(qq);
-  if (hasActiveArtifact(s, A.RECURSIVE_ARTHUR_MERLIN)) qq *= 6;
-  const buffer = s.memory * 1000 - s.standardOps;
-  const damper = s.tempOps / 100 + 5;
-  if (qq > buffer) {
-    s.tempOps += Math.ceil(qq / damper) - buffer;
-    s.standardOps += buffer;
+  const pulse = quantumPulse(s);
+  s.standardOps = pulse.standardOps;
+  s.tempOps = pulse.tempOps;
+  s.operations = pulse.operations;
+  if (pulse.limited) {
     s.opFade = 0.01;
     s.opFadeTimer = 0;
-  } else {
-    s.standardOps += qq;
   }
-  s.operations = Math.floor(s.standardOps + s.tempOps);
 }
 
 // ── Investments ───────────────────────────────────────────────────────────

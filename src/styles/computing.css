@@ -14,170 +14,52 @@
   transition: width 0.1s linear;
 }
 
-/* ── Quantum chip display ───────────────────────────────────────── */
-.qchip-tile {
-  aspect-ratio: 1;
-  position: relative;
-  overflow: hidden;
+/* ── Moving-coil meters and shared trace ───────────────────────── */
+.quantum-instrument {
+  container-type: inline-size;
+  margin: 6px 0 8px;
+  border: 1px solid var(--wave-border);
   border-radius: 3px;
-  background:
-    radial-gradient(circle at 78% 52%, var(--qchip-soft, rgba(230,240,255,0.06)), transparent 32%),
-    radial-gradient(circle at 36% 28%, rgba(var(--ink-rgb),0.025), transparent 34%),
-    linear-gradient(145deg, var(--instrument-top), var(--instrument-bottom));
-  border: 1px solid rgba(var(--ink-rgb),0.08);
-  transition: opacity 0.08s linear, border-color 0.08s linear, box-shadow 0.08s linear;
-}
-
-.qchip-live {
-  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb),0.04);
-}
-
-.qchip-ready {
-  border-color: rgba(var(--success-rgb),0.78);
-  box-shadow: inset 0 -2px rgba(var(--success-rgb),0.5);
-}
-
-.qchip-negative {
-  border-color: rgba(var(--negative-rgb),0.45);
-}
-
-.qchip-scope {
-  position: absolute;
-  inset: 4px 3px 8px;
-  overflow: visible;
-}
-
-.qchip-guide {
-  fill: none;
-  stroke: rgba(var(--ink-rgb),0.12);
-  stroke-width: 1;
-  stroke-linecap: round;
-}
-
-.qchip-wave {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-  transition: d 0.08s linear, opacity 0.08s linear;
-}
-
-.qchip-wave-a {
-  stroke: var(--qchip-accent, rgba(235,245,255,0.72));
-  stroke-width: 1.2;
-}
-
-.qchip-wave-b {
-  stroke: var(--qchip-mid, rgba(130,170,210,0.38));
-  stroke-width: 0.9;
-}
-
-.qchip-splitter {
-  fill: var(--qchip-soft, rgba(var(--ink-rgb),0.12));
-  stroke: var(--qchip-mid, rgba(var(--ink-rgb),0.22));
-  stroke-width: 0.6;
-}
-
-.qchip-phase-ring {
-  fill: rgba(var(--ink-rgb),0.015);
-  stroke: rgba(var(--ink-rgb),0.18);
-  stroke-width: 0.8;
-}
-
-.qchip-phase-vector {
-  stroke: var(--qchip-accent, rgba(235,245,255,0.72));
-  stroke-width: 0.9;
-  stroke-linecap: round;
-  transition: x2 0.08s linear, y2 0.08s linear;
-}
-
-.qchip-phase-dot {
-  fill: var(--qchip-accent, rgba(235,245,255,0.9));
-  transition: cx 0.08s linear, cy 0.08s linear, r 0.08s linear;
-}
-
-.qchip-measure-gate {
-  stroke: rgba(var(--success-rgb),0.58);
-  stroke-width: 0.8;
-  stroke-dasharray: 2 3;
-}
-
-.qchip-measure-core {
-  fill: rgba(220,255,230,0.48);
-  transition: r 0.08s linear;
-}
-
-.qchip-meter-track {
-  fill: rgba(var(--ink-rgb),0.08);
-}
-
-.qchip-meter-fill {
-  fill: rgba(var(--success-rgb),0.75);
-  transition: width 0.08s linear;
-}
-
-.qchip-noise {
-  fill: var(--qchip-accent, rgba(235,245,255,0.9));
-  transition: cx 0.08s linear, cy 0.08s linear, opacity 0.08s linear;
-}
-
-.qchip-particle-mark {
-  color: var(--qchip-accent, rgba(235,245,255,0.9));
-  transition: opacity 0.08s linear;
-}
-
-.qchip-particle-line {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.qchip-particle-photon {
-  stroke-width: 1;
-}
-
-.qchip-particle-dashed {
-  stroke-dasharray: 1.4 2.2;
-}
-
-.qchip-particle-dot {
-  fill: currentColor;
-  transition: cx 0.08s linear, cy 0.08s linear, r 0.08s linear;
-}
-
-.qchip-particle-ghost {
-  opacity: 0.55;
-}
-
-.qchip-label {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 3px;
+  background: var(--wave-bg);
+  color: var(--scope-ink);
   font-family: var(--font-mono);
-  font-size: 8px;
-  line-height: 1;
-  text-align: center;
-  color: rgba(245,245,245,0.82);
-  opacity: 0.76;
-  padding: 1px 2px 2px;
-  border-radius: 2px;
-  background: rgba(var(--shadow-rgb),0.46);
-  border: 1px solid rgba(var(--ink-rgb),0.06);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  user-select: none;
+  font-variant-numeric: tabular-nums;
 }
-
-.qchip-ready .qchip-label {
-  color: rgba(226,255,232,0.95);
-  opacity: 0.95;
-  background: rgba(14,32,18,0.62);
-  border-color: rgba(var(--success-rgb),0.34);
+.quantum-channels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.quantum-channel {
+  padding: 4px 1px 5px;
+  text-align: center;
+}
+.quantum-channel + .quantum-channel:not(:nth-child(6)) {
+  border-inline-start: 1px solid var(--wave-guide);
+}
+.quantum-channel:nth-child(n + 6) { border-top: 1px solid var(--wave-guide); }
+.quantum-channel svg { width: 100%; max-width: 76px; display: block; margin: 0 auto; }
+.quantum-channel[role="img"] svg { opacity: .32; }
+.quantum-reading {
+  display: block;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.quantum-name {
+  display: block;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+  letter-spacing: -.03em;
+}
+.quantum-channel[role="img"] .quantum-name { color: var(--scope-muted); }
+@container (min-width: 310px) {
+  .quantum-name { font-size: 11px; }
+}
+.quantum-trace {
+  border-top: 1px solid var(--wave-guide);
+  width: 100%;
+  max-height: 68px;
+  display: block;
 }
 
 .quantum-readiness {
@@ -193,6 +75,20 @@
   height: 100%;
   background: var(--success);
   transition: width 0.08s linear;
+}
+
+.quantum-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quantum-controls .btn { flex: none; max-width: 60%; }
+.quantum-controls bdi { display: inline-block; max-width: 100%; }
+.quantum-controls .stat-label {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 /* ── Hypno-drone phase transition ───────────────────────────────── */
@@ -231,7 +127,6 @@
     align-items: start;
     padding-top: calc(72px + env(safe-area-inset-top));
   }
-  .qchip-tile, .qchip-tile *, .quantum-readiness-fill { transition: none; }
 }
 
 /* ── Investment stock table ─────────────────────────────────────── */

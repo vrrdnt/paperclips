@@ -93,6 +93,36 @@ export function tickCreativity(s: GameState): void {
 }
 
 // ── Quantum computing — quantumCompute() ─────────────────────────────────
+type QuantumState = Pick<GameState, 'qChips' | 'nextQchip' | 'activeArtifacts'>;
+
+/** Pulse before the memory ceiling and temporary-ops damper. Both the
+ * instrument and the command follow the same rounding and artifact order. */
+export function quantumOutput(s: QuantumState) {
+  if (s.nextQchip === 0) return { potential: 0, coherence: 0 };
+  let sum = 0;
+  for (let i = 0; i < 10; i++) sum += s.qChips[i];
+  const rounded = Math.ceil(sum * 360);
+  const mirrored = rounded < 0 && hasActiveArtifact(s, A.EVERETTS_MIRROR);
+  const potential = (mirrored ? -rounded : rounded) * activeArtifactMultiplier(s, A.RECURSIVE_ARTHUR_MERLIN);
+  const coherence = Math.max(0, Math.min(1, (mirrored ? -sum : sum) / s.nextQchip));
+  return { potential, coherence };
+}
+
+export function quantumPulse(s: QuantumState & Pick<GameState, 'standardOps' | 'tempOps' | 'memory'>) {
+  const { potential, coherence } = quantumOutput(s);
+  let { standardOps, tempOps } = s;
+  const buffer = s.memory * 1000 - standardOps;
+  const limited = s.nextQchip > 0 && potential > buffer;
+  if (limited) {
+    const damper = tempOps / 100 + 5;
+    tempOps += Math.ceil(potential / damper) - buffer;
+    standardOps += buffer;
+  } else {
+    standardOps += potential;
+  }
+  return { potential, coherence, limited, standardOps, tempOps, operations: Math.floor(standardOps + tempOps) };
+}
+
 export function tickQuantum(s: GameState): void {
   s.qClock += 0.01;
   for (let i = 0; i < 10; i++) {

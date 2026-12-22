@@ -43,8 +43,8 @@
   --swarm-thumb-border: #d6d6d6;
   --reveal-border: #7b8da0;
   --reveal-bright: #f4fbff;
-  --instrument-top: #191919;
-  --instrument-bottom: #0b0b0b;
+  --scope-ink: #d1dee4;
+  --scope-muted: #9dacb4;
   --meter-bg: #151515;
   --stock-up: #70b870;
   --stock-down: #b87070;
@@ -65,8 +65,8 @@
   --score-border: #2a2a2a;
   --score-text: #ccc;
   --score-tie: #777;
-  --wave-bg: #0a0a0a;
-  --wave-border: #1a1a1a;
+  --wave-bg: var(--console-bg);
+  --wave-border: var(--border2);
   --ink-rgb: 255,255,255;
   --shadow-rgb: 0,0,0;
   --inset-rgb: 20,20,20;
@@ -96,8 +96,7 @@
   --drifter: #000000;
   --drifter-backing: rgba(220,220,220,0.55);
   --explosion: #ffffff;
-  --wave-guide: #1c1c1c;
-  --instrument-ink-rgb: 255,255,255;
+  --wave-guide: rgba(255,255,255,0.14);
 }
 
 :root:where([data-theme]:not([data-theme="graphite"])) {
@@ -166,10 +165,8 @@
   --disabled-bg: var(--console-bg);
   --disabled-text: var(--text-muted);
   --disabled-border: var(--border2);
-  --wave-border: var(--border2);
-  --wave-guide: rgba(255,255,255,0.12);
-  --instrument-top: var(--wave-bg);
-  --instrument-bottom: var(--wave-bg);
+  --scope-ink: var(--text);
+  --scope-muted: var(--text-muted);
 }
 
 :root[data-theme="paper"] {
@@ -186,6 +183,8 @@
   --backdrop: rgba(37,33,25,0.48);
   --page-texture: linear-gradient(110deg, rgba(255,255,255,0.25), transparent 55%);
   --wave-bg: #222821;
+  --scope-ink: #eee9df;
+  --scope-muted: #bcb8ad;
   --combat-bg: #e8e2d5; --probe: #244e6e; --drifter: #9b3335;
   --drifter-backing: #fbf8ef; --explosion: #765819;
 }
@@ -255,11 +254,3 @@ body { background-image: var(--page-texture); }
 }
 .header-preference select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .header-preference select { min-width: 0; }
-
-/* Quantum instruments retain dark wells so their distinct particle colors stay
-   legible, including in Paper. Their chrome follows the surrounding theme. */
-.qchip-tile {
-  --ink-rgb: var(--instrument-ink-rgb);
-  --success-rgb: 80,160,80;
-  --negative-rgb: 192,80,80;
-}

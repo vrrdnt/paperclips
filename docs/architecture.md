@@ -59,6 +59,12 @@ the purchase command. Quotes for 10, 100 and 1,000 units share one calculation
 until the level or price changes. Close to a price boundary, the affordability
 check repeats the per-unit deductions to account for rounding.
 
+The quantum panel and the compute command share the pulse calculation in
+`systems/computing.ts`. Compute potential includes the active artifacts.
+When the memory limit applies, the second reading gives the immediate net
+change including the temporary-operations penalty. Rounding the individual
+meter readings affects only the drawing.
+
 Project titles and costs share a wrapping purchase row; descriptions stay
 visible below it. Auto preserves the existing responsive sizing, including
 14 px essential phone text and 48 px touch targets. Compact reduces spacing and

@@ -843,6 +843,8 @@
     "projectsPanel.projects": "Projects",
     "projectsPanel.text": "{title} {priceTag} {description}",
     "quantumPanel.channel": "{name} channel",
+    "quantumPanel.afterLimit": "After cap",
+    "quantumPanel.inactive": "{name} channel inactive",
     "quantumPanel.computePotential": "Compute potential",
     "quantumPanel.ops": "{value1}{qPotential} ops",
     "quantumPanel.quantumCompute": "Quantum Compute",

@@ -13,8 +13,10 @@ menu button. Density and language remain independent preferences.
 | Blueprint | Navy surfaces, cyan rules, monospace headings, outlined controls, static drafting grid. |
 
 Background decoration is static. It does not cover controls or text. The quantum
-instruments use dark wells in every theme to retain legible, distinct particle
-colors. The universe's spectrum illustration retains its astronomical colors.
+instruments use a dark face in every theme. Needle colors match the sample
+markers on the shared trace. Channel labels stay readable at both ends of the
+scale. Reduced motion switches the gauges to signed readings and removes the
+moving trace. The universe's spectrum illustration retains its astronomical colors.
 Combat uses theme-specific, contrasting probe/drifter colors with a backing
 around drifters, preserving the same shapes and animation.
 
@@ -44,6 +46,11 @@ The illustration yields space to computing on smaller screens and strategy or
 investment on desktop. The space chart keeps the illustrated orbit separate
 from the linear exploration gauge. Both are decorative, with live numbers
 provided by the adjacent controls.
+
+The power illustration shows the live difference between solar generation and
+factory and drone demand. The battery gauge reserves the first and last marks
+for empty and full. The arrow points into storage while charging and toward the
+factory while drawing from storage. A text label and signed MW value accompany it.
 
 Use semantic tokens for new UI surfaces, text, states, and charts. Fixed channel
 colors belong only to illustrations/instrument data with an appropriate contrast

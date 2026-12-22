@@ -1,28 +1,25 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { PanelVisibility } from '../components/ui/PanelVisibility';
 import { game } from '../game/runtime';
+import { useReducedMotion } from './useReducedMotion';
 
 export type TournamentCell = 'AA' | 'AB' | 'BA' | 'BB';
 const CELLS: TournamentCell[] = ['AA', 'AB', 'BA', 'BB'];
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const allowFlashes = () => !document.hidden && !reducedMotion.matches;
+const pageVisible = () => !document.hidden;
 
-function subscribeMotion(notify: () => void) {
-  reducedMotion.addEventListener('change', notify);
+function subscribeVisibility(notify: () => void) {
   document.addEventListener('visibilitychange', notify);
-  return () => {
-    reducedMotion.removeEventListener('change', notify);
-    document.removeEventListener('visibilitychange', notify);
-  };
+  return () => document.removeEventListener('visibilitychange', notify);
 }
 
 /** Decorative only: unmounting this hook never changes rewards or game timing. */
 export function useTournamentAnimation(running: boolean) {
   const [flash, setFlash] = useState<TournamentCell | null>(null);
   const visible = useContext(PanelVisibility);
-  const allowMotion = useSyncExternalStore(subscribeMotion, allowFlashes);
-  const animateGrid = running && visible && allowMotion;
+  const inForeground = useSyncExternalStore(subscribeVisibility, pageVisible);
+  const reducedMotion = useReducedMotion();
+  const animateGrid = running && visible && inForeground && !reducedMotion;
   useEffect(() => {
     if (!animateGrid) return;
     let on = false;
