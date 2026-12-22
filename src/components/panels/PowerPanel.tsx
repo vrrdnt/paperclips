@@ -2,6 +2,7 @@ import { tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { Battery } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
+import { chargeSegments, PowerGrid } from '../ui/PowerGrid';
 import { EquipmentControls } from './EquipmentControls';
 import { DisplaySnapshot } from '../../store/useGameStore';
 import { localizedNumber as formatWithCommas } from '../../i18n';
@@ -26,6 +27,7 @@ export function PowerPanel({ snap: s }: Props) {
 
   return (
     <SectionCard title={tr("powerPanel.power")} icon={<Battery size={14} />}>
+      <PowerGrid production={production} demand={consumption} charge={chargeSegments(s.storedPower, cap)} />
       <div className="stat-row">
         <span className="stat-label">{tr("powerPanel.factoryDronePerformance")}</span>
         <span className="stat-value">{performance}%</span>

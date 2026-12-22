@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { A } from '../../src/game/artifacts';
 
 async function load(page: Page, unusedClips: number) {
   const save = JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8'));
@@ -60,4 +61,40 @@ test('every equipment control names its target and gives its cost or refund', as
     }
     await expect(group.getByRole('button', { name: `Disassemble All ${name}` })).toHaveAccessibleDescription(/clips/);
   }
+});
+
+test('the power diagram reports the signed grid balance and real storage limits', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await load(page, 1e25);
+  const grid = page.locator('.power-grid');
+  async function reading(label: string, net: string) {
+    await expect(grid.locator('.stat-label')).toHaveText(label);
+    await expect(grid.locator('.stat-value')).toHaveText(net);
+    expect(await grid.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  async function update(state: Record<string, unknown>) {
+    await page.evaluate(async state => {
+      const path = '/src/game/runtime.ts';
+      const { game } = await import(path);
+      Object.assign(game.state, state);
+      game.publish();
+    }, state);
+  }
+  await reading('Power shortfall', '-1,200 MW');
+  await page.getByRole('button', { name: 'Build ×10 Solar farms' }).click();
+  await reading('Power shortfall', '-700 MW');
+  await update({ batteryLevel: 1, storedPower: .01 });
+  await reading('Drawing from batteries', '-700 MW');
+  await update({ farmLevel: 24 });
+  await reading('Grid balanced', '0 MW');
+  await update({ farmLevel: 25, storedPower: 9999.99 });
+  await reading('Charging batteries', '+50 MW');
+  await update({ storedPower: 10_000 });
+  await reading('Grid surplus', '+50 MW');
+  await update({ activeArtifacts: [A.OSCILLONS_ANTI_SUN] });
+  await reading('Grid surplus', '+6,300 MW');
+  await update({ farmLevel: 0, factoryLevel: 0, harvesterLevel: 0, wireDroneLevel: 0 });
+  await reading('Grid idle', '0 MW');
+  await update({ spaceFlag: 1 });
+  await expect(grid).toHaveCount(0);
 });

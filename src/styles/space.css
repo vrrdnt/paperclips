@@ -1,3 +1,21 @@
+/* ── Terrestrial power grid ────────────────────────────────────── */
+.power-grid {
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--chart-bg);
+  color: var(--chart-neutral);
+}
+.power-grid svg {
+  display: block;
+  width: 100%;
+  background-image: radial-gradient(circle, var(--border) .6px, transparent .9px);
+  background-size: 12px 12px;
+  background-position: center;
+}
+.power-grid .stat-row { margin: 0 8px 3px; }
+.power-grid .stat-value { font-family: var(--font-mono); }
+
 /* ── Space / probe sliders ──────────────────────────────────────── */
 .probe-grid {
   display: grid;
