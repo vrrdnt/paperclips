@@ -3,7 +3,7 @@ import { message } from '../i18n/message';
 import { reconstructReadoutsFromProjectFlags } from './projectReadouts';
 import { isFinalMapCell, normalizeArtifactState } from './artifacts';
 import { normalizeSelectedStrategy, TOURNAMENT_MATCH_TICKS, validStrategies } from './tournament';
-import { SaveFormatError, validateSavedState } from './saveValidation';
+import { progressError, SaveFormatError, validateSavedState } from './saveValidation';
 import { ENDING_CREDITS } from './ending';
 import { displayMessage } from './messages';
 import { creativitySpeedForProcessors } from './systems/computing';
@@ -195,6 +195,8 @@ export function hydrateGameState(input: unknown): GameState {
     merged.creativitySpeed = merged.processors === 1 ? 1 : creativitySpeedForProcessors(merged.processors);
   }
 
+  const invalid = progressError(merged);
+  if (invalid) throw new SaveFormatError(message(invalid));
   return merged;
 }
 

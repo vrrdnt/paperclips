@@ -136,6 +136,88 @@ describe('save validation and compatibility', () => {
   });
 });
 
+describe('numeric save continuity', () => {
+  const stock = { symbol: 'ABC', price: 1e308, amount: 1 };
+  it.each([
+    ['fractional counter', { ticks: 9.5 }, /game clock/],
+    ['negative counter', { ticks: -10 }, /game clock/],
+    ['stalled counter', { ticks: 1e20 }, /game clock/],
+    ['last exact tick', { ticks: Number.MAX_SAFE_INTEGER }, /game clock/],
+    ['memory capacity', { memory: 1e308 }, /computing/],
+    ['operations', { standardOps: 1e308, tempOps: 1e308 }, /computing/],
+    ['legacy creativity rate', { processors: 1e308, creativitySpeed: undefined }, /computing/],
+    ['trust price', { probeTrust: 1e230 }, /Probe trust/],
+    ['allocated trust', { probeSpeed: 1e308, probeNav: 1e308 }, /Probe trust/],
+    ['combined factories', { factoryLevel: 1e308, partialFactorySpawn: 1e308 }, /factory or drone/],
+    ['swarm size', { harvesterLevel: 1e308, wireDroneLevel: 1e308 }, /factory or drone/],
+    ['stock quote', { stocks: [{ ...stock, amount: 2, val: 10 }] }, /portfolio/],
+    ['legacy holding', { stocks: [{ ...stock, amount: 2 }] }, /portfolio/],
+    ['cached portfolio', { stocks: [1, 2].map(price => ({ ...stock, price, val: 1e308 })) }, /portfolio/],
+    ['repriced portfolio', { stocks: [1, 2].map(val => ({ ...stock, val })) }, /portfolio/],
+    ['cash plus stock', { bankroll: 1e308, stocks: [stock] }, /portfolio/],
+    ['clipper price', { clipmakerLevel: 8000 }, /clipper prices/],
+    ['mega price', { megaClipperLevel: 11000 }, /clipper prices/],
+    ['clip rate', { megaClipperLevel: 2, megaClipperBoost: 1e306 }, /production rates/],
+    ['purchase rounding', { funds: 1e308 }, /funds/],
+    ['unit price', { margin: 1e308 }, /price/],
+    ['demand', { marketingLvl: 10000 }, /demand/],
+    ['order size', { marketingLvl: 7000 }, /demand/],
+    ['receipts', { income: 1e307 }, /revenue/],
+    ['historic average', { incomeTracker: [1e306, 1e306] }, /revenue/],
+    ['next receipt', { incomeTracker: [1e306], income: 1e306 }, /revenue/],
+  ] as const)('rejects unusable %s even when the source numbers are finite', (_, fields, error) => {
+    const raw = JSON.stringify({ ...makeInitialState(7), ...fields });
+    expect(() => importSave(Buffer.from(raw).toString('base64'))).toThrow(error);
+  });
+
+  it('keeps a fractional late-game fleet, very large resources and a usable clock', () => {
+    const state = hydrateGameState({
+      ...loadFixture('06-phase3-space.json'), ticks: 1e12 + 99, clips: 1e60, wire: 1e42,
+      factoryLevel: 20.5, partialFactorySpawn: 0.25, harvesterLevel: 1e40, wireDroneLevel: 1e40,
+    });
+    expect(state.factoryLevel).toBe(20.75);
+    expect(state.clips).toBe(1e60);
+    expect(state.wire).toBe(1e42);
+    for (let i = 0; i < 250; i++) tick(state);
+    const next = importSave(exportSave(state));
+    expect(next.ticks).toBe(1e12 + 349);
+    expect(next.clips).toBe(state.clips);
+  });
+
+  it('applies legacy revenue migration and trimming before checking receipt totals', () => {
+    const { prevIncome: _old, ...state } = makeInitialState(7);
+    const restored = hydrateGameState({ ...state, income: 1e307, incomeTracker: [1e307, ...Array(10).fill(2)] });
+    expect(restored.prevIncome).toBe(restored.income);
+    expect(restored.incomeTracker).toEqual(Array(10).fill(2));
+    tickRevenue(restored);
+    expect(importSave(exportSave(restored)).incomeTracker).toEqual([...Array(9).fill(2), 0]);
+  });
+
+  it('does not rotate good checkpoints or export a clock that cannot run', () => {
+    const storage = memoryStorage();
+    const runtime = new GameRuntime(makeInitialState(7), new GamePersistence(() => storage), () => 200);
+    runtime.initialize();
+    runtime.state.clips = 42;
+    expect(runtime.save().ok).toBe(true);
+    runtime.state.clips = 43;
+    expect(runtime.save().ok).toBe(true);
+    const records = () => [storage.getItem(SAVE_KEY), storage.getItem(BACKUP_KEY)];
+    const before = records();
+    const broken = { ...runtime.state, ticks: 9.5, clips: 900 };
+    expect(() => runtime.import(Buffer.from(JSON.stringify(broken)).toString('base64'))).toThrow(/game clock/);
+    expect(runtime.state.clips).toBe(43);
+    expect(records()).toEqual(before);
+    runtime.state.ticks = broken.ticks;
+    expect(runtime.tryExport()).toBeNull();
+    expect(runtime.save('manual')).toMatchObject({ ok: false, detail: { key: 'save.invalidRun' }, canExport: false });
+    expect(records()).toEqual(before);
+    runtime.state.ticks = 9;
+    expect(runtime.save('manual').ok).toBe(true);
+    expect(runtime.canExport).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(before[0]);
+  });
+});
+
 describe('checkpoint integrity', () => {
   it.each([
     { baseYomi: null }, { pendingYomi: null }, { ticksRemaining: '20' },

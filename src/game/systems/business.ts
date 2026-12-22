@@ -16,7 +16,7 @@ export function demandAtPrice(s: Market, marketing: number, price = s.margin): n
   return demand + (demand / 10) * s.prestigeU;
 }
 
-function orderSize(demand: number): number {
+export function orderSize(demand: number): number {
   return Math.floor(0.7 * Math.pow(demand, 1.15));
 }
 
@@ -99,10 +99,14 @@ export function averageRevenue(samples: readonly number[]): number {
   return samples.length ? sum / samples.length : 0;
 }
 
+export function revenueSample(s: Pick<GameState, 'income' | 'prevIncome'>): number {
+  return Math.round((s.income - s.prevIncome) * 100) / 100;
+}
+
 // ── Revenue — calculateRev() ──────────────────────────────────────────────
 // Called every 1000ms (ticks % 100 === 0). Mirrors original secTimer logic.
 export function tickRevenue(s: GameState): void {
-  const incomeLastSecond = Math.round((s.income - s.prevIncome) * 100) / 100;
+  const incomeLastSecond = revenueSample(s);
   s.prevIncome = s.income;
   s.incomeTracker.push(incomeLastSecond);
   if (s.incomeTracker.length > REVENUE_WINDOW_SECONDS) {

@@ -1,7 +1,7 @@
 import { message } from '../i18n/message';
 import type { GameState } from './state';
 import { hydrateGameState } from './hydrate';
-import { SaveFormatError } from './saveValidation';
+import { progressError, SaveFormatError } from './saveValidation';
 
 export const SAVE_VERSION = 1;
 
@@ -29,6 +29,7 @@ export function toSaveableState(s: GameState): Omit<GameState, 'readouts'> {
 
 export function serializeSave(state: GameState, savedAt: number): string {
   checkTimestamp(savedAt);
+  if (progressError(state)) throw new InvalidRunError();
   return JSON.stringify({ format: 'paperclips', version: SAVE_VERSION, savedAt, state: toSaveableState(state) }, checkNumber);
 }
 

@@ -1,6 +1,44 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ARTIFACTS } from '../../src/game/artifacts';
+import { makeInitialState } from '../../src/game/state';
+import { serializeSave } from '../../src/game/saveCodec';
+
+test('the installed app can recover a backup offline without promoting an unusable primary', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.addInitScript(() => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  // Seed both records while the game is closed, with no live tab writing
+  // a final beforeunload checkpoint over the test data.
+  await page.goto('/privacy.html');
+  const state = { ...makeInitialState(7), clips: 42, ticks: 139 };
+  const backup = serializeSave(state, 1789200000000);
+  const damaged = JSON.stringify({ ...state, clips: 999, marketingLvl: 10000 });
+  await page.evaluate(({ backup, damaged }) => {
+    localStorage.setItem('upc_v2', damaged);
+    localStorage.setItem('upc_v2_backup', backup);
+  }, { backup, damaged });
+
+  await context.setOffline(true);
+  await page.goto('/');
+  const count = page.locator('.header-clip-number');
+  const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  await expect(count).toHaveText('42');
+  expect(await records()).toEqual([damaged, backup]);
+  await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
+  await page.getByRole('button', { name: 'Save game', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Game saved', exact: true })).toBeVisible();
+  const [primary, previous] = await records();
+  expect(previous).toBe(backup);
+  expect(JSON.parse(primary!).state).toMatchObject({ clips: 43, ticks: 139, marketingLvl: 1 });
+  await page.reload();
+  await expect(count).toHaveText('43');
+  expect(await records()).toEqual([primary, backup]);
+});
 
 test('the built offline app exposes the entire artifact collection inside the phone viewport', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 700 });

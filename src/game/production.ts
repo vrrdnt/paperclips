@@ -5,6 +5,14 @@ export const CLIPPER_PAYOUT_CHANCE = 0.05;
 export const MEGA_BONUS_CHANCE = 0.06;
 export const EXTRA_MEGA_CLIPPERS = 6;
 
+export function clipperPrice(level: number): number {
+  return Math.pow(1.1, level) + 5;
+}
+
+export function megaClipperPrice(level: number): number {
+  return Math.pow(1.07, level) * 1000;
+}
+
 export function clipperPayout(level: number): number {
   return level * 1000;
 }

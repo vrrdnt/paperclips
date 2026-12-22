@@ -51,6 +51,62 @@ test('a legacy backup between runs previews and saves only its playable destinat
   expect(await records()).toEqual([primary, backup]);
 });
 
+test('a damaged game clock falls back before scheduled sales and refuses invalid replacements', async ({ page }) => {
+  const savedAt = 1789200000000;
+  const state = { ...makeInitialState(7), ticks: 99, clips: 42, income: 13, prevIncome: 10, incomeTracker: [4] };
+  const backup = serializeSave(state, savedAt);
+  const damaged = JSON.stringify({ ...JSON.parse(backup), state: { ...state, ticks: 9.5, clips: 999 } });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(({ savedAt, backup, damaged }) => {
+    Date.now = () => savedAt;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    if (!localStorage.getItem('upc_v2')) {
+      localStorage.setItem('upc_v2', damaged);
+      localStorage.setItem('upc_v2_backup', backup);
+    }
+  }, { savedAt, backup, damaged });
+  await openGame(page);
+  const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  const count = page.locator('.header-clip-number');
+  await expect(count).toHaveText('42');
+  // The development StrictMode cleanup pauses and saves the recovered run.
+  // Its first write must repair the primary without rotating the bad clock.
+  expect(await records()).toEqual([backup, backup]);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('More actions').click();
+  await button('Import save').click();
+  const field = page.getByRole('textbox', { name: 'Save string' });
+  await field.fill(Buffer.from(damaged).toString('base64'));
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(/game clock.*earlier backup/);
+  await button('Import').click();
+  await expect(field).toBeFocused();
+  const brokenStock = { ...state, clips: 808, stocks: [{ symbol: 'ABC', price: 1e308, amount: 2, val: 0 }] };
+  const file = page.getByLabel('Choose backup file');
+  await file.setInputFiles({
+    name: 'stocks.txt', mimeType: 'text/plain', buffer: Buffer.from(Buffer.from(JSON.stringify(brokenStock)).toString('base64')),
+  });
+  await expect(file).toHaveAccessibleDescription(/portfolio.*earlier backup/);
+  await expect(page.locator('#import-status')).toBeInViewport({ ratio: 1 });
+  await button('Import').click();
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(count).toHaveText('42');
+  expect(await records()).toEqual([backup, backup]);
+  await page.evaluate(async () => {
+    const runtime = '/src/game/runtime.ts', loop = '/src/game/loop.ts';
+    const { game } = await import(runtime);
+    (await import(loop)).tick(game.state);
+    game.save();
+  });
+  const [primary, previous] = await records();
+  expect(previous).toBe(backup);
+  expect(JSON.parse(primary!).state).toMatchObject({ ticks: 100, clips: 42, incomeTracker: [4, 3], avgRev: 3.5 });
+  await page.reload();
+  await expect(count).toHaveText('42');
+  expect(await records()).toEqual([primary, backup]);
+});
+
 test('a broken tournament cannot silently displace a recoverable save or its payout', async ({ page }) => {
   const state = Object.assign(makeInitialState(7), {
     strategyEngineFlag: 1, operations: 1000, standardOps: 1000, clips: 42, yomi: 123,

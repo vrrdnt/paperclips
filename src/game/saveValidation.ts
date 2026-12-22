@@ -1,8 +1,13 @@
 import { renderText } from '../i18n/core';
-import { message, type LocalizedText } from '../i18n/message';
+import { message, type LocalizedText, type MessageKey } from '../i18n/message';
 import { makeInitialState, MAX_SHIPS_PER_SIDE, type GameState } from './state';
 import { validStrategies } from './tournament';
-import { MIN_CLIP_PRICE } from './systems/business';
+import { probeTrustCost, probeUsed } from './probes';
+import { autoClipperOutput, clipperPrice, megaClipperOutput, megaClipperPrice } from './production';
+import {
+  averageRevenue, demandAtPrice, marketingAtLevel, MIN_CLIP_PRICE, orderSize, revenueSample, REVENUE_WINDOW_SECONDS,
+} from './systems/business';
+import { portfolioValue } from './systems/investments';
 
 export class SaveFormatError extends Error {
   constructor(readonly localized: LocalizedText = message('save.invalid.save.data')) { super(renderText(localized)); this.name = 'SaveFormatError'; }
@@ -14,6 +19,38 @@ function object(value: unknown): value is Record<string, unknown> {
 
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Finite fields can combine into an unplayable checkpoint. Check the same
+ * arithmetic on a migrated save and before a live run replaces a backup.
+ * Only the clock needs exact integers. Late-game resources can be enormous. */
+export function progressError(s: GameState): MessageKey | undefined {
+  // Fractional ticks never hit periodic events. At the precision limit the
+  // clock can repeat a tick forever instead of advancing by one.
+  if (!Number.isSafeInteger(s.ticks) || s.ticks < 0 || !Number.isSafeInteger(s.ticks + 1)) return 'save.invalidClock';
+  if (!finite(s.memory * 1000) || !finite(s.standardOps + Math.floor(s.tempOps)) ||
+      !finite(s.creativitySpeed)) return 'save.invalidComputing';
+  if (!finite(probeTrustCost(s.probeTrust)) || !finite(probeUsed(s))) return 'save.invalidProbeTrust';
+  const factories = s.factoryLevel + s.partialFactorySpawn;
+  const harvesters = s.harvesterLevel + s.partialHarvesterSpawn;
+  const wireDrones = s.wireDroneLevel + s.partialWireDroneSpawn;
+  if (!finite(factories) || !finite(harvesters + wireDrones)) return 'save.invalidEquipment';
+
+  // A legacy position may have a cached value different from its current
+  // quote. Both the stored and recomputed portfolios must be representable.
+  let holdings = 0;
+  for (const stock of s.stocks) holdings += stock.price * stock.amount;
+  if (!finite(holdings + s.bankroll) || !finite(portfolioValue(s))) return 'save.invalidPortfolio';
+  if (!s.humanFlag) return;
+
+  if (!finite(clipperPrice(s.clipmakerLevel)) || !finite(megaClipperPrice(s.megaClipperLevel)) ||
+      !finite((autoClipperOutput(s) + megaClipperOutput(s)) * 100)) return 'save.invalidMachines';
+  const marketing = marketingAtLevel(s.marketingLvl);
+  if (!finite(s.funds * 100) || !finite(s.margin * 100) ||
+      !finite(orderSize(demandAtPrice(s, marketing)))) return 'save.invalidMarket';
+  const income = revenueSample(s);
+  if (!finite(income) || !finite(averageRevenue(s.incomeTracker)) ||
+      !finite(averageRevenue([...s.incomeTracker.slice(1 - REVENUE_WINDOW_SECONDS), income]))) return 'save.invalidRevenue';
 }
 
 function numbers(value: unknown): value is number[] { return Array.isArray(value) && value.every(finite); }

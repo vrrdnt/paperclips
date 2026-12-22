@@ -5,7 +5,10 @@ import { displayMessage } from './messages';
 import { buyWire as autoBuyWire, marketingAtLevel, MIN_CLIP_PRICE } from './systems/business';
 import { transferQuote } from './systems/investments';
 import { clampSwarmFocus, swarmStatus } from './systems/swarm';
-import { CLIPPER_PAYOUT_CHANCE, clipperPayout, EXTRA_MEGA_CLIPPERS, MEGA_BONUS_CHANCE, produceClips } from './production';
+import {
+  CLIPPER_PAYOUT_CHANCE, clipperPayout, clipperPrice, EXTRA_MEGA_CLIPPERS, MEGA_BONUS_CHANCE,
+  megaClipperPrice, produceClips,
+} from './production';
 import { nextEquipmentPrice } from './equipment';
 import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
 import { creativitySpeedForProcessors, quantumPulse } from './systems/computing';
@@ -48,7 +51,7 @@ export function makeClipper(s: GameState): void {
   s.funds -= s.clipperCost;
   s.clipmakerLevel++;
   s.clipmakerLevel2++;
-  s.clipperCost = Math.pow(1.1, s.clipmakerLevel) + 5;
+  s.clipperCost = clipperPrice(s.clipmakerLevel);
   if (hasActiveArtifact(s, A.SATOSHIS_PYRAMID) && random(s) < CLIPPER_PAYOUT_CHANCE) {
     const payout = clipperPayout(s.clipmakerLevel);
     s.funds += payout;
@@ -64,7 +67,7 @@ export function makeMegaClipper(s: GameState): void {
     s.megaClipperLevel += EXTRA_MEGA_CLIPPERS;
     displayMessage(s, message("log.hexDimensionalMegaclipperLoyaltyChipAdded6Megaclippers"));
   }
-  s.megaClipperCost = Math.pow(1.07, s.megaClipperLevel) * 1000;
+  s.megaClipperCost = megaClipperPrice(s.megaClipperLevel);
 }
 
 // ── Marketing ─────────────────────────────────────────────────────────────

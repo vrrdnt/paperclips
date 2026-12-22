@@ -300,6 +300,15 @@ so storage can try the previous checkpoint. Revenue history retains the
 last ten one-second samples, and map coordinates are deduplicated in the
 same form used for travel.
 
+After migration and before every write, the clock must advance by one whole
+tick. A fractional counter would skip scheduled sales and an oversized
+counter could repeat an event forever. The same check covers arithmetic
+that can overflow even with finite inputs, including combined drone levels,
+probe trust costs, cached and quoted holdings, demand, clip rates and the
+next revenue sample. Large clip totals and fractional fleets stay valid.
+An invalid primary lets the loader try the backup. An invalid import leaves
+both checkpoints and the current run in place.
+
 - `upc_v2` is a versioned envelope containing state and `savedAt` in one write.
 - Before saving or exporting, the encoder rejects non-finite numbers, even
   in nested ship, stock and tournament data. JSON would convert them to
