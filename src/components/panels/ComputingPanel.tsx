@@ -62,28 +62,26 @@ export function ComputingPanel({ snap: s }: Props) {
         <span className="stat-value">{formatWithCommas(allocationAvailable)}</span>
       </div>
 
-      <div className="row" style={{ marginTop: 4 }}>
+      <div className="compute-allocations">
         {showProcessorDisplay && (
-          <div style={{ flex: 1 }}>
+          <div>
             <div className="stat-row">
-              <span className="stat-label"><Cpu size={10} />{tr("computingPanel.processors")}</span>
+              <span className="stat-label"><Cpu size={10} />{' ' + tr("computingPanel.processors")}</span>
               <span className="stat-value">{s.processors}</span>
             </div>
             <Btn holdRepeat onClick={() => { game.act(addProc); }} disabled={!canAllocateCompute}
-              aria-label={tr("computingPanel.addProcessor")}
-              style={{ marginTop: 4, width: '100%' }}>
+              aria-label={tr("computingPanel.addProcessor")}>
               +
             </Btn>
           </div>
         )}
-        <div style={{ flex: 1 }}>
+        <div>
           <div className="stat-row">
-            <span className="stat-label"><Brain size={10} />{tr("computingPanel.memory")}</span>
+            <span className="stat-label"><Brain size={10} />{' ' + tr("computingPanel.memory")}</span>
             <span className="stat-value">{s.memory}</span>
           </div>
           <Btn holdRepeat onClick={() => { game.act(addMem); }} disabled={!canAllocateCompute}
-            aria-label={tr("computingPanel.addMemory")}
-            style={{ marginTop: 4, width: '100%' }}>
+            aria-label={tr("computingPanel.addMemory")}>
             +
           </Btn>
         </div>
@@ -92,7 +90,7 @@ export function ComputingPanel({ snap: s }: Props) {
       {/* Batch allocation */}
       {showBatchAllocation && (
         <div className="compute-batch-control">
-          <div className="compute-batch-head">
+          <div className="stat-row compute-batch-head">
             <span className="stat-label">{tr("computingPanel.batchAllocation")}</span>
             <span className="stat-value dim">{tr("computingPanel.max", { value1: formatWithCommas(Math.floor(allocationAvailable)) })}</span>
           </div>
@@ -115,7 +113,7 @@ export function ComputingPanel({ snap: s }: Props) {
           {batchError && <span id={batchErrorId} className="amount-error">
             {tr('computingPanel.invalidBatch', { max: formatWithCommas(Math.floor(allocationAvailable)) })}
           </span>}
-          <div className={showProcessorDisplay ? 'compute-batch-actions' : 'compute-batch-actions is-single'}>
+          <div className="compute-batch-actions">
             {showProcessorDisplay && (
               <Btn onClick={() => applyBatch('processors')} disabled={!batchAmountValid}>
                 <Cpu size={12} />{tr("computingPanel.processors")}</Btn>

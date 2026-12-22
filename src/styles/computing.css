@@ -14,6 +14,19 @@
   transition: width 0.1s linear;
 }
 
+/* Keep both allocation buttons level when one reading needs a second line. */
+.compute-allocations {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.compute-allocations > div { flex: 1; min-width: min-content; max-width: 100%; }
+.compute-allocations .btn { width: 100%; margin-top: 4px; }
+.compute-allocations .stat-label { white-space: nowrap; }
+.compute-batch-actions svg { flex: none; }
+
 /* ── Moving-coil meters and shared trace ───────────────────────── */
 .quantum-instrument {
   container-type: inline-size;

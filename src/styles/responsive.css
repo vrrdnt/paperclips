@@ -8,7 +8,6 @@
 .app-body:focus-visible, .app-body input[data-keyboard]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 .app-body input.price-slider:is(:focus-visible, [data-keyboard]:focus) { outline-offset: 4px; }
 .project-btn:focus-visible { outline-offset: -3px; }
-.stat-label { white-space: normal; overflow: visible; text-overflow: clip; }
 .project-reveal { border: 1px solid var(--border2); background: var(--panel2); }
 .project-reveal:not(.is-affordable) { border: 1px dashed var(--disabled-border); background: var(--disabled-bg); }
 .project-btn { border: 0; border-radius: 3px 3px 0 0; }
@@ -168,10 +167,8 @@ html:has(dialog[open]) { overflow: hidden; }
   .stat-label, .stat-value, .btn, .project-btn-title, .project-btn-price, .project-btn-desc,
   .empty-state, .idle-note, .probe-label, .probe-val, .drone-build-cost, .header-idle-note,
   .header-action-menu-item, .header-clip-unit, .console-preview, .log-history, .slider-mobile-value { font-size: 14px; }
-  .stat-row { gap: 12px; }
-  .stat-label { flex-shrink: 1; }
-  .stat-value { flex-shrink: 0; }
-  .drone-build-cost { white-space: normal; overflow: visible; opacity: 1; }
+  .stat-row { column-gap: 12px; }
+  .drone-build-cost { opacity: 1; }
   .log-dialog {
     margin-top: max(12px, calc(var(--viewport-height, 100dvh) * .15));
     width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));

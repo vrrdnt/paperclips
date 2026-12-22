@@ -17,15 +17,7 @@
   color: var(--chart-neutral);
   justify-self: center;
 }
-.machine-readout .stat-row { flex-wrap: wrap; row-gap: 1px; }
-.machine-readout .stat-label { overflow-wrap: anywhere; }
-.machine-readout .stat-value {
-  margin-inline-start: auto;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: end;
-}
+.machine-readout .stat-row { row-gap: 1px; }
 .marketing-actions { margin-top: 6px; }
 .marketing-actions .btn { max-width: 100%; overflow-wrap: anywhere; }
 .marketing-actions span { color: var(--success); overflow-wrap: anywhere; }
