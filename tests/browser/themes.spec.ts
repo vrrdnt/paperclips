@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GameState } from '../../src/game/state';
@@ -18,7 +19,7 @@ async function load(page: Page, theme = 'graphite', file = '06-phase3-space.json
     });
     observer.observe(document, { childList: true, subtree: true });
   }, { save: readFileSync(`dev-saves/${file}`, 'utf8'), theme });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
 
@@ -91,7 +92,7 @@ test('imports, resets, and prestige preserve themes and exports omit them', asyn
 });
 
 test('missing, unknown, or blocked preferences fall back and switching still works', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   await load(page, 'not-a-theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');

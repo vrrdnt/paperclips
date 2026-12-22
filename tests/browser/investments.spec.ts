@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Stock } from '../../src/game/state';
@@ -25,7 +26,7 @@ async function showPortfolio(page: Page, overrides = {}, locale = 'en') {
     localStorage.setItem('paperclips.theme', 'phosphor');
     localStorage.setItem('paperclips.locale', locale);
   }, { save, locale });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
   const strategy = page.locator('#section-tab-Strategy');
   if (await strategy.isVisible()) await strategy.click();

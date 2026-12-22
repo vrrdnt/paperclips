@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { THEMES } from '../../src/browser/theme';
@@ -11,7 +12,7 @@ async function load(page: Page, theme: string, locale = 'en') {
     localStorage.setItem('paperclips.theme', theme);
     localStorage.setItem('paperclips.locale', locale);
   }, { save: readFileSync('dev-saves/03-phase1-late.json', 'utf8'), theme, locale });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
   if (await page.locator('#section-tab-Strategy').isVisible()) await page.locator('#section-tab-Strategy').click();
   await page.evaluate(async () => {
@@ -165,7 +166,7 @@ test('the first save format keeps fractional scores and never pays an old tourna
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
   }, save);
-  await page.goto('/');
+  await openGame(page);
   for (const pass of ['legacy', 'versioned']) {
     if (pass === 'versioned') await page.reload();
     await page.locator('#section-tab-Strategy').click();

@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -8,7 +9,7 @@ async function load(page: Page) {
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(state));
   }, { ...save, margin: 0.25, trust: 2500, processors: 50, memory: 50 });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
 

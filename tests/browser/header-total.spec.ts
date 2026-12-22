@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -11,7 +12,7 @@ for (const density of ['auto', 'compact', 'comfortable']) {
       localStorage.setItem('upc_v2', JSON.stringify(save));
     }, { save: { ...save, clips: 3e54, completedMapCells: ['1:1'] }, density });
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto('/');
+    await openGame(page);
     const header = page.locator('.app-header');
     await expect(header.getByRole('button', { name: 'Artifact map' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

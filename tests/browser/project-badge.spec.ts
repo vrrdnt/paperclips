@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { makeInitialState } from '../../src/game/state';
@@ -26,7 +27,7 @@ for (const density of ['auto', 'compact', 'comfortable']) {
       localStorage.setItem('upc_v2', JSON.stringify(fixture));
       localStorage.setItem('paperclips.density', density);
     }, { fixture, density });
-    await page.goto('/');
+    await openGame(page);
     const tab = page.getByRole('tab', { name: 'Projects', exact: true });
     const badge = tab.locator('.project-tab-badge');
     const nav = page.getByRole('tablist');
@@ -76,7 +77,7 @@ test('new project highlights persist until acknowledged and removed tabs restore
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, fixture);
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await expect(page.locator('[data-reveal-id="project:1"]')).not.toHaveClass(/is-reveal-highlighted/);
   const added = page.locator('[data-reveal-id="project:7"]');
@@ -100,7 +101,7 @@ test('viewed projects remain read across rotation; imports and new runs reset no
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(fixture));
   }, fixture);
-  await page.goto('/');
+  await openGame(page);
   const tab = page.getByRole('tab', { name: 'Projects', exact: true });
   await expect(tab.locator('.project-tab-badge')).toHaveText('1');
   await page.setViewportSize({ width: 1000, height: 844 });
@@ -135,7 +136,7 @@ async function loadProjects(page: Page, width: number, height: number, save = fi
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, save);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('#section-tab-Projects')).toBeVisible();
 }
 
@@ -245,7 +246,7 @@ test('two-digit counts fit five tabs on a narrow phone, including expanded trans
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', save);
   }, readFileSync('dev-saves/06-phase3-space.json', 'utf8'));
-  await page.goto('/');
+  await openGame(page);
   // A completed document can precede React's initial save load in WebKit.
   await expect(page.locator('.project-tab-badge')).toHaveText('1');
   await expect(page.getByRole('tab')).toHaveCount(5);

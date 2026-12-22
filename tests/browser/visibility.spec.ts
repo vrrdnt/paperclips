@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ARTIFACTS } from '../../src/game/artifacts';
@@ -20,7 +21,7 @@ async function load(page: Page, file = '03-phase1-late.json', collection = false
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(state));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 

@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test } from '@playwright/test';
 import { makeInitialState } from '../../src/game/state';
 import { serializeSave } from '../../src/game/saveCodec';
@@ -15,7 +16,7 @@ test('a legacy backup between runs previews and saves only its playable destinat
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', previous);
   }, previous);
-  await page.goto('/');
+  await openGame(page);
   const count = page.locator('.header-clip-number');
   await expect(count).toHaveText('42');
   const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
@@ -71,7 +72,7 @@ test('a broken tournament cannot silently displace a recoverable save or its pay
       localStorage.setItem('upc_v2_backup', backup);
     }
   }, { broken, backup });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.header-clip-number')).toHaveText('42');
   const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
   const before = await records();
@@ -111,7 +112,7 @@ for (const action of ['Export save', 'Download backup']) {
         document.body.dataset.copied = 'true';
       } } });
     });
-    await page.goto('/');
+    await openGame(page);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await expect(button('Save game')).toBeVisible();
     const checkpoints = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
@@ -161,7 +162,7 @@ for (const fallback of [false, true]) {
         Reflect.deleteProperty(Uint8Array.prototype, 'toBase64');
       });
     }
-    await page.goto('/');
+    await openGame(page);
     const outcome = await page.evaluate(async ({ state, wrapped }) => {
       const path = '/src/game/saveCodec.ts';
       const { exportSave, importSave } = await import(path);

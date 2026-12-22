@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { A } from '../../src/game/artifacts';
@@ -13,7 +14,7 @@ async function load(page: Page, unusedClips: number) {
     farmLevel: 0, farmCost: 10_000_000, farmBill: 0,
     batteryLevel: 0, batteryCost: 1_000_000, batteryBill: 0, storedPower: 0,
   });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 

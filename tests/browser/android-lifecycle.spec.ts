@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -33,7 +34,7 @@ async function load(page: Page, project: number, mode: 'twa' | 'pwa' | 'browser'
     localStorage.setItem('upc_v2', JSON.stringify({ format: 'paperclips', version: 1,
       savedAt: Date.now() - (initiallyHidden ? 120000 : 0), state: fixture }));
   }, { fixture, mode, initiallyHidden });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 

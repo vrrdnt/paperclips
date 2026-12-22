@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ARTIFACTS } from '../../src/game/artifacts';
@@ -16,7 +17,7 @@ async function load(page: Page, file: string, locale = 'en-XA') {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', save);
     if (!localStorage.getItem('paperclips.locale')) localStorage.setItem('paperclips.locale', locale);
   }, { save: readFileSync(`dev-saves/${file}`, 'utf8'), locale });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
 async function saved(page: Page) {

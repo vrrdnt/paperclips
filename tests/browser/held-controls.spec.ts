@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ hasTouch: true });
@@ -6,7 +7,7 @@ async function start(page: Page) {
   const epoch = new Date('2026-09-13T00:00:00Z');
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(epoch);
-  await page.goto('/');
+  await openGame(page);
   const make = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await make.hover();
   const clips = page.locator('.header-clip-number');

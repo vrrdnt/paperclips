@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test } from '@playwright/test';
 import { THEMES } from '../../src/browser/theme';
 
@@ -8,7 +9,7 @@ for (const width of [390, 800, 1280]) {
       Date.now = () => 1789200000000;
       window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     });
-    await page.goto('/');
+    await openGame(page);
     const maker = page.getByRole('button', { name: 'Make Paperclip', exact: true });
     const reel = page.locator('.workshop-reel');
     const belt = page.locator('.workshop-belt path[fill="none"]');
@@ -39,7 +40,7 @@ for (const width of [390, 800, 1280]) {
 }
 
 test('the primary action is legible in every workshop theme', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   const maker = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await page.locator('[data-header-actions]').click();
   for (const theme of THEMES) {

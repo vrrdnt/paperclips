@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -14,7 +15,7 @@ test('the first controls stay mounted through startup and change once per import
     });
     observer.observe(document, { childList: true, subtree: true });
   });
-  await page.goto('/');
+  await openGame(page);
   const maker = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await maker.click();
   await expect(page.locator('.header-clip-number')).toHaveText('1');
@@ -37,7 +38,7 @@ test('inactive phone panels skip display updates and reveal current charts witho
   const save = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
   await page.addInitScript(state => localStorage.setItem('upc_v2', JSON.stringify(state)),
     { ...save, trust: 500, operations: 0, standardOps: 0, randomState: 123 });
-  await page.goto('/');
+  await openGame(page);
   const section = (name: string) => page.getByRole('tab', { name, exact: true });
   await section('Computing').click();
   const draft = page.locator('.compute-batch-input');
@@ -94,7 +95,7 @@ test('offscreen fleet tabs stop painting and resume with the live battle', async
       original.call(this, x, y, w, h);
     };
   }, { ...save, probeCount: 1e8, drifterCount: 2e6, probeHaz: 10, randomState: 123 });
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('tab', { name: 'Fleet' }).click();
   await page.clock.runFor(1000);
   const canvas = page.locator('.combat-canvas');
@@ -123,7 +124,7 @@ test('reduced motion keeps tournament results and phase news without flashes', a
     Date.now = () => 1789200000000;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
   }, readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('button', { name: /^Run Tournament / }).click();
   await expect(page.locator('.payoff-grid tbody td')).toHaveCount(4);
   const highlighted = page.locator('.payoff-grid td[data-highlighted]');

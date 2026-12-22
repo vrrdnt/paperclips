@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { renderText } from '../../src/i18n/core';
 import type { LocalizedText } from '../../src/i18n/message';
 import { test, expect, type Page } from '@playwright/test';
@@ -25,7 +26,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(save => {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 });
 
@@ -156,7 +157,7 @@ test('closing and reopening a browser uses its purchased offline tier once', asy
   const reopened = await context.newPage();
   const later = new Date('2026-09-13T00:20:00Z');
   await reopened.clock.install({ time: later }); await reopened.clock.pauseAt(later);
-  await reopened.goto('/');
+  await openGame(reopened);
   await expect(reopened.getByText('Central coordination restored.', { exact: true })).toBeVisible();
   expect((await liveState(reopened)).ticks).toBe(before.ticks + 30000);
   await reopened.reload();

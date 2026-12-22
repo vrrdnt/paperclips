@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -11,7 +12,7 @@ async function load(page: Page, density = 'auto', frozen = true) {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', save);
     if (!localStorage.getItem('paperclips.density')) localStorage.setItem('paperclips.density', density);
   }, { save: readFileSync('dev-saves/06-phase3-space.json', 'utf8'), density, frozen });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
 
@@ -103,7 +104,7 @@ test('blocked preference storage remains usable without disturbing game storage'
     Storage.prototype.getItem = function(key) { if (key === 'paperclips.density') throw new Error('blocked'); return get.call(this, key); };
     Storage.prototype.setItem = function(key, value) { if (key === 'paperclips.density') throw new Error('blocked'); set.call(this, key, value); };
   });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('html')).toHaveAttribute('data-density', 'auto');
   await choose(page, 'compact');
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');

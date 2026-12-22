@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -32,7 +33,7 @@ test.beforeEach(async ({ page }) => {
       push(...args);
     };
   });
-  await page.goto('/');
+  await openGame(page);
   await button(page, 'Make Paperclip').click();
 });
 

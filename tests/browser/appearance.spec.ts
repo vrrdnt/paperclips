@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +13,7 @@ for (const [swarm, file] of [['drone', '05-phase2-swarm.json'], ['probe', '06-ph
         localStorage.setItem('upc_v2', JSON.stringify(save));
       }, { ...JSON.parse(readFileSync(`dev-saves/${file}`, 'utf8')), sliderPos: position });
       const page = await context.newPage();
-      await page.goto('/');
+      await openGame(page);
       await page.getByRole('tab', { name: 'Computing', exact: true }).click();
       await expect(page.locator('.swarm-balance')).toHaveScreenshot(`${swarm}-balance-${position}-390.png`);
       await context.close();
@@ -28,7 +29,7 @@ test('the phone log shows one previous line and a two-line latest entry', async 
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, save);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.console-open')).toBeVisible();
   await page.evaluate(async () => {
     const path = '/src/game/runtime.ts';
@@ -62,7 +63,7 @@ for (const density of ['compact', 'comfortable']) {
         localStorage.setItem('paperclips.density', density);
       }, { save: readFileSync(join('dev-saves', file), 'utf8'), density });
       const page = await context.newPage();
-      await page.goto('/');
+      await openGame(page);
       if (section) await page.getByRole('tab', { name: section, exact: true }).click();
       await expect(page).toHaveScreenshot(`density-${density}-${name}.png`, { animations: 'disabled' });
       await context.close();
@@ -84,7 +85,7 @@ for (const width of [1280, 390]) {
         localStorage.setItem('upc_v2', save);
         localStorage.setItem('upc_v2_saved_at', String(Date.now()));
       }, { save: readFileSync(join('dev-saves', file), 'utf8') });
-      await page.goto('/');
+      await openGame(page);
       await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
       await expect(page).toHaveScreenshot(`${file.replace('.json', '')}-${width}.png`, {
         fullPage: true, animations: 'disabled',
@@ -113,7 +114,7 @@ test.describe('touch section views', () => {
         window.setInterval = (() => 0) as unknown as typeof window.setInterval;
         localStorage.setItem('upc_v2', save);
       }, readFileSync(join('dev-saves', file), 'utf8'));
-      await page.goto('/');
+      await openGame(page);
       await page.getByRole('tab', { name: section, exact: true }).click();
       await expect(page).toHaveScreenshot(`${file.replace('.json', '')}-${section.toLowerCase()}-${width}.png`, {
         fullPage: true, animations: 'disabled',

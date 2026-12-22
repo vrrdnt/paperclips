@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -9,7 +10,7 @@ async function loadStage(page: Page, name: string, overrides: Record<string, unk
     localStorage.setItem('upc_v2', JSON.stringify(save));
     localStorage.setItem('upc_v2_saved_at', String(Date.now()));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 
@@ -24,7 +25,7 @@ async function liveState(page: Page) {
 test('development shortcuts open the stage loader and a fresh local state editor', async ({ page }) => {
   const origins = new Set<string>();
   page.on('request', request => origins.add(new URL(request.url()).origin));
-  await page.goto('/');
+  await openGame(page);
   const makeClip = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await expect(makeClip).toBeVisible();
   await page.keyboard.type('paperclips');
@@ -73,7 +74,7 @@ test('the final mobile world shows Reject and no prestige exit', async ({ page }
 });
 
 test('manual production updates immediately and survives an actual reload', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
   expect((await liveState(page)).clips).toBe(1);
   await page.getByRole('button', { name: 'Save game', exact: true }).click();

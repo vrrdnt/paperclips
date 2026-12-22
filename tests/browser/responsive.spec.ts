@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -19,7 +20,7 @@ async function load(page: Page, file = '06-phase3-space.json', overrides: Record
     }
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, { save, frozen, density });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 async function state(page: Page) {
@@ -75,7 +76,7 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
 
 test('new game has no tabs; unlocks and dismantling follow live content', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await change(page, { compFlag: 1, projectsFlag: 1 });

@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { A } from '../../src/game/artifacts';
@@ -11,7 +12,7 @@ async function openFleet(page: Page, width: number, changes: Partial<GameState> 
     Date.now = () => 1789200000000;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
   }, { ...save, ...changes, randomState: 123 });
-  await page.goto('/');
+  await openGame(page);
   if (width < 768) await page.getByRole('tab', { name: 'Fleet' }).click();
   await expect(page.getByRole('heading', { name: 'Space Exploration' })).toBeVisible();
 }

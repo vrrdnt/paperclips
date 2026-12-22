@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { A } from '../../src/game/artifacts';
@@ -9,7 +10,7 @@ async function load(page: Page, overrides = {}) {
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, save);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.price-controls')).toBeVisible();
 }
 

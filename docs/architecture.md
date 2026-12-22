@@ -393,6 +393,15 @@ test imports and the UI on the same game, preferences and display store.
 Add any new browser-side module URLs to the entry list. The bundle reduces
 network requests on Windows across hundreds of isolated pages. A local
 Vite dev server on port 5173 can still be reused outside CI.
+
+Use `openGame(page)` for the first development navigation. It requires HTTP
+200 at the loopback root. On Windows, Chromium has occasionally reported
+`ERR_NO_BUFFER_SPACE` before the first request received a response. When
+both the failed main document request and the navigation error match, the
+helper logs the incident, waits for the browser's error page and opens one
+fresh connection. A response, another error or a second failure ends that
+path. Test assertions, reloads and production navigation never repeat.
+
 Analytics loads only in production builds. See `playwright.config.ts` and
 `playwright.production.config.ts`.
 CI uses two Windows runners with Node 24 to split the browser suite. The

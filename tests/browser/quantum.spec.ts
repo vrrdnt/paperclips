@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { A } from '../../src/game/artifacts';
@@ -10,7 +11,7 @@ async function openComputing(page: Page) {
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(state));
   }, { ...save, nextQchip: 2, qChips: [-.75, .25, 0, 0, 0, 0, 0, 0, 0, 0], operations: 2000, standardOps: 2000, tempOps: 0 });
-  await page.goto('/');
+  await openGame(page);
   const computing = page.getByRole('tab', { name: 'Computing', exact: true });
   if (page.viewportSize()!.width < 768) await computing.click();
   return page.locator('.section-card').filter({ has: page.getByRole('heading', { name: 'Quantum Computing' }) });

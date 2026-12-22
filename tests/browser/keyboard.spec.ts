@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -7,7 +8,7 @@ async function load(page: Page, file: string) {
     Date.now = () => 1789200000000;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
   }, readFileSync('dev-saves/' + file, 'utf8'));
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

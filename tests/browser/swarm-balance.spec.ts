@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -9,7 +10,7 @@ async function load(page: Page, file: string, density = 'auto') {
     localStorage.setItem('upc_v2', JSON.stringify(save));
     localStorage.setItem('paperclips.density', density);
   }, { save, density });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
   const computing = page.getByRole('tab', { name: 'Computing', exact: true });
   if (await computing.isVisible()) await computing.click();

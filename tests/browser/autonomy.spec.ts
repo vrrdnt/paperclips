@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { renderText } from '../../src/i18n/core';
 import type { LocalizedText } from '../../src/i18n/message';
 import { test, expect, type Page } from '@playwright/test';
@@ -26,7 +27,7 @@ for (const width of [320, 390, 1280]) {
       Object.defineProperty(document, 'referrer', { value: 'android-app://ps.papercli.app/' });
       if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(state));
     }, state);
-    await page.goto('/');
+    await openGame(page);
     if (width < 768) await page.getByRole('tab', { name: 'Projects', exact: true }).click();
     await page.getByRole('button', { name: /^Autonomous Routines / }).click();
     expect((await live(page)).projectFlags[220]).toBe(1);
@@ -69,7 +70,7 @@ test('a combat return yields between batches and protects controls until finishe
     localStorage.setItem('upc_v2', JSON.stringify({ format: 'paperclips', version: 1,
       savedAt: Date.now() - 30 * 86400000, state }));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('progressbar', { name: 'Reconciling autonomous activity' })).toBeVisible();
   await expect(page.locator('[inert]')).toHaveCount(1);
   await expect(page.locator('.autonomous-status')).toHaveScreenshot('autonomous-reconciliation-390.png', {
@@ -100,7 +101,7 @@ test('swarm and space upgrades appear in sequence and explain the new horizon', 
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(state));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: /^Persistent Directives / })).toHaveCount(0);
   await page.getByRole('button', { name: /^Distributed Scheduling / }).click();
   await page.getByRole('button', { name: /^Persistent Directives / }).click();

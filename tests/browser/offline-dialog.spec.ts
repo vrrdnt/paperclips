@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -30,7 +31,7 @@ async function prepare(page: Page, width: number) {
       } finally { performance.now = real; }
     });
   }, initial);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('[data-header-actions]')).toBeVisible();
 }
 

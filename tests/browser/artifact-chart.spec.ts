@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { A, ARTIFACTS } from '../../src/game/artifacts';
@@ -17,7 +18,7 @@ async function openCollection(page: Page, width: number, height: number, theme =
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
     localStorage.setItem('paperclips.theme', theme);
   }, { save, theme });
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('button', { name: 'Artifact map', exact: true }).click();
   await page.evaluate(() => document.fonts.ready);
   return page.getByRole('dialog', { name: 'Artifact map', exact: true });

@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { A } from '../../src/game/artifacts';
 import { makeInitialState, type GameState } from '../../src/game/state';
@@ -9,7 +10,7 @@ async function load(page: Page, values: Partial<GameState>) {
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', save);
   }, JSON.stringify(state));
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.order-receiver')).toBeVisible();
 }
 

@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -8,7 +9,7 @@ test('a short phone panel stays stable at the tablet breakpoint', async ({ page 
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', save);
   }, readFileSync('dev-saves/01-phase1-start.json', 'utf8'));
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('tab', { name: 'Computing' }).click();
   await page.setViewportSize({ width: 768, height: 800 });
   const layouts = await page.evaluate(async () => {
@@ -39,7 +40,7 @@ async function openStage(page: Page, file: string, width: number) {
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', save);
   }, readFileSync(`dev-saves/${file}`, 'utf8'));
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
