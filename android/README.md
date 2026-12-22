@@ -98,7 +98,7 @@ devices cannot install this wrapper version.
 [Play automatic protection requirements](https://support.google.com/googleplay/android-developer/answer/10183279?hl=en)
 
 Use JDK 17, Android platform 36, and Build Tools 35.0.0. The Gradle wrapper pins
-8.11.1 and its distribution checksum; Android Gradle Plugin is 8.10.1. This version
+8.14.9 and its distribution checksum. Android Gradle Plugin is 8.10.1. This version
 supports API 36. The checked-in wrapper compiles against and targets API 36.
 Check the current Play requirement before future SDK maintenance.
 [Build compatibility](https://developer.android.com/build/releases/agp-8-10-0-release-notes),
@@ -112,7 +112,7 @@ $androidVersionCode = Read-Host 'Unused Android version code checked in Play Con
 $androidVersionName = (Get-Content -Raw package.json | ConvertFrom-Json).version
 Push-Location android
 try {
-  .\gradlew.bat --no-daemon bundleRelease "-PappVersionCode=$androidVersionCode" "-PappVersionName=$androidVersionName"
+  .\gradlew.bat --no-daemon lintRelease bundleRelease "-PappVersionCode=$androidVersionCode" "-PappVersionName=$androidVersionName"
 } finally {
   Pop-Location
 }

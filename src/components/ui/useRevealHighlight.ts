@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 const seenRevealKeys = new Set<string>();
-const pendingRevealKeys = new Set<string>();
+const listeners = new Set<() => void>();
 
 let initialRevealWindowOpen = true;
 let initialRevealTimerStarted = false;
@@ -21,34 +21,21 @@ function closeInitialRevealWindowSoon() {
 }
 
 export function useRevealHighlight(revealKey: string) {
-  const [isHighlighted, setIsHighlighted] = useState(() => pendingRevealKeys.has(revealKey));
-
-  useEffect(() => {
+  const subscribe = useCallback((notify: () => void) => {
+    // Cards already on screen at startup should never appear as new.
+    if (initialRevealWindowOpen) seenRevealKeys.add(revealKey);
     closeInitialRevealWindowSoon();
-
-    if (pendingRevealKeys.has(revealKey)) {
-      setIsHighlighted(true);
-      return;
-    }
-
-    if (seenRevealKeys.has(revealKey)) {
-      setIsHighlighted(false);
-      return;
-    }
-
-    seenRevealKeys.add(revealKey);
-    if (initialRevealWindowOpen) {
-      setIsHighlighted(false);
-      return;
-    }
-
-    pendingRevealKeys.add(revealKey);
-    setIsHighlighted(true);
+    listeners.add(notify);
+    return () => { listeners.delete(notify); };
   }, [revealKey]);
 
+  const isHighlighted = useSyncExternalStore(subscribe,
+    () => !initialRevealWindowOpen && !seenRevealKeys.has(revealKey));
+
   const acknowledgeReveal = useCallback(() => {
-    if (!pendingRevealKeys.delete(revealKey)) return;
-    setIsHighlighted(false);
+    if (seenRevealKeys.has(revealKey)) return;
+    seenRevealKeys.add(revealKey);
+    for (const notify of listeners) notify();
   }, [revealKey]);
 
   return { isHighlighted, acknowledgeReveal };

@@ -90,6 +90,23 @@ test('the built PWA reconciles a month once, capped by its purchased project', a
   expect(errors).toEqual([]);
 });
 
+test('the offline cache leaves query strings out of stored navigation URLs', async ({ page, context }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.goto('/?source=example');
+  await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
+  const urls = await page.evaluate(async () => {
+    const cacheNames = (await caches.keys()).filter(name => name.startsWith('paperclips-pwa-'));
+    const keys = await Promise.all(cacheNames.map(async name => (await caches.open(name)).keys()));
+    return keys.flat().map(request => request.url);
+  });
+  expect(urls).toContain(new URL('/', page.url()).href);
+  expect(urls.some(url => new URL(url).search)).toBe(false);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
+});
+
 test('the built app retains progress and reloads without a network', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

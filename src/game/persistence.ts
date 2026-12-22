@@ -21,26 +21,28 @@ export class GamePersistence {
   load(): LoadedGame {
     try {
       const storage = this.storage();
-      const raw = storage.getItem(SAVE_KEY);
-      if (!raw) return { state: this.loadLegacyPrestige(), savedAt: 0 };
-      try {
-        const loaded = parseSave(raw);
+      this.lastGoodRaw = null;
+      this.preserveUnreadableSave = false;
+      for (const key of [SAVE_KEY, BACKUP_KEY]) {
+        const raw = storage.getItem(key);
+        if (raw === null) continue;
+        let loaded: LoadedGame;
+        try {
+          loaded = parseSave(raw);
+        } catch {
+          this.preserveUnreadableSave = true;
+          continue;
+        }
         this.lastGoodRaw = raw;
+        this.preserveUnreadableSave = false;
+        if (key === BACKUP_KEY) {
+          return { ...loaded, warning: 'Recovered the previous save because the latest save could not be read.', warningText: message('save.recovered.the.previous.save.because.the.latest.save.could') };
+        }
         const legacyTime = Number(storage.getItem(LEGACY_TIME_KEY));
         return { ...loaded, savedAt: loaded.savedAt || (Number.isFinite(legacyTime) && legacyTime > 0 ? legacyTime : 0) };
-      } catch {
-        this.preserveUnreadableSave = true;
-        const backup = storage.getItem(BACKUP_KEY);
-        if (backup) {
-          try {
-            const loaded = parseSave(backup);
-            this.lastGoodRaw = backup;
-            this.preserveUnreadableSave = false;
-            return { ...loaded, warning: 'Recovered the previous save because the latest save could not be read.', warningText: message('save.recovered.the.previous.save.because.the.latest.save.could') };
-          } catch { /* Preserve both unreadable records for recovery. */ }
-        }
-        return { state: makeInitialState(), savedAt: 0, warning: 'Your saved game could not be read. It has been preserved. Import a valid save or reset to resume saving.', warningText: message('save.your.saved.game.could.not.be.read.it.has') };
       }
+      if (!this.preserveUnreadableSave) return { state: this.loadLegacyPrestige(), savedAt: 0 };
+      return { state: makeInitialState(), savedAt: 0, warning: 'Your saved game could not be read. It has been preserved. Import a valid save or reset to resume saving.', warningText: message('save.your.saved.game.could.not.be.read.it.has') };
     } catch {
       return { state: makeInitialState(), savedAt: 0, warning: 'Browser storage is unavailable. Export your game to keep a backup.', warningText: message('save.browser.storage.is.unavailable.export.your.game.to.keep') };
     }

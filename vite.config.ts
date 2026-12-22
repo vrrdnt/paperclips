@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 
 function currentCommit(): string {
   try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
   } catch {
     return 'HEAD'
   }
@@ -12,6 +12,8 @@ function currentCommit(): string {
 
 export default defineConfig({
   plugins: [react()],
+  server: { host: '127.0.0.1' },
+  preview: { host: '127.0.0.1' },
   define: {
     __APP_COMMIT__: JSON.stringify(currentCommit()),
   },

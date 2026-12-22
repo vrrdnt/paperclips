@@ -39,8 +39,6 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
 
   useEffect(() => {
     if (!showImport) return;
-    setImportText('');
-    setImportError('');
     const timer = window.setTimeout(() => textareaRef.current?.focus(), 50);
     return () => window.clearTimeout(timer);
   }, [showImport]);
@@ -131,6 +129,14 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     }
   }
 
+  function openImport() {
+    setShowArtifactMap(false);
+    setShowTopMenu(false);
+    setImportText('');
+    setImportError('');
+    setShowImport(true);
+  }
+
   function handleImportConfirm() {
     try {
       const result = game.import(importText);
@@ -198,7 +204,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <button
                   type="button"
                   className="header-action-menu-item"
-                  onClick={() => { setShowArtifactMap(false); setShowImport(true); setShowTopMenu(false); }}
+                  onClick={openImport}
                 >
                   <Download size={14} />
                   <span>{tr("gameHeader.importSave")}</span>

@@ -50,6 +50,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   if (strategy || investment) sections.push('Strategy');
   if (space && (exploration || design || combat)) sections.push('Fleet');
   const active = sections.includes(selected) ? selected : 'Production';
+  if (selected !== active) setSelected(active);
   const hasTabs = sections.length > 1;
   const projects = useMemo(() => s.projectsFlag && s.dismantle < 7
     ? getActiveProjects(s).map(project => ({ project, canAfford: project.cost(s) })) : [], [s]);
@@ -57,16 +58,15 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   // GameLayout remounts after imports and resets, keeping this state out of saves.
   const [seenProjectIds, setSeenProjectIds] = useState(() => new Set(projects.map(({ project }) => project.id)));
   const projectsVisible = !mobile || active === 'Projects';
-  const newProjects = projectsVisible ? 0 : projects.filter(({ project }) => !seenProjectIds.has(project.id)).length;
+  const unseen = projects.filter(({ project }) => !seenProjectIds.has(project.id));
+  if (projectsVisible && unseen.length > 0) {
+    setSeenProjectIds(new Set([...seenProjectIds, ...unseen.map(({ project }) => project.id)]));
+  }
+  const newProjects = projectsVisible ? 0 : unseen.length;
   const purchasableProjects = projects.filter(({ canAfford }) => canAfford).length;
   const projectSummary = tr('gameLayout.projectStatus', {
     count: numberValue(projects.length), purchasable: numberValue(purchasableProjects), new: numberValue(newProjects),
   });
-  useEffect(() => {
-    if (!projectsVisible) return;
-    setSeenProjectIds(seen => projects.every(({ project }) => seen.has(project.id)) ? seen
-      : new Set([...seen, ...projects.map(({ project }) => project.id)]));
-  }, [projects, projectsVisible]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -87,15 +87,14 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     return () => query.removeEventListener('change', change);
   }, []);
   useLayoutEffect(() => {
-    if (selected !== active) {
-      setSelected(active);
+    if (previous.current.selected !== active && !tabRefs.current[previous.current.selected]) {
       tabRefs.current[active]?.focus({ preventScroll: true });
     }
     if (mobile && (previous.current.selected !== active || !previous.current.mobile)) {
       window.scrollTo(0, scrollPositions.current[active] ?? 0);
     }
     previous.current = { mobile, selected: active };
-  }, [active, selected, mobile]);
+  }, [active, mobile]);
   useEffect(() => {
     if (!mobile) return;
     const remember = () => {

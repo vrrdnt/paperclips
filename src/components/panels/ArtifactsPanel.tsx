@@ -371,7 +371,7 @@ export function ArtifactsDropdown({ snap: s, onClose }: Props) {
                 {!isPermanent && <div className="artifact-effect">{tr("artifactsPanel.currentWorldOnly")}</div>}
               </div>
               <Btn
-                onClick={() => { isActive ? game.act(deactivateArtifact, artifact.id) : game.act(activateArtifact, artifact.id); }}
+                onClick={() => game.act(isActive ? deactivateArtifact : activateArtifact, artifact.id)}
                 disabled={useDisabled}
                 variant={isActive ? 'success' : 'default'}
                 title={isActive ? tr("artifactsPanel.deactivateArtifact") : tr("artifactsPanel.activateArtifact")}

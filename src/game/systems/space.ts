@@ -5,7 +5,8 @@ import { A, activeArtifactMultiplier, effectiveProbeAttr } from '../artifacts';
 const PROBE_BASE_COST   = Math.pow(10, 17);
 
 // probeCost
-const PROBE_GROWTH_CAP  = 999999999999999999999999999999999999999999999999;
+// JavaScript rounds the original 48 nines to this exact runtime value.
+const PROBE_GROWTH_CAP  = 1e48;
 const PROBE_X_BASE_RATE = 1_750_000_000_000_000_000;
 
 // probeXBaseRate

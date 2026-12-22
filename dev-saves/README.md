@@ -6,6 +6,9 @@ ending; they are not seven separate gameplay phases.
 
 ## Review a checkpoint
 
+The stage loader and the `admin` state editor are only available under
+`npm run dev`. The preview and deployed builds exclude both tools.
+
 1. Open the local development app in a separate browser profile, or export the
    current save first. Importing a fixture replaces the current run.
 2. On a desktop keyboard, type `paperclips` while the page has focus and no text
