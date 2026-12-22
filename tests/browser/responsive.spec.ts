@@ -76,6 +76,7 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
 test('new game has no tabs; unlocks and dismantling follow live content', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await change(page, { compFlag: 1, projectsFlag: 1 });
   await expect(page.getByRole('tab').locator('.section-tab-label')).toHaveText(['Production', 'Computing', 'Projects']);

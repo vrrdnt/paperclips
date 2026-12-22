@@ -150,7 +150,7 @@
 
 /* ── Tournament / strategy ──────────────────────────────────────── */
 .payoff-grid-scroll { max-width: 100%; overflow-x: auto; }
-.payoff-grid-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.payoff-grid-scroll:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
 .payoff-grid {
   width: 100%;
   table-layout: auto;
@@ -168,6 +168,10 @@
   text-align: center;
   overflow-wrap: normal;
   word-break: normal;
+}
+/* The bundled instrument face keeps long headings consistent on narrow phones. */
+@media (max-width: 360px) {
+  .payoff-grid th { font-family: var(--font-mono); }
 }
 /* Let complete words determine the row-label width before sharing score space. */
 .payoff-grid tbody th { width: 1%; text-align: right; }

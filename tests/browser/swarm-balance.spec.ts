@@ -10,6 +10,7 @@ async function load(page: Page, file: string, density = 'auto') {
     localStorage.setItem('paperclips.density', density);
   }, { save, density });
   await page.goto('/');
+  await expect(page.locator('.app-body')).toBeVisible();
   const computing = page.getByRole('tab', { name: 'Computing', exact: true });
   if (await computing.isVisible()) await computing.click();
 }
@@ -41,9 +42,14 @@ for (const density of ['auto', 'compact', 'comfortable']) {
         if (touch || density === 'comfortable') expect(box!.height).toBeGreaterThanOrEqual(density === 'compact' ? 40 : 48);
         await control.focus();
         await page.keyboard.press('ArrowRight');
+        await expect(control).toBeFocused();
         await expect(control).toHaveCSS('outline-style', 'solid');
         await expect(control).toHaveValue('81');
         await expect(control).toHaveAttribute('aria-valuetext', 'Work 59.5%, Think 40.5%');
+        await control.blur();
+        await expect(control).not.toBeFocused();
+        await expect(control).toHaveCSS('outline-style', 'none');
+        await control.focus();
         expect(await balance(page)).toBe(81);
         await page.keyboard.press('Home');
         await expect(control).toHaveValue('0');

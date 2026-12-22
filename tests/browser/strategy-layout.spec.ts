@@ -12,6 +12,7 @@ async function load(page: Page, theme: string, locale = 'en') {
     localStorage.setItem('paperclips.locale', locale);
   }, { save: readFileSync('dev-saves/03-phase1-late.json', 'utf8'), theme, locale });
   await page.goto('/');
+  await expect(page.locator('.app-body')).toBeVisible();
   if (await page.locator('#section-tab-Strategy').isVisible()) await page.locator('#section-tab-Strategy').click();
   await page.evaluate(async () => {
     const runtime = '/src/game/runtime.ts', actions = '/src/game/actions.ts';

@@ -29,6 +29,7 @@ test('the phone log shows one previous line and a two-line latest entry', async 
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, save);
   await page.goto('/');
+  await expect(page.locator('.console-open')).toBeVisible();
   await page.evaluate(async () => {
     const path = '/src/game/runtime.ts';
     const { game } = await import(path);

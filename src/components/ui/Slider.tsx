@@ -19,6 +19,9 @@ interface SliderProps {
 // Commands publish their own frame synchronously. Reading the accepted value
 // keeps keyboard, canceled drags and changes made by other controls in sync.
 export function Slider({ value, min, max, step = 1, onInput, fill, ...rest }: SliderProps) {
+  // A range focused after a tap can still miss :focus-visible on the first
+  // arrow press in Firefox. Keep the keyboard ring until blur or a new drag.
+  const [keyboard, setKeyboard] = useState(false);
   const clamped = Math.min(max, Math.max(min, value));
   const pct = max > min ? 100 * (clamped - min) / (max - min) : 0;
   return (
@@ -28,6 +31,10 @@ export function Slider({ value, min, max, step = 1, onInput, fill, ...rest }: Sl
       max={max}
       step={step}
       value={clamped}
+      data-keyboard={keyboard || undefined}
+      onKeyDown={() => setKeyboard(true)}
+      onPointerDown={() => setKeyboard(false)}
+      onBlur={() => setKeyboard(false)}
       onChange={event => onInput(event.currentTarget.valueAsNumber)}
       style={fill ? {
         background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, var(--panel2) ${pct}%, var(--panel2) 100%)`,

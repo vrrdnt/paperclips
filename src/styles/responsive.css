@@ -5,8 +5,8 @@
 .btn { white-space: normal; }
 .btn:focus-visible, .section-tabs button:focus-visible, .game-dialog :focus-visible,
 .app-body :is(input, select):focus-visible, .header-action-menu-item:focus-visible,
-.app-body:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.app-body input.price-slider:focus-visible { outline-offset: 4px; }
+.app-body:focus-visible, .app-body input[data-keyboard]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.app-body input.price-slider:is(:focus-visible, [data-keyboard]:focus) { outline-offset: 4px; }
 .project-btn:focus-visible { outline-offset: -3px; }
 .stat-label { white-space: normal; overflow: visible; text-overflow: clip; }
 .project-reveal { border: 1px solid var(--border2); background: var(--panel2); }
