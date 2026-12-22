@@ -3,6 +3,53 @@ import { makeInitialState } from '../../src/game/state';
 import { serializeSave } from '../../src/game/saveCodec';
 import { runTourney } from '../../src/game/tournament';
 
+test('a legacy backup between runs previews and saves only its playable destination', async ({ page }) => {
+  const previous = serializeSave({ ...makeInitialState(7), clips: 42 }, 1789200000000);
+  const pending = {
+    ...makeInitialState(9), clips: 99999, resetFlag: 1, prestigeU: 2, prestigeS: 1,
+    completedMapCells: ['1:1', '3:2'], projectFlags: { 222: 1 },
+  };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(previous => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', previous);
+  }, previous);
+  await page.goto('/');
+  const count = page.locator('.header-clip-number');
+  await expect(count).toHaveText('42');
+  const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  const before = await records();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('More actions').click();
+  await button('Import save').click();
+  const field = page.getByRole('textbox', { name: 'Save string', exact: true });
+  await field.fill(Buffer.from(previous).toString('base64'));
+  await expect(field).toHaveAccessibleDescription(/resume World 1, Simulation 1.*new clip count will be 42/);
+  const file = page.getByLabel('Choose backup file');
+  await file.setInputFiles({
+    name: 'between-runs.txt', mimeType: 'text/plain', buffer: Buffer.from(Buffer.from(JSON.stringify(pending)).toString('base64')),
+  });
+  await expect(file).toHaveAccessibleDescription(/new run.*World 3, Simulation 2 with 0 clips/);
+  await expect(field).toHaveAccessibleDescription(/replaces your current game.*new run/);
+  await expect(count).toHaveText('42');
+  expect(await records()).toEqual(before);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator('#import-status')).toBeInViewport({ ratio: 1 });
+  await expect(button('Cancel')).toBeInViewport({ ratio: 1 });
+  await expect(button('Import')).toBeInViewport({ ratio: 1 });
+  await button('Import').click();
+  await expect(count).toHaveText('0');
+  await expect(button('Artifact map')).toBeVisible();
+  const [primary, backup] = await records();
+  expect(JSON.parse(primary!).state).toMatchObject({ clips: 0, prestigeU: 2, prestigeS: 1, completedMapCells: ['1:1', '3:2'] });
+  expect(backup).toBe(before[0]);
+  await page.reload();
+  await expect(button('Artifact map')).toBeVisible();
+  await expect(count).toHaveText('0');
+  expect(await records()).toEqual([primary, backup]);
+});
+
 test('a broken tournament cannot silently displace a recoverable save or its payout', async ({ page }) => {
   const state = Object.assign(makeInitialState(7), {
     strategyEngineFlag: 1, operations: 1000, standardOps: 1000, clips: 42, yomi: 123,

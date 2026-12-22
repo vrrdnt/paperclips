@@ -76,7 +76,10 @@
 .dialog-heading h2 { font-size: 15px; font-weight: 600; }
 .log-dialog[open] { display: flex; flex-direction: column; height: min(720px, calc(var(--viewport-height, 100dvh) * .8)); }
 .log-history { overflow-y: auto; min-height: 0; }
-.save-dialog { width: min(440px, calc(100% - 24px)); overflow-y: auto; }
+.save-dialog {
+  width: min(var(--save-width, 440px), calc(100% - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right))));
+  overflow-y: auto;
+}
 .save-dialog h2 { font-size: 16px; }
 .save-dialog p { color: var(--text-dim); margin: 8px 0; }
 .save-dialog textarea {
@@ -178,6 +181,14 @@
   .save-dialog { --dialog-top: max(12px, env(safe-area-inset-top)); }
   .save-dialog textarea { font-size: 16px; }
   .save-dialog > div { font-size: 14px; }
+}
+/* Keep the destination and both actions together on a landscape phone. */
+@media (max-height: 420px) and (min-width: 520px) {
+  .save-dialog { --save-width: 560px; --dialog-top: max(12px, env(safe-area-inset-top)); padding: 10px 12px; }
+  .save-dialog p { margin: 4px 0 6px; }
+  .save-dialog textarea { display: block; min-height: 54px; height: 18dvh; }
+  .save-dialog input[type=file] { margin: 6px 0; }
+  .save-actions { margin-top: 8px; }
 }
 @media (pointer: coarse), (max-width: 767px) {
   .btn, .slider-mobile-value-input, .compute-batch-input, .app-header-right .btn, .header-action-menu-item, .strat-select, select { min-height: var(--density-control-size, 48px); min-width: var(--density-control-size, 48px); }

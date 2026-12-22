@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { copyText } from '../browser/clipboard';
 import { downloadBackup, MAX_BACKUP_BYTES } from '../browser/backup';
+import { currentWorld, currentSim } from '../game/artifacts';
 import { game } from '../game/runtime';
 import { importSave } from '../game/saveCodec';
 import { SaveFormatError } from '../game/saveValidation';
-import { localizedCompact, tr, translate } from '../i18n';
-import { message, type LocalizedText } from '../i18n/message';
+import { tr, translate } from '../i18n';
+import { compactValue, message, type LocalizedText, type Message } from '../i18n/message';
 import { Btn } from './ui/Btn';
 import { Dialog } from './ui/Dialog';
 
@@ -18,12 +19,18 @@ function useSaveField(select: boolean) {
   return ref;
 }
 
-type Draft = { encoded: string; clips?: number; error?: LocalizedText };
+type Draft = { encoded: string; summary?: Message; error?: LocalizedText };
 
 function preview(encoded: string): Draft {
   if (!encoded.trim()) return { encoded };
   try {
-    return { encoded, clips: importSave(encoded).clips };
+    const state = importSave(encoded);
+    const world = currentWorld(state);
+    const simulation = currentSim(state);
+    const summary = state.resetFlag === 1
+      ? message('gameHeader.importNextRun', { world, simulation })
+      : message('gameHeader.importPreview', { world, simulation, clips: compactValue(state.clips) });
+    return { encoded, summary };
   } catch (error) {
     return { encoded, error: error instanceof SaveFormatError ? error.localized : message('gameHeader.invalidSaveString') };
   }
@@ -34,7 +41,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
   const [draft, setDraft] = useState<Draft>({ encoded: '' });
-  const { encoded, clips, error } = draft;
+  const { encoded, summary, error } = draft;
 
   async function readFile(file: File) {
     // A late read must never replace a newer paste or file selection.
@@ -54,12 +61,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   }
 
   function confirmImport() {
-    if (clips === undefined) { field.current?.focus(); return; }
+    if (!summary) { field.current?.focus(); return; }
     // Revalidate at the transaction boundary, including the cross-tab guard.
     try {
       const result = game.import(encoded);
       if (result.ok) onClose();
-      else setDraft({ encoded, clips, error: result.detail ?? result.error });
+      else setDraft({ encoded, summary, error: result.detail ?? result.error });
     } catch (error) {
       setDraft({ encoded, error: error instanceof SaveFormatError ? error.localized : message('gameHeader.invalidSaveString') });
     }
@@ -70,21 +77,20 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     <p>{tr('gameHeader.pasteTheStringFromAPreviousExport')}</p>
     <textarea ref={field} aria-label={tr('gameHeader.saveString')} value={encoded} rows={4}
       spellCheck={false} autoCapitalize="none" autoComplete="off"
-      aria-invalid={!!error && clips === undefined} aria-describedby="import-status"
+      aria-invalid={!!error && !summary} aria-describedby="import-status"
       placeholder={tr('gameHeader.pasteSaveStringHere')}
       onChange={event => {
         revision.current++;
         if (fileInput.current) fileInput.current.value = '';
         setDraft(preview(event.target.value));
       }} />
-    <input ref={fileInput} type="file" accept=".txt,text/plain" aria-label={tr('gameHeader.backupFile')}
+    <input ref={fileInput} type="file" accept=".txt,text/plain" aria-label={tr('gameHeader.backupFile')} aria-describedby="import-status"
       onChange={event => {
         const file = event.currentTarget.files?.[0];
         if (file) void readFile(file);
       }} />
     <div id="import-status" role="status">
-      {error ? <span className="backup-error">{translate(error)}</span> : clips !== undefined &&
-        tr('gameHeader.importPreview', { clips: localizedCompact(clips) })}
+      {error ? <span className="backup-error">{translate(error)}</span> : summary && translate(summary)}
     </div>
     <div className="save-actions">
       <Btn className="dialog-close" onClick={onClose}>{tr('gameHeader.cancel')}</Btn>

@@ -28,8 +28,10 @@ credited to their creators below.
   stays in this browser independently of saves, imports, and new runs.
 - Progress stays in this browser. Choose **Download backup** to keep a local
   text file or **Export save** to copy the same save string. In **Import save**,
-  paste that string or choose the file. Check the clip count before pressing
-  **Import**, which replaces the current run. Choosing a file alone is safe.
+  paste that string or choose the file. Check the world, simulation and clip
+  count before pressing **Import**, which replaces the current run. A backup
+  made between runs starts the next run at zero clips and keeps your map and
+  artifacts. Choosing a file alone is safe.
 - If saving pauses after opening another tab, export the progress you want
   to keep before reloading. Reloading opens the latest browser save. You can
   import the export if you prefer the other run.

@@ -7,6 +7,7 @@ import { hydrateGameState } from './hydrate';
 import { updateProjects } from './projects';
 import { displayMessage } from './messages';
 import { AutonomousCycle } from './offline';
+import type { LocalizedText } from '../i18n/message';
 
 type Listener = (state: GameState, replaced: boolean) => void;
 
@@ -36,6 +37,12 @@ export class GameRuntime {
     this.initialized = true;
     this.paused = !active;
     const loaded = this.persistence.load();
+    // A legacy checkpoint can fall between worlds. The outgoing run's
+    // elapsed time and commands do not belong to the new one.
+    if (loaded.state.resetFlag === 1) {
+      this.replace(loaded.state, 'prestige', loaded.warningText ?? loaded.warning);
+      return;
+    }
     Object.assign(this.state, loaded.state);
     const now = this.now();
     this.engine.resetClock(now);
@@ -110,7 +117,7 @@ export class GameRuntime {
   }
 
   act<Args extends unknown[], Result>(action: (s: GameState, ...args: Args) => Result, ...args: Args): Result | undefined {
-    if (this.paused || this.offlineCycle) return;
+    if (this.paused || this.offlineCycle || this.completeReset()) return;
     this.step();
     if (this.hasPendingWork) return;
     const result = action(this.state, ...args);
@@ -163,24 +170,29 @@ export class GameRuntime {
 
   private completeReset(): SaveResult | undefined {
     if (this.state.resetFlag !== 1) return;
-    // Finish prestige before publishing or saving, including page-hide saves.
-    return this.replace(makeNextRun(this.state), 'prestige');
+    return this.replace(this.state, 'prestige');
   }
 
-  private replace(next: GameState, reason: 'manual' | 'prestige' = 'manual'): SaveResult {
+  private replace(candidate: GameState, reason: 'manual' | 'prestige' = 'manual', warning?: LocalizedText): SaveResult {
+    // Resolve prestige before the first write, even for an imported checkpoint.
+    // A failed import must leave the live game intact. Earned prestige stays playable.
+    const next = candidate.resetFlag === 1 ? makeNextRun(candidate) : candidate;
+    if (warning) displayMessage(next, warning);
     updateProjects(next);
-    const result = this.persistence.save(next, this.now(), 'replace');
-    if (result.ok || reason === 'prestige') this.install(next);
+    const checkpoint = this.now();
+    const result = this.persistence.save(next, checkpoint, 'replace');
+    if (result.ok || reason === 'prestige') this.install(next, checkpoint);
     if (!result.ok) this.reportSaveError(result);
     return result;
   }
 
-  private install(next: GameState): void {
+  private install(next: GameState, checkpoint: number): void {
     Object.assign(this.state, next);
-    const now = this.now();
-    this.engine.resetClock(now);
-    this.lastSavedAt = now;
-    this.pausedAt = now;
+    // Synchronous storage can take several milliseconds. Using a new timestamp
+    // here would rotate the backup again on an immediate visibility save.
+    this.engine.resetClock(checkpoint);
+    this.lastSavedAt = checkpoint;
+    this.pausedAt = checkpoint;
     this.offlineCycle = null;
     this.saveFailure = null;
     this.publish(true);

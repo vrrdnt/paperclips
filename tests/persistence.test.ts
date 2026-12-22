@@ -9,7 +9,8 @@ import { tick } from '../src/game/loop';
 import { loadFixture } from './fixtures';
 import { runTourney, tickTournament } from '../src/game/tournament';
 import { tickRevenue } from '../src/game/systems/business';
-import { qComp } from '../src/game/actions';
+import { clipClick, qComp, warpToArtifactMapCell } from '../src/game/actions';
+import { A } from '../src/game/artifacts';
 import { ENDING_CREDITS } from '../src/game/ending';
 
 export function memoryStorage() {
@@ -472,6 +473,113 @@ describe('persistence failures', () => {
     expect(runtime.state.clips).toBe(100);
     expect(storage.getItem(SAVE_KEY)).toBe(before);
     expect(storage.getItem(BACKUP_KEY)).toBeNull();
+  });
+});
+
+describe('checkpoints between runs', () => {
+  function betweenRuns() {
+    return Object.assign(makeInitialState(7), {
+      resetFlag: 1, ticks: 5000, clips: 99999, prestigeU: 2, prestigeS: 1,
+      completedMapCells: ['1:1', '3:2'], projectFlags: { 222: 1 },
+      collectedArtifacts: [A.MARKOVS_BLANKET], activeArtifacts: [A.MARKOVS_BLANKET],
+      usedRunArtifactTriggers: [A.MARKOVS_BLANKET],
+    });
+  }
+
+  it.each([true, false])('starts a pending run before the first frame (active=%s)', active => {
+    const storage = memoryStorage();
+    const previous = serializeSave(betweenRuns(), 1000);
+    storage.setItem(SAVE_KEY, previous);
+    const runtime = new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => 901000);
+    const frames: number[] = [];
+    runtime.subscribe(s => frames.push(s.clips));
+    runtime.initialize(active);
+    expect(frames).toEqual([0]);
+    expect(runtime.hasPendingWork).toBe(false);
+    runtime.resume();
+    runtime.step();
+    expect(runtime.state).toMatchObject({
+      ticks: 0, clips: 0, prestigeU: 2, prestigeS: 1, completedMapCells: ['1:1', '3:2'],
+      collectedArtifacts: [A.MARKOVS_BLANKET], activeArtifacts: [A.MARKOVS_BLANKET],
+      usedRunArtifactTriggers: [], projectFlags: {},
+    });
+    const loaded = new GamePersistence(() => storage).load();
+    expect(loaded.savedAt).toBe(901000);
+    expect(loaded.state.randomState).toBe(runtime.state.randomState);
+    expect(loaded.state.resetFlag).not.toBe(1);
+    expect(storage.getItem(BACKUP_KEY)).toBe(previous);
+  });
+
+  it.each(['import', 'stage', 'ongoing', 'warp', 'reset', 'queued click'])('keeps the last playable checkpoint after %s even if storage takes time', action => {
+    const storage = memoryStorage();
+    const previous = serializeSave({ ...makeInitialState(1), clips: 42, completedMapCells: ['3:2'] }, 500);
+    storage.setItem(SAVE_KEY, previous);
+    let now = 1000;
+    const writes: string[] = [];
+    const write = storage.setItem;
+    storage.setItem = (key, value) => {
+      writes.push(key);
+      now += 4;
+      write(key, value);
+    };
+    const runtime = new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => now);
+    runtime.initialize();
+    const frames: number[] = [];
+    runtime.subscribe(s => frames.push(s.clips));
+    switch (action) {
+      case 'import': runtime.import(exportSave(betweenRuns())); break;
+      case 'stage': runtime.loadStage(betweenRuns()); break;
+      case 'ongoing': runtime.import(exportSave({ ...betweenRuns(), resetFlag: 2 })); break;
+      case 'warp': runtime.act(warpToArtifactMapCell, 3, 2); break;
+      case 'reset': runtime.resetAll(); break;
+      case 'queued click': runtime.state.resetFlag = 1; runtime.act(clipClick); break;
+    }
+    runtime.save();
+    runtime.step();
+    expect(frames).toEqual([action === 'ongoing' ? 99999 : 0]);
+    expect(writes).toEqual([BACKUP_KEY, SAVE_KEY]);
+    expect(storage.getItem(BACKUP_KEY)).toBe(previous);
+    const loaded = new GamePersistence(() => storage).load();
+    expect(loaded.savedAt).toBe(1000);
+    expect(loaded.state.resetFlag).not.toBe(1);
+    expect(loaded.state.clips).toBe(runtime.state.clips);
+    expect(loaded.state.randomState).toBe(runtime.state.randomState);
+    now += 2;
+    runtime.step();
+    expect(runtime.state.ticks).toBe(loaded.state.ticks + 1);
+  });
+
+  it('keeps the previous game if a pending import cannot be saved', () => {
+    const storage = memoryStorage();
+    const previous = serializeSave({ ...makeInitialState(7), clips: 42 }, 500);
+    storage.setItem(SAVE_KEY, previous);
+    const runtime = new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => 1000);
+    runtime.initialize();
+    storage.setItem = () => { throw new Error('storage unavailable'); };
+    expect(runtime.import(exportSave(betweenRuns())).ok).toBe(false);
+    expect(runtime.state).toMatchObject({ clips: 42, prestigeU: 0 });
+    expect(storage.getItem(SAVE_KEY)).toBe(previous);
+    expect(storage.getItem(BACKUP_KEY)).toBe(null);
+  });
+
+  it('retains recovery and write warnings when a pending run is earned but cannot be saved', () => {
+    const storage = memoryStorage();
+    storage.setItem(SAVE_KEY, 'damaged');
+    const fallback = serializeSave(betweenRuns(), 500);
+    storage.setItem(BACKUP_KEY, fallback);
+    const write = storage.setItem;
+    storage.setItem = () => { throw new Error('storage unavailable'); };
+    const runtime = new GameRuntime(makeInitialState(), new GamePersistence(() => storage), () => 1000);
+    runtime.initialize();
+    expect(runtime.state).toMatchObject({ clips: 0, prestigeU: 2 });
+    expect(runtime.state.readouts).toContainEqual(expect.objectContaining({ key: 'save.recovered.the.previous.save.because.the.latest.save.could' }));
+    expect(runtime.saveWarning).toBeTruthy();
+    expect(storage.getItem(BACKUP_KEY)).toBe(fallback);
+    storage.setItem = write;
+    expect(runtime.save().ok).toBe(true);
+    expect(runtime.saveWarning).toBeNull();
+    expect(new GamePersistence(() => storage).load().state.clips).toBe(0);
+    expect(storage.getItem(BACKUP_KEY)).toBe(fallback);
   });
 });
 

@@ -304,8 +304,12 @@ same form used for travel.
   A failed import or storage write leaves the current run intact.
 - An unreadable save is preserved until the player imports or resets. If a valid
   backup exists, loading recovers it and displays a message.
-- Prestige completes before publication or saving. If storage is unavailable,
-  the new run can continue in memory and the player receives a save error.
+- Prestige completes before publication or saving, including when startup
+  or import encounters a legacy save between runs. The preview describes the
+  destination. A replacement uses one time for the stored checkpoint and the
+  engine clock so an immediate save cannot rotate the backup twice. If saving
+  an earned prestige fails, the player sees a warning and can keep playing
+  the new run in memory.
 - Transient log history is reconstructed from progression; final credits are
   reconstructed too. New-game resets retain only documented prestige/artifacts.
 
