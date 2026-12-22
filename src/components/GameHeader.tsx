@@ -59,6 +59,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   }, [showTopMenu]);
 
   const artifactsUnlocked = artifactMapUnlocked(snap);
+  const clipUnit = snap.clips === 1 ? tr('gameHeader.clip') : tr('gameHeader.clips2');
 
   function handleReset() {
     if (!confirm(tr("gameHeader.resetAllProgressIncludingPrestigeAndArtifactsThis"))) return;
@@ -112,9 +113,9 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           <Paperclip size={22} aria-hidden="true" />
           <span>{tr('gameHeader.paperclips')}</span>
         </div>
-        <div className="header-clip-count" aria-label={tr("gameHeader.clips", { clips: spellf(snap.clips) })}>
+        <div className="header-clip-count" aria-label={tr("gameHeader.clips", { clips: spellf(snap.clips), unit: clipUnit })}>
           <span className="header-clip-number">{spellf(snap.clips)}</span>
-          <span className="header-clip-unit">{tr("gameHeader.clips2")}</span>
+          <span className="header-clip-unit">{clipUnit}</span>
         </div>
         <div className="app-header-right">
           <Btn

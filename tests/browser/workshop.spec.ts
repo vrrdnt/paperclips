@@ -19,6 +19,7 @@ for (const width of [390, 800, 1280]) {
     for (let i = 1; i <= 3; i++) {
       await maker.click();
       await expect(page.locator('.header-clip-number')).toHaveText(String(i));
+      await expect(page.locator('.header-clip-unit')).toHaveText(i === 1 ? 'clip' : 'clips');
       await expect(belt).toHaveCount(i);
       await expect(reel).toHaveAttribute('transform', `rotate(${10 * i})`);
     }

@@ -18,12 +18,13 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const trigger = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
     const marker = crypto.randomUUID();
     let disposed = false;
     let pushed = false;
     dialog.showModal();
-    document.body.style.overflow = 'hidden';
+    root.style.overflow = 'hidden';
     // React StrictMode's trial mount must not create a history entry.
     queueMicrotask(() => {
       if (disposed) return;
@@ -50,7 +51,7 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
       viewport?.removeEventListener('resize', resize);
       viewport?.removeEventListener('scroll', resize);
       dialog.close();
-      document.body.style.overflow = previousOverflow;
+      root.style.overflow = previousOverflow;
       if (pushed && history.state?.paperclipsOverlay === marker) history.back();
       const target = trigger?.isConnected && trigger !== document.body
         ? trigger : document.querySelector<HTMLElement>('[data-header-actions]');

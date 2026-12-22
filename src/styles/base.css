@@ -71,6 +71,10 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* WebKit can count the scrollbar in the width used for media queries.
+   Keep it stable when a short phone tab replaces a tall two-column layout. */
+html:has(.has-section-tabs) { overflow-y: scroll; }
+
 body {
   background: var(--bg);
   min-height: 100vh;
