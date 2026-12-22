@@ -1,0 +1,175 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { A, ARTIFACTS } from '../../src/game/artifacts';
+
+async function openCollection(page: Page, width: number, height: number, theme = 'graphite') {
+  const save = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
+  Object.assign(save, {
+    prestigeU: 8, prestigeS: 8, randomState: 42,
+    completedMapCells: ['1:1', '6:10', '9:9'], collectedArtifacts: ARTIFACTS.map(item => item.id),
+    activeArtifacts: ARTIFACTS.slice(0, 5).map(item => item.id),
+    usedRunArtifactTriggers: [A.MARTINGALES_DEMON], usedArtifactTriggers: [],
+  });
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(({ save, theme }) => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
+    localStorage.setItem('paperclips.theme', theme);
+  }, { save, theme });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Artifact map', exact: true }).click();
+  await page.evaluate(() => document.fonts.ready);
+  return page.getByRole('dialog', { name: 'Artifact map', exact: true });
+}
+
+async function selectedSquare(dialog: Locator, world: number, sim: number) {
+  const square = dialog.getByRole('gridcell', { selected: true }).getByRole('button');
+  await expect(square).toHaveAccessibleName(new RegExp(`^World ${world}, Simulation ${sim} ·`));
+  await expect.poll(() => square.evaluate(el => {
+    const button = el.getBoundingClientRect();
+    const scroll = el.closest('.artifact-map-scroll')!;
+    const ruler = scroll.querySelector('.map-corner')!.getBoundingClientRect();
+    const box = scroll.getBoundingClientRect();
+    return button.left >= ruler.right - 1 && button.top >= ruler.bottom - 1 &&
+      button.right <= box.left + scroll.clientLeft + scroll.clientWidth + 1 &&
+      button.bottom <= box.top + scroll.clientTop + scroll.clientHeight + 1 &&
+      el.closest('dialog')!.scrollTop === 0;
+  }), 'selection remains inside the map and clear of both rulers').toBe(true);
+  return square;
+}
+
+test('move across the chart with one tab stop and inspect both artifacts through rotation', async ({ page }) => {
+  const dialog = await openCollection(page, 320, 568);
+  const grid = dialog.getByRole('grid');
+  await expect(dialog.locator('.artifact-map-cell')).toHaveCount(0);
+  const tab = dialog.getByRole('tab', { name: 'World map', exact: true });
+  await tab.click();
+  await expect(grid.getByRole('button')).toHaveCount(100);
+  await expect(grid.locator('button[tabindex="0"]')).toHaveCount(1);
+  const current = await selectedSquare(dialog, 9, 9);
+  await expect(current).toHaveAttribute('aria-current', 'location');
+  await expect(dialog.getByRole('button', { name: 'Warp', exact: true })).toHaveCount(0);
+  await tab.focus();
+  await page.keyboard.press('Tab');
+  await expect(current).toBeFocused();
+  await page.keyboard.press('Control+Home');
+  await expect(await selectedSquare(dialog, 1, 1)).toBeFocused();
+  await page.keyboard.press('Control+End');
+  await expect(await selectedSquare(dialog, 10, 10)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(await selectedSquare(dialog, 10, 10)).toBeFocused();
+  await expect(dialog.locator('.map-findings')).toContainText('Quark-Gluon Plasma Heart');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+  for (const [width, height] of [[320, 568], [700, 320], [390, 280], [1280, 800], [390, 740]]) {
+    await page.setViewportSize({ width, height });
+    const dual = await selectedSquare(dialog, 6, 10);
+    await expect(dual).toBeFocused();
+    await expect(dual.locator('.artifact-cell-icon svg')).toHaveCount(2);
+    const details = dialog.locator('.map-findings');
+    await expect(details).toContainText("Huygens' Dutch Book");
+    await expect(details).toContainText('Probe exploration +3');
+    if (height === 280) {
+      await expect(details).toHaveAttribute('tabindex', '0');
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: /Center the map/ })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: 'Warp', exact: true })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(details).toBeFocused();
+      await page.keyboard.press('End');
+      await expect.poll(() => details.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      await dual.focus();
+    } else {
+      await expect(details).toHaveAttribute('tabindex', '-1');
+    }
+    await expect(dialog.getByRole('button', { name: 'Warp', exact: true })).toHaveAccessibleDescription(/World 6, Sim 10/);
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await dialog.getByRole('button', { name: /Center the map/ }).click();
+  await selectedSquare(dialog, 9, 9);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Artifact map', exact: true })).toBeFocused();
+});
+
+test('inspection is safe and a warp requires a separate confirmed action', async ({ page }) => {
+  const dialog = await openCollection(page, 1280, 800);
+  await dialog.getByRole('tab', { name: 'World map' }).click();
+  const checkpoints = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  const before = await checkpoints();
+  const prompts: string[] = [];
+  page.on('dialog', async prompt => {
+    prompts.push(prompt.message());
+    if (prompts.length === 2) await prompt.accept();
+    else await prompt.dismiss();
+  });
+  const warp = dialog.getByRole('button', { name: 'Warp', exact: true });
+  await dialog.getByRole('button', { name: /^World 10, Simulation 10 / }).click();
+  await selectedSquare(dialog, 10, 10);
+  await expect(warp).toHaveCount(0);
+  await dialog.getByRole('button', { name: /^World 6, Simulation 10 / }).click();
+  await selectedSquare(dialog, 6, 10);
+  expect(prompts).toEqual([]);
+  await warp.click();
+  expect(prompts).toEqual(['Warp to World 6, Simulation 10? Current run progress will reset.']);
+  await expect(dialog).toBeVisible();
+  expect(await checkpoints()).toEqual(before);
+  await warp.click();
+  await expect(dialog).toHaveCount(0);
+  const [primary, backup] = await checkpoints();
+  const { state } = JSON.parse(primary!);
+  expect(state).toMatchObject({ clips: 0, prestigeU: 5, prestigeS: 9, completedMapCells: ['1:1', '6:10', '9:9'] });
+  expect(state.collectedArtifacts).toHaveLength(32);
+  expect(backup).toBe(before[0]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Artifact map', exact: true }).click();
+  await expect(dialog.locator('.artifact-location')).toContainText('World 6, Sim 10');
+});
+
+test('capacity, named controls, one-use bonuses and filter focus stay in sync', async ({ page }) => {
+  const dialog = await openCollection(page, 390, 740);
+  const active = dialog.getByRole('button', { name: 'Active', exact: true });
+  const bonus = dialog.getByRole('group', { name: 'Superluminous Supernova' }).getByRole('button');
+  await expect(bonus).toBeDisabled();
+  await expect(bonus).toHaveAccessibleDescription(/Superluminous Supernova.*free a slot/);
+  await active.click();
+  await expect(active).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.artifact-item')).toHaveCount(5);
+  const used = dialog.getByRole('group', { name: "Martingale's Demon" }).getByRole('button');
+  await expect(used).toHaveAccessibleDescription(/First deposit doubled.*Used this run.*Deactivate artifact/);
+  await used.press('Enter');
+  await expect(active).toBeFocused();
+  await expect(dialog.locator('.artifact-item')).toHaveCount(4);
+  await active.press('Space');
+  const filter = dialog.getByRole('searchbox');
+  await filter.fill('superluminous');
+  await expect(bonus).toBeEnabled();
+  await bonus.click();
+  await expect(bonus).toHaveAttribute('aria-pressed', 'true');
+  await expect(bonus).toHaveAccessibleDescription(/Used this run/);
+  await dialog.getByRole('tab', { name: 'World map' }).click();
+  await dialog.getByRole('tab', { name: 'Artifacts (32)' }).click();
+  await expect(filter).toHaveValue('superluminous');
+  await expect(bonus).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const theme of ['graphite', 'paper', 'amber', 'blueprint', 'phosphor']) {
+  test(`map markers are legible on the ${theme} chart`, async ({ page }) => {
+    const dialog = await openCollection(page, 390, 740, theme);
+    await dialog.getByRole('tab', { name: 'World map' }).click();
+    const contrast = await dialog.locator('.artifact-map-cell:has(.artifact-cell-icon)').evaluateAll(cells => {
+      function luminance(color: string) {
+        const values = color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+          .map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+        return values[0] * .2126 + values[1] * .7152 + values[2] * .0722;
+      }
+      return cells.map(cell => {
+        const foreground = luminance(getComputedStyle(cell.querySelector('.artifact-cell-icon')!).color);
+        const background = luminance(getComputedStyle(cell).backgroundColor);
+        return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+      });
+    });
+    expect(contrast).toHaveLength(31);
+    expect(Math.min(...contrast)).toBeGreaterThanOrEqual(4.5);
+  });
+}

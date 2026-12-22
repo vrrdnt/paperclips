@@ -29,6 +29,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   const [saveConfirmed, setSaveConfirmed] = useState(false);
   const [exportText, setExportText] = useState('');
   const [showArtifactMap, setShowArtifactMap] = useState(false);
+  const closeArtifactMap = useCallback(() => setShowArtifactMap(false), []);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showTopMenu, setShowTopMenu] = useState(false);
   const headerMenuRef = useRef<HTMLDivElement>(null);
@@ -141,21 +142,20 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
             {saveWarning ? <FileWarning size={16} aria-hidden="true" /> : <Save size={16} />}
           </Btn>
           {artifactsUnlocked && (
-            <div className="artifact-header-wrap">
-              <Btn
-                onClick={() => { setShowTopMenu(false); setShowArtifactMap(open => !open); }}
-                title={tr("gameHeader.artifactMap")}
-                aria-label={tr("gameHeader.artifactMap")}
-                aria-haspopup="dialog"
-                aria-expanded={showArtifactMap}
-                variant={showArtifactMap ? 'primary' : 'default'}
-              >
-                <MapIcon size={16} />
-              </Btn>
-              {showArtifactMap && (
-                <ArtifactsDropdown snap={snap} onClose={() => setShowArtifactMap(false)} />
-              )}
-            </div>
+            <Btn
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true });
+                setShowTopMenu(false);
+                setShowArtifactMap(open => !open);
+              }}
+              title={tr("gameHeader.artifactMap")}
+              aria-label={tr("gameHeader.artifactMap")}
+              aria-haspopup="dialog"
+              aria-expanded={showArtifactMap}
+              variant={showArtifactMap ? 'primary' : 'default'}
+            >
+              <MapIcon size={16} />
+            </Btn>
           )}
           <div className="header-menu-wrap" ref={headerMenuRef}>
             <Btn
@@ -252,6 +252,12 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       )}
 
       {exportCopied && !saveWarning && <div className="backup-notice" role="status">{tr('gameHeader.saveCopied')}</div>}
+      {artifactsUnlocked && showArtifactMap && (
+        <ArtifactsDropdown prestigeU={snap.prestigeU} prestigeS={snap.prestigeS}
+          completedMapCells={snap.completedMapCells} collectedArtifacts={snap.collectedArtifacts}
+          activeArtifacts={snap.activeArtifacts} usedArtifactTriggers={snap.usedArtifactTriggers}
+          usedRunArtifactTriggers={snap.usedRunArtifactTriggers} onClose={closeArtifactMap} />
+      )}
       {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
       {exportText && <ExportDialog encoded={exportText} onCopied={showCopied} onClose={() => setExportText('')} />}
 

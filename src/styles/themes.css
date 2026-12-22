@@ -49,12 +49,8 @@
   --stock-up: #70b870;
   --stock-down: #b87070;
   --combat-bg: #252525;
-  --artifact-cell: #292929;
-  --artifact-completed: #424242;
-  --artifact-outline: #d8d8d8;
-  --artifact-current-text: #f0f0f0;
-  --artifact-empty: #272727;
-  --artifact-filled: #3f3f3f;
+  --artifact-cell: var(--panel2);
+  --artifact-completed: var(--btn-top);
   --selected-bg: #35414a;
   --selected-text: var(--text);
   --purchasable-bg: #253a2a;
@@ -127,12 +123,6 @@
   --stock-up: var(--success);
   --stock-down: var(--danger);
   --combat-bg: var(--console-bg);
-  --artifact-cell: var(--panel2);
-  --artifact-completed: var(--btn-top);
-  --artifact-outline: var(--accent);
-  --artifact-current-text: var(--text);
-  --artifact-empty: var(--console-bg);
-  --artifact-filled: var(--btn-top);
   --selected-bg: var(--btn-top);
   --selected-text: var(--text);
   --purchasable-bg: color-mix(in srgb, var(--success) 12%, var(--panel));
@@ -231,7 +221,7 @@
 
 /* Apply personality without overriding density, panel order, or numeric sizing. */
 body { background-image: var(--page-texture); }
-.section-title, .artifact-map-title, .game-dialog h2 { font-family: var(--font-heading); }
+.section-title, .game-dialog h2 { font-family: var(--font-heading); }
 :root[data-theme]:not([data-theme="graphite"]) .section-title {
   color: var(--accent);
   text-shadow: var(--heading-glow);
