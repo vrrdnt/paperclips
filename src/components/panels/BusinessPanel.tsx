@@ -1,27 +1,18 @@
 import { tr, localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { useLocale } from '../../i18n/react';
-import { DollarSign, TrendingUp, Paperclip } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
-import { Sparkline } from '../ui/Sparkline';
-import { PriceSlider } from '../ui/Slider';
+import { MarketPanel } from './MarketPanel';
 import { Btn } from '../ui/Btn';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
-import {
-  clipClick, lowerPrice, raisePrice, setPrice, buyAds,
-  makeFactory, factoryReboot, effectiveAdCost,
-  MIN_CLIP_PRICE, PRICE_SLIDER_MAX,
-} from '../../game/actions';
-import { WireMarket } from './WireMarket';
-import { A, hasActiveArtifact } from '../../game/artifacts';
+import { clipClick, makeFactory, factoryReboot } from '../../game/actions';
+import type { SalesWindow } from '../../store/sales';
 
-interface Props { snap: DisplaySnapshot; histories: Histories; }
+interface Props { snap: DisplaySnapshot; histories: Histories; sales: SalesWindow | null; }
 
-export function BusinessPanel({ snap: s, histories }: Props) {
+export function BusinessPanel({ snap: s, histories, sales }: Props) {
   useLocale();
-  const hasRevTracker = s.projectFlags[42] === 1;
-  const price = s.margin.toFixed(2);
-  const adCost = effectiveAdCost(s);
   const showPostHumanRate = s.humanFlag === 0 && s.dismantle < 3;
   const showFactorySection = s.factoryFlag === 1 && !(s.spaceFlag === 1 && s.dismantle >= 3);
   const factoriesWaitingOnWire = s.spaceFlag === 1 && s.factoryLevel > 0 && s.wire < 1;
@@ -112,86 +103,7 @@ export function BusinessPanel({ snap: s, histories }: Props) {
         )}
       </SectionCard>
 
-      {/* Funds / revenue — human phase only */}
-      {s.humanFlag === 1 && (
-        <SectionCard className="business-panel" titleKey="businessPanel.business" icon={<DollarSign size={14} />}>
-          <div className="stat-row">
-            <span className="stat-label">{tr("businessPanel.funds")}</span>
-            <span className="stat-value-lg">${formatWithCommas(s.funds, 2)}</span>
-          </div>
-          {hasRevTracker && (
-            <div style={{ marginTop: 4 }}>
-              <Sparkline data={histories.revenue} metric="funds" />
-            </div>
-          )}
-          {hasRevTracker && (
-            <div className="stat-row" style={{ marginTop: 4 }}>
-              <span className="stat-label">{tr("businessPanel.revenueRate")}</span>
-              <span className="stat-value">{tr("businessPanel.s2", { avgRev: formatWithCommas(s.avgRev, 2) })}</span>
-            </div>
-          )}
-          <hr className="divider" />
-
-          <div className="stat-row" style={{ marginBottom: 4 }}>
-            <span className="stat-label">{tr("businessPanel.pricePerClip")}</span>
-            <span className="stat-value">${price}</span>
-          </div>
-          <div className="row price-controls">
-            <Btn holdRepeat onClick={() => { game.act(lowerPrice); }} disabled={s.margin <= MIN_CLIP_PRICE}
-              aria-label={tr('businessPanel.decreasePrice')}>−</Btn>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <PriceSlider
-                className="price-slider"
-                min={MIN_CLIP_PRICE}
-                max={Math.max(PRICE_SLIDER_MAX, s.margin)}
-                step={0.01}
-                value={s.margin}
-                fill
-                aria-label={tr("businessPanel.pricePerClip")}
-                aria-valuetext={`$${price}`}
-                onInput={v => { game.act(setPrice, v); }}
-              />
-            </div>
-            <Btn holdRepeat onClick={() => { game.act(raisePrice); }} aria-label={tr('businessPanel.increasePrice')}>+</Btn>
-          </div>
-          {hasRevTracker && (
-            <div className="stat-row" style={{ marginTop: 2 }}>
-              <span className="stat-label">{tr("businessPanel.avgClipsSoldSec")}</span>
-              <span className="stat-value dim">{tr("businessPanel.s3", { avgSales: spellf(s.avgSales) })}</span>
-            </div>
-          )}
-
-          <hr className="divider" />
-
-          <div>
-            <div className="stat-row">
-              <span className="stat-label">{tr("businessPanel.wire")}</span>
-              <span className="stat-value">{spellf(s.wire)}</span>
-            </div>
-          </div>
-          <WireMarket cost={s.wireCost} basePrice={s.wireBasePrice}
-            canAfford={s.funds >= s.wireCost} portal={hasActiveArtifact(s, A.UNSTABLE_WIRE_PORTAL)}
-            buyer={s.wireBuyerFlag === 1 ? s.wireBuyerStatus === 1 : null}
-            history={hasRevTracker ? histories.wireCost : null} />
-        </SectionCard>
-      )}
-
-      {/* Marketing — human phase only */}
-      {s.humanFlag === 1 && (
-        <SectionCard titleKey="businessPanel.marketing" icon={<TrendingUp size={14} />}>
-          <div className="stat-row">
-            <span className="stat-label">{tr("businessPanel.level")}</span>
-            <span className="stat-value">{s.marketingLvl}</span>
-          </div>
-          <div className="stat-row">
-            <span className="stat-label">{tr("businessPanel.effectiveness")}</span>
-            <span className="stat-value">{s.marketing.toFixed(2)}×</span>
-          </div>
-          <div style={{ marginTop: 6 }}>
-            <Btn holdRepeat onClick={() => { game.act(buyAds); }} disabled={s.funds < adCost}>{tr("businessPanel.advertize", { adCost: formatWithCommas(adCost) })}</Btn>
-          </div>
-        </SectionCard>
-      )}
+      {s.humanFlag === 1 && <MarketPanel snap={s} histories={histories} sales={sales} />}
     </>
   );
 }

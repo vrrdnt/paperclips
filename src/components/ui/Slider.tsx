@@ -14,6 +14,7 @@ interface SliderProps {
   fill?: boolean;
   'aria-label': string;
   'aria-valuetext': string;
+  'aria-describedby'?: string;
 }
 
 // Commands publish their own frame synchronously. Reading the accepted value
@@ -57,10 +58,13 @@ function subscribePointer(update: () => void) {
 export function PriceSlider(props: SliderProps) {
   const touch = useSyncExternalStore(subscribePointer, touchAvailable);
   if (!touch) return <Slider {...props} />;
-  return <PriceInput value={props.value} label={props['aria-label']} onCommit={props.onInput} />;
+  return <PriceInput value={props.value} label={props['aria-label']} onCommit={props.onInput}
+    description={props['aria-describedby']} />;
 }
 
-function PriceInput({ value, label, onCommit }: { value: number; label: string; onCommit: (price: number) => void }) {
+function PriceInput({ value, label, onCommit, description }: {
+  value: number; label: string; onCommit: (price: number) => void; description?: string;
+}) {
   useLocale();
   const [draft, setDraft] = useState<string | null>(null);
   const selectOnTap = useSelectOnTap();
@@ -87,7 +91,7 @@ function PriceInput({ value, label, onCommit }: { value: number; label: string; 
         value={draft ?? value.toFixed(2)}
         aria-label={tr('slider.value', { ariaLabel: label })}
         aria-invalid={invalid}
-        aria-describedby={helpId}
+        aria-describedby={description && !invalid ? `${helpId} ${description}` : helpId}
         onChange={event => setDraft(event.currentTarget.value)}
         onBlur={finish}
         onKeyDown={event => {

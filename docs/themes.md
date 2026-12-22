@@ -47,6 +47,11 @@ investment on desktop. The space chart keeps the illustrated orbit separate
 from the linear exploration gauge. Both are decorative, with live numbers
 provided by the adjacent controls.
 
+The Marketing receiver's aerial goes quiet when a whole clip is too expensive
+to sell. Its needle shows the order probability. The single and twin presses
+light up and show a finished clip when the player owns a machine and has wire.
+All three drawings use the theme inks and update without animation timers.
+
 The power illustration shows the live difference between solar generation and
 factory and drone demand. The battery gauge reserves the first and last marks
 for empty and full. The arrow points into storage while charging and toward the

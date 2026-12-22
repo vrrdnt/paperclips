@@ -42,6 +42,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const reveals = useLayoutReveals();
   // A direct subscription inside a panel would bypass the hidden slot.
   const histories = useGameStore(store => store.histories);
+  const sales = useGameStore(store => store.sales);
   const postHuman = s.humanFlag === 0;
   const space = s.spaceFlag === 1;
   const computing = !!s.compFlag && s.dismantle < 7;
@@ -87,7 +88,7 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     if (!sections.includes(section)) return null;
     return <PanelSlot key={key} section={section} visible={!mobile || active === section}>{node}</PanelSlot>;
   }
-  const businessPanel = panel('Production', <BusinessPanel snap={s} histories={histories} />, 'business');
+  const businessPanel = panel('Production', <BusinessPanel snap={s} histories={histories} sales={sales} />, 'business');
   const wirePanel = panel('Production', <WireProductionPanel snap={s} />, 'wire');
   const explorationPanel = panel('Fleet', <SpaceExplorationPanel snap={s} />, 'exploration');
   const designPanel = panel('Fleet', <ProbeDesignPanel snap={s} />, 'design');

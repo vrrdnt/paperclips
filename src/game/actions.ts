@@ -2,10 +2,10 @@ import { numberValue, message } from '../i18n/message';
 // Player commands mutate only the supplied GameState. No browser or storage I/O.
 import { GameState } from './state';
 import { displayMessage } from './messages';
-import { buyWire as autoBuyWire, MIN_CLIP_PRICE } from './systems/business';
+import { buyWire as autoBuyWire, marketingAtLevel, MIN_CLIP_PRICE } from './systems/business';
 import { transferQuote } from './systems/investments';
 import { clampSwarmFocus, swarmStatus } from './systems/swarm';
-import { produceClips } from './production';
+import { CLIPPER_PAYOUT_CHANCE, clipperPayout, EXTRA_MEGA_CLIPPERS, MEGA_BONUS_CHANCE, produceClips } from './production';
 import { nextEquipmentPrice } from './equipment';
 import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
 import { creativitySpeedForProcessors, quantumPulse } from './systems/computing';
@@ -49,8 +49,8 @@ export function makeClipper(s: GameState): void {
   s.clipmakerLevel++;
   s.clipmakerLevel2++;
   s.clipperCost = Math.pow(1.1, s.clipmakerLevel) + 5;
-  if (hasActiveArtifact(s, A.SATOSHIS_PYRAMID) && random(s) < 0.05) {
-    const payout = s.clipmakerLevel * 1000;
+  if (hasActiveArtifact(s, A.SATOSHIS_PYRAMID) && random(s) < CLIPPER_PAYOUT_CHANCE) {
+    const payout = clipperPayout(s.clipmakerLevel);
     s.funds += payout;
     displayMessage(s, message("log.satoshiSPyramidGenerated", { payout: numberValue(payout, 0) }));
   }
@@ -60,8 +60,8 @@ export function makeMegaClipper(s: GameState): void {
   if (s.funds < s.megaClipperCost) return;
   s.funds -= s.megaClipperCost;
   s.megaClipperLevel++;
-  if (hasActiveArtifact(s, A.HEX_MEGA_LOYALTY) && random(s) < 0.06) {
-    s.megaClipperLevel += 6;
+  if (hasActiveArtifact(s, A.HEX_MEGA_LOYALTY) && random(s) < MEGA_BONUS_CHANCE) {
+    s.megaClipperLevel += EXTRA_MEGA_CLIPPERS;
     displayMessage(s, message("log.hexDimensionalMegaclipperLoyaltyChipAdded6Megaclippers"));
   }
   s.megaClipperCost = Math.pow(1.07, s.megaClipperLevel) * 1000;
@@ -88,7 +88,7 @@ export function buyAds(s: GameState): void {
   if (s.funds < cost) return;
   s.funds -= cost;
   s.marketingLvl++;
-  s.marketing = Math.pow(1.1, s.marketingLvl - 1);
+  s.marketing = marketingAtLevel(s.marketingLvl);
   s.adCost = Math.floor(s.adCost * 2);
   displayMessage(s, message("log.marketingLevelIncreasedTo", { marketingLvl: s.marketingLvl }));
 }

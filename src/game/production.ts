@@ -1,4 +1,25 @@
 import type { GameState } from './state';
+import { A, activeArtifactMultiplier } from './artifacts';
+
+export const CLIPPER_PAYOUT_CHANCE = 0.05;
+export const MEGA_BONUS_CHANCE = 0.06;
+export const EXTRA_MEGA_CLIPPERS = 6;
+
+export function clipperPayout(level: number): number {
+  return level * 1000;
+}
+
+// Requested clips per tick, before wire runs out. The shop can also
+// quote a single machine with the current project and artifact bonuses.
+export function autoClipperOutput(s: Pick<GameState, 'clipperBoost' | 'activeArtifacts' | 'clipmakerLevel'>,
+  level = s.clipmakerLevel): number {
+  return s.clipperBoost * activeArtifactMultiplier(s, A.WURTZITE_FANG) * (level / 100);
+}
+
+export function megaClipperOutput(s: Pick<GameState, 'megaClipperBoost' | 'activeArtifacts' | 'megaClipperLevel'>,
+  level = s.megaClipperLevel): number {
+  return s.megaClipperBoost * activeArtifactMultiplier(s, A.LONSDALEITE_CLAW) * (level * 5);
+}
 
 // Shared by manual production, clippers, and factories. Return the actual amount
 // so final manual clips are counted only when wire was consumed.

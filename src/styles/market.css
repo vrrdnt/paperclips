@@ -1,0 +1,35 @@
+.rev-tracker { margin-top: 4px; }
+.market-warning {
+  padding: 4px 0 0;
+  line-height: 1.4;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.machine-readout {
+  display: grid;
+  grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.machine-readout svg {
+  width: 100%;
+  max-width: 112px;
+  color: var(--chart-neutral);
+  justify-self: center;
+}
+.machine-readout .stat-row { flex-wrap: wrap; row-gap: 1px; }
+.machine-readout .stat-label { overflow-wrap: anywhere; }
+.machine-readout .stat-value {
+  margin-inline-start: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.marketing-actions { margin-top: 6px; }
+.marketing-actions .btn { max-width: 100%; overflow-wrap: anywhere; }
+.marketing-actions span { color: var(--success); overflow-wrap: anywhere; }
+.machine-purchase { margin-top: 6px; }
+.machine-purchase .btn { max-width: 100%; overflow-wrap: anywhere; }
+.machine-note { margin-top: 4px; line-height: 1.4; color: var(--text-dim); overflow-wrap: anywhere; }
+.machine-bonus { color: var(--success); }

@@ -123,6 +123,20 @@ Batch allocation requires a positive whole number within the displayed budget.
 These inputs share tap selection and reject malformed groups before spending.
 Both native range controls report their current units to screen readers.
 
+Marketing shares its demand curve and whole-clip order size with the simulation.
+The quote includes advertising and project bonuses immediately after a purchase.
+When an order rounds down to zero, a binary search finds the last cent that
+still yields a sale. The price control shows the result without changing the
+player's price. The two clipper capacity readings use the simulation's output
+before the wire limit, including the current artifact multipliers.
+
+RevTracker averages up to ten seconds of receipts from `incomeTracker`.
+To count clips across price changes, `sampleSales` tracks the difference in
+`clipsSold` over elapsed simulation ticks, even on another tab. It starts
+fresh after a replacement or a gap longer than the window. The first second
+shows a dash. This display history stays out of saves. The original forecast
+fields `avgRev` and `avgSales` retain their existing values for compatibility.
+
 `src/browser/density.ts` owns the independent `paperclips.density` preference
 (`auto`, `compact`, or `comfortable`). It initializes the root `data-density`
 attribute before React renders; CSS variables control the presentation without

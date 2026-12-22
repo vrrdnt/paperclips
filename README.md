@@ -17,6 +17,10 @@ credited to their creators below.
 - At 768–999 px, Investments or Power sit below production, beside the research
   and strategy panels. From 1000 px, the game uses three columns. When the
   window narrows to tabs, the section with keyboard focus stays open.
+- The Marketing dial shows the chance of an order every tenth of a second
+  while clips are in stock. If nobody will buy a whole clip, look under the
+  price control for the highest price that still sells. RevTracker measures
+  recent sales. A dash means it's waiting for a full second of data.
 - The framed terminal log shows the latest three lines. Select it to open
   retained history (up to 500 entries). Artifacts open as a scrollable collection
   with a separate World map tab and a name/effect filter when more than eight

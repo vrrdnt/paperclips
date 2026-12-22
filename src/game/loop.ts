@@ -1,11 +1,11 @@
 import type { GameState } from './state';
 import { A, activeArtifactMultiplier } from './artifacts';
-import { produceClips } from './production';
+import { autoClipperOutput, megaClipperOutput, produceClips } from './production';
 import { syncProbeDesign } from './probes';
 import { updateProjects } from './projects';
 import { tickTournament } from './tournament';
 import { tickOps, tickTrust, tickCreativity, tickQuantum } from './systems/computing';
-import { buyWire, tickWirePrice, tickSales, tickRevenue } from './systems/business';
+import { buyWire, demandAtPrice, marketingAtLevel, tickWirePrice, tickSales, tickRevenue } from './systems/business';
 import { tickPower, acquireMatter, processMatter, exploreUniverse, encounterHazards, spawnFactories, spawnHarvesters, spawnWireDrones, spawnProbes, drift } from './systems/space';
 import { tickCombat, tickBattles } from './systems/combat';
 import { tickSwarm } from './systems/swarm';
@@ -74,8 +74,8 @@ export function tick(s: GameState): void {
 
   // Auto-clipper production — dismantle<4 (original has no humanFlag gate here)
   if (s.dismantle < 4) {
-    const clipperRate = s.clipperBoost * activeArtifactMultiplier(s, A.WURTZITE_FANG) * (s.clipmakerLevel / 100);
-    const megaRate = s.megaClipperBoost * activeArtifactMultiplier(s, A.LONSDALEITE_CLAW) * (s.megaClipperLevel * 5);
+    const clipperRate = autoClipperOutput(s);
+    const megaRate = megaClipperOutput(s);
     if (s.humanFlag) {
       // Track display rate in human phase
       s.clipmakerRate = (clipperRate + megaRate) * 100;
@@ -86,10 +86,8 @@ export function tick(s: GameState): void {
 
   // Demand curve — humanFlag only
   if (s.humanFlag) {
-    s.marketing = Math.pow(1.1, s.marketingLvl - 1);
-    let demand = (0.8 / s.margin) * s.marketing * s.marketingEffectiveness * s.demandBoost;
-    demand = demand + (demand / 10) * s.prestigeU;
-    s.demand = demand;
+    s.marketing = marketingAtLevel(s.marketingLvl);
+    s.demand = demandAtPrice(s, s.marketing);
   }
 
   // AutoClipper availability flag
