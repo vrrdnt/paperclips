@@ -42,3 +42,4 @@ jobs:
         with:
           name: browser-failures-${{ matrix.shard }}
           path: test-results/
+          retention-days: 3
