@@ -4,12 +4,12 @@ import { BarChart2 } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { Sparkline } from '../ui/Sparkline';
 import { Btn } from '../ui/Btn';
-import { DisplaySnapshot, useGameStore } from '../../store/useGameStore';
+import type { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
 import { investDeposit, investWithdraw, investUpgrade } from '../../game/actions';
 import { localizedNumber as formatWithCommas } from '../../i18n';
 
-interface Props { snap: DisplaySnapshot; }
+interface Props { snap: DisplaySnapshot; portfolioHistory: number[]; }
 
 const RISK_OPTIONS = [
   { value: 'low', label: 'investment.risk.low' as const },
@@ -17,9 +17,8 @@ const RISK_OPTIONS = [
   { value: 'hi', label: 'investment.risk.hi' as const },
 ] as const;
 
-export function InvestmentPanel({ snap: s }: Props) {
+export function InvestmentPanel({ snap: s, portfolioHistory }: Props) {
   useLocale();
-  const h = useGameStore(st => st.histories);
   if (!s.investmentEngineFlag || !s.humanFlag) return null;
 
   const invested = s.stocks.reduce((a, st) => a + st.val, 0);
@@ -34,9 +33,9 @@ export function InvestmentPanel({ snap: s }: Props) {
         <span className="stat-label">{tr("investmentPanel.portfolio")}</span>
         <span className="stat-value-lg">${formatWithCommas(portfolio, 2)}</span>
       </div>
-      {h.portfolio.length > 0 && (
+      {portfolioHistory.length > 0 && (
         <div style={{ marginTop: 4, marginBottom: 4 }}>
-          <Sparkline data={h.portfolio} height={38} valuePrefix="$" />
+          <Sparkline data={portfolioHistory} height={38} valuePrefix="$" />
         </div>
       )}
 

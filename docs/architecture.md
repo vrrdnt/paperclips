@@ -35,7 +35,10 @@ functions receive their state explicitly; they never import the singleton.
 switching sections. Gameplay unlocks and dismantling still add or remove panels.
 Below 768 CSS pixels,
 it exposes unlocked Production, Computing, Projects, Strategy and Fleet tabs;
-hidden panels stay mounted and the runtime keeps stepping. Wider layouts show
+hidden panels stay mounted and the runtime keeps stepping. `PanelSlot` skips
+intermediate display frames in inactive tabs. Chart histories are sampled above
+the slot and passed in as props so a returning panel immediately shows current
+data without losing input drafts. Wider layouts show
 two columns through 999 pixels and three columns from 1000 pixels. Wire
 production and exploration have separate presentation components with the
 existing calculations unchanged.

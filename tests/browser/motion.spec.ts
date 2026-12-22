@@ -1,6 +1,55 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+test('inactive phone panels skip display updates and reveal current charts without losing drafts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const epoch = new Date('2026-09-13T00:00:00Z');
+  await page.clock.install({ time: epoch });
+  await page.clock.pauseAt(epoch);
+  const save = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
+  await page.addInitScript(state => localStorage.setItem('upc_v2', JSON.stringify(state)),
+    { ...save, trust: 500, operations: 0, standardOps: 0, randomState: 123 });
+  await page.goto('/');
+  const section = (name: string) => page.getByRole('tab', { name, exact: true });
+  await section('Computing').click();
+  const draft = page.locator('.compute-batch-input');
+  await draft.fill('12');
+  const computing = page.locator('[data-section="Computing"]');
+  const before = await computing.allTextContents();
+  await section('Projects').click();
+  await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    const observer = new MutationObserver(changes => {
+      main.dataset.hiddenChanges = String(Number(main.dataset.hiddenChanges ?? 0) + changes.length);
+    });
+    for (const slot of document.querySelectorAll('.game-panel-slot[hidden]')) {
+      observer.observe(slot, { childList: true, subtree: true, attributes: true, characterData: true });
+    }
+  });
+  await page.clock.runFor(2000);
+  const live = await page.evaluate(async () => {
+    const modulePath = '/src/store/useGameStore.ts';
+    const { snap, histories } = (await import(modulePath)).useGameStore.getState();
+    return { ticks: snap.ticks, clips: snap.clips, samples: histories.portfolio.length };
+  });
+  expect(live.ticks).toBe(save.ticks + 200);
+  expect(live.clips).toBeGreaterThan(save.clips);
+  expect(live.samples).toBe(21);
+  expect(await page.locator('main').getAttribute('data-hidden-changes')).toBeNull();
+  await section('Computing').click();
+  await expect(draft).toHaveValue('12');
+  expect(await computing.allTextContents()).not.toEqual(before);
+  await section('Strategy').click();
+  const plot = page.locator('[data-section="Strategy"] .sparkline polyline');
+  const points = () => plot.evaluate(el => (el as SVGPolylineElement).points.numberOfItems);
+  expect(await points()).toBe(live.samples);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator('.game-panel-slot[hidden]')).toHaveCount(0);
+  await expect(draft).toHaveValue('12');
+  await page.clock.runFor(300);
+  expect(await points()).toBe(live.samples + 3);
+});
+
 test('offscreen fleet tabs stop painting and resume with the live battle', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   const epoch = new Date('2026-09-13T00:00:00Z');

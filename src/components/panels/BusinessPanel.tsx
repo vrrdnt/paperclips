@@ -5,7 +5,7 @@ import { SectionCard } from '../ui/SectionCard';
 import { Sparkline } from '../ui/Sparkline';
 import { Slider } from '../ui/Slider';
 import { Btn } from '../ui/Btn';
-import { DisplaySnapshot, useGameStore } from '../../store/useGameStore';
+import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
 import {
   clipClick, buyWire, lowerPrice, raisePrice, setPrice, buyAds, toggleWireBuyer,
@@ -15,11 +15,10 @@ import {
 import { localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { A, hasActiveArtifact } from '../../game/artifacts';
 
-interface Props { snap: DisplaySnapshot; }
+interface Props { snap: DisplaySnapshot; histories: Histories; }
 
-export function BusinessPanel({ snap: s }: Props) {
+export function BusinessPanel({ snap: s, histories }: Props) {
   useLocale();
-  const h = useGameStore(st => st.histories);
   const hasRevTracker = s.projectFlags[42] === 1;
   const price = s.margin.toFixed(2);
   const adCost = effectiveAdCost(s);
@@ -125,7 +124,7 @@ export function BusinessPanel({ snap: s }: Props) {
           </div>
           {hasRevTracker && (
             <div style={{ marginTop: 4 }}>
-              <Sparkline data={h.revenue} height={38} valuePrefix="$" />
+              <Sparkline data={histories.revenue} height={38} valuePrefix="$" />
             </div>
           )}
           {hasRevTracker && (
@@ -183,7 +182,7 @@ export function BusinessPanel({ snap: s }: Props) {
             </div>
             {hasRevTracker && (
               <div style={{ marginTop: 4 }}>
-                <Sparkline data={h.wireCost} height={38} invertTrend valuePrefix="$" />
+                <Sparkline data={histories.wireCost} height={38} invertTrend valuePrefix="$" />
               </div>
             )}
           </div>

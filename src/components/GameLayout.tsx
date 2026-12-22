@@ -1,7 +1,7 @@
 import { tr, localizedNumber } from '../i18n';
 import { numberValue } from '../i18n/message';
 import { useLocale } from '../i18n/react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Factory, Cpu, FlaskConical, Swords, Rocket, Check } from 'lucide-react';
 import { getActiveProjects } from '../game/projects';
 import { PanelVisibility } from './ui/PanelVisibility';
@@ -19,15 +19,31 @@ import { ProbeDesignPanel } from './panels/ProbeDesignPanel';
 import { PowerPanel } from './panels/PowerPanel';
 import { SwarmPanel } from './panels/SwarmPanel';
 import { CombatPanel } from './panels/CombatPanel';
-import type { DisplaySnapshot } from '../store/useGameStore';
+import { useGameStore, type DisplaySnapshot } from '../store/useGameStore';
 
 type Section = 'Production' | 'Computing' | 'Projects' | 'Strategy' | 'Fleet';
 const sectionLabels = {"Production":"sections.production","Computing":"sections.computing","Projects":"sections.projects","Strategy":"sections.strategy","Fleet":"sections.fleet"} as const;
 const sectionIcons = { Production: Factory, Computing: Cpu, Projects: FlaskConical, Strategy: Swords, Fleet: Rocket };
 
+interface PanelSlotProps {
+  section: Section;
+  visible: boolean;
+  children: ReactNode;
+}
+
+// Keep drafts and focus state mounted. Commit both visibility transitions so
+// held controls stop immediately and the first visible frame is always fresh.
+const PanelSlot = memo(function PanelSlot({ section, visible, children }: PanelSlotProps) {
+  return <PanelVisibility.Provider value={visible}>
+    <div className="game-panel-slot" data-section={section} hidden={!visible}>{children}</div>
+  </PanelVisibility.Provider>;
+}, (before, after) => !before.visible && !after.visible && before.section === after.section);
+
 /** Panel placement and navigation are presentation state, never part of a save. */
 export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   useLocale();
+  // A direct subscription inside a panel would bypass the hidden slot.
+  const histories = useGameStore(store => store.histories);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [selected, setSelected] = useState<Section>('Production');
   const scrollPositions = useRef<Partial<Record<Section, number>>>({});
@@ -113,12 +129,12 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
     setSelected(section);
   }
   function panel(section: Section, node: ReactNode, key: string) {
-    const visible = !mobile || active === section;
-    return <PanelVisibility.Provider value={visible} key={key}>
-      <div className="game-panel-slot" data-section={section} hidden={!visible}>{node}</div>
-    </PanelVisibility.Provider>;
+    // Unlocking and dismantling add/remove sections even when another tab
+    // is active. Mount their first frame so project reveals stay in sync.
+    if (!sections.includes(section)) return null;
+    return <PanelSlot key={key} section={section} visible={!mobile || active === section}>{node}</PanelSlot>;
   }
-  const businessPanel = panel('Production', <BusinessPanel snap={s} />, 'business');
+  const businessPanel = panel('Production', <BusinessPanel snap={s} histories={histories} />, 'business');
   const wirePanel = panel('Production', <WireProductionPanel snap={s} />, 'wire');
   const explorationPanel = panel('Fleet', <SpaceExplorationPanel snap={s} />, 'exploration');
   const designPanel = panel('Fleet', <ProbeDesignPanel snap={s} />, 'design');
@@ -180,9 +196,9 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
           {panel('Projects', <ProjectsPanel snap={s} projects={projects} />, 'projects')}
         </div>
         <div className="col-right">
-          {hasTabs && workshop}
+          {hasTabs && !mobile && workshop}
           {panel('Strategy', <StrategyPanel snap={s} />, 'strategy')}
-          {!postHuman && <>{panel('Strategy', <InvestmentPanel snap={s} />, 'investment')}{wirePanel}{explorationPanel}{designPanel}</>}
+          {!postHuman && <>{panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio} />, 'investment')}{wirePanel}{explorationPanel}{designPanel}</>}
           {(!postHuman || !space) && powerPanel}
           {!postHuman && swarmPanel}
           {(!postHuman || space) && combatPanel}
