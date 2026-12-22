@@ -8,7 +8,7 @@ import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/
 import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy } from 'lucide-react';
 import { game } from '../game/runtime';
 import { copyText } from '../browser/clipboard';
-import { localizedCompact as spellf } from '../i18n';
+import { ClipTotal } from './ui/ClipTotal';
 import { autonomousMinutes, needsCentralCoordination } from '../game/autonomy';
 import { artifactMapUnlocked } from '../game/artifacts';
 import type { DisplaySnapshot } from '../store/useGameStore';
@@ -64,7 +64,6 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   }, [showTopMenu, closeMenu]);
 
   const artifactsUnlocked = artifactMapUnlocked(snap);
-  const clipUnit = snap.clips === 1 ? tr('gameHeader.clip') : tr('gameHeader.clips2');
 
   function handleReset() {
     if (!confirm(tr("gameHeader.resetAllProgressIncludingPrestigeAndArtifactsThis"))) return;
@@ -118,10 +117,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           <Paperclip size={22} aria-hidden="true" />
           <span>{tr('gameHeader.paperclips')}</span>
         </h1>
-        <div className="header-clip-count" aria-label={tr("gameHeader.clips", { clips: spellf(snap.clips), unit: clipUnit })}>
-          <span className="header-clip-number">{spellf(snap.clips)}</span>
-          <span className="header-clip-unit">{clipUnit}</span>
-        </div>
+        <ClipTotal clips={snap.clips} />
         <div className="app-header-right">
           <Btn
             className={saveConfirmed ? 'header-save-btn is-saved' : 'header-save-btn'}

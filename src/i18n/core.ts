@@ -60,6 +60,21 @@ export function formatNumber(value: NumberValue, catalog: LocaleCatalog = ENGLIS
   }).format(value.decimals ? n : Math.floor(n));
 }
 
+/** Already a percent. Keep tiny discoveries legible and reserve 100% for completion. */
+export function formatExploration(percent: number, catalog: LocaleCatalog = ENGLISH): string {
+  return numberFormat(catalog.numberLocale, {
+    style: 'unit', unit: 'percent',
+    notation: percent > 0 && percent < .0001 ? 'scientific' : 'standard',
+    maximumSignificantDigits: percent > 99.9999 && percent < 100 ? 17 : 6,
+  }).format(percent);
+}
+
+export function formatScientific(value: number, catalog: LocaleCatalog = ENGLISH): string {
+  return numberFormat(catalog.numberLocale, {
+    notation: 'scientific', minimumFractionDigits: 1, maximumFractionDigits: 3,
+  }).format(value);
+}
+
 function valueText(value: MessageValue, catalog: LocaleCatalog): string {
   if (typeof value === 'number') return String(value);
   if (typeof value === 'string') return value;

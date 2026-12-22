@@ -64,29 +64,34 @@
 }
 
 .header-clip-count {
-  flex: 1 1 auto;
+  position: relative;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: 1px 4px;
+  padding: 0 10px;
   overflow: hidden;
   white-space: nowrap;
   color: var(--text);
   font-family: var(--font-mono);
 }
 
-.header-clip-number {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.header-clip-number, .header-clip-measure {
+  flex: none;
+  width: max-content;
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.header-clip-measure { position: absolute; inset-inline-end: 0; visibility: hidden; }
 
 .header-clip-unit {
   flex: 0 0 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--text-dim);
   font-size: 11px;
 }
@@ -273,14 +278,8 @@
   margin-top: 5px;
 }
 
-/* Keep the primary number visible on cramped screens. */
+/* Leave space for the number even when the artifact map is unlocked. */
 @media (max-width: 380px) {
-  .header-clip-count { flex-wrap: wrap; overflow: visible; white-space: normal; }
-  .header-clip-number { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-  .app-header-title {
-    flex-basis: 34px;
-    width: 34px;
-  }
   .app-header-right {
     gap: 5px;
   }
@@ -334,6 +333,12 @@
   .app-body-phase2,
   .app-body-phase3 {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .app-body-phase3 {
+    /* A tall Fleet column should leave space below Strategy, not split
+       the gap between Strategy and Projects as probe rows grow. */
+    grid-template-rows: auto 1fr;
   }
 
   .app-body-human .col-left,

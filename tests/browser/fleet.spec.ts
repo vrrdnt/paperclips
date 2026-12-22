@@ -1,0 +1,172 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { A } from '../../src/game/artifacts';
+import type { GameState } from '../../src/game/state';
+
+async function openFleet(page: Page, width: number, changes: Partial<GameState> = {}) {
+  const save = JSON.parse(readFileSync('dev-saves/07-phase3-endgame.json', 'utf8'));
+  await page.setViewportSize({ width, height: 760 });
+  await page.addInitScript(state => {
+    localStorage.setItem('upc_v2', JSON.stringify(state));
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+  }, { ...save, ...changes, randomState: 123 });
+  await page.goto('/');
+  if (width < 768) await page.getByRole('tab', { name: 'Fleet' }).click();
+  await expect(page.getByRole('heading', { name: 'Space Exploration' })).toBeVisible();
+}
+
+async function update(page: Page, changes: Partial<GameState> = {}) {
+  return page.evaluate(async changes => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    const state: GameState = game.state;
+    Object.assign(state, changes);
+    game.publish();
+    return { unused: state.unusedClips, launched: state.probesLaunched, count: state.probeCount,
+      trust: state.probeTrust, speed: state.probeSpeed, yomi: state.yomi, max: state.maxTrust, honor: state.honor };
+  }, changes);
+}
+
+test('exact launch funds keep a stranded fleet playable, and buy only one probe', async ({ page }) => {
+  await openFleet(page, 320, { unusedClips: 1e17 - 16, probeCount: 0, probesLaunched: 0 });
+  const launch = page.getByRole('button', { name: /Launch Probe/ });
+  await expect(launch).toBeDisabled();
+  await update(page, { unusedClips: 1e17 });
+  await expect(launch).toBeEnabled();
+  await launch.click();
+  expect(await update(page)).toMatchObject({ unused: 0, launched: 1, count: 1 });
+  await expect(launch).toBeDisabled();
+});
+
+test('the cost to raise the trust ceiling shows its fractional honor', async ({ page }) => {
+  await openFleet(page, 390, { honor: 91117, maxTrust: 40 });
+  const limit = page.getByRole('button', { name: /91,117\.99 honor/ });
+  await expect(limit).toBeDisabled();
+  await update(page, { honor: 91117.99 });
+  await expect(limit).toBeEnabled();
+  await limit.click();
+  expect(await update(page)).toMatchObject({ honor: 0, max: 50 });
+  await expect(limit).toBeDisabled();
+});
+
+test('the exploration scale distinguishes the first probe from zero and almost complete from done', async ({ page }) => {
+  await openFleet(page, 320);
+  const scale = page.getByRole('progressbar', { name: 'Universe explored' });
+  const panel = page.locator('.section-card').filter({ has: scale });
+  for (const [colonized, text] of [[0, '0%'], [3.33e-24, '3.33E-24%'], [.027, '0.027%'],
+    [99.9, '99.9%'], [99.99999999999999, '99.99999999999999%'], [100, '100%']] as const) {
+    await update(page, { colonized });
+    await expect(scale).toHaveAttribute('aria-valuenow', String(colonized));
+    await expect(scale).toHaveAttribute('aria-valuetext', text);
+    await expect(panel.locator('.stat-value').first()).toHaveText(text);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});
+
+for (const width of [320, 1280]) {
+  test(`assigned trust and free artifact points stay separate at ${width}px`, async ({ page }) => {
+    await openFleet(page, width, {
+      yomi: 117425, probeTrust: 40, collectedArtifacts: [A.ABANDONED_HYPERBOLIC_SOLITON, A.BATTLE_BEACON],
+      activeArtifacts: [A.BATTLE_BEACON],
+    });
+    const up = page.getByRole('button', { name: 'Increase Speed', exact: true });
+    const down = page.getByRole('button', { name: 'Decrease Speed', exact: true });
+    const panel = page.locator('.section-card').filter({ has: up });
+    await expect(up).toBeDisabled();
+    await expect(down).toHaveAccessibleDescription('5 assigned, 0 available');
+    await page.getByRole('button', { name: 'Artifact map' }).click();
+    await page.locator('.artifact-item').filter({ hasText: 'Probe speed +3' }).getByRole('button').click();
+    await page.keyboard.press('Escape');
+    await expect(panel.getByText('Artifact bonuses cost no trust.')).toBeVisible();
+    await expect(down).toHaveAccessibleDescription(/5 assigned.*3 from artifacts.*8 effective.*0 available/);
+    await page.getByRole('button', { name: /117,425 yomi/ }).click();
+    await expect(up).toBeEnabled();
+    await expect(up).toHaveAccessibleDescription(/1 available/);
+    await up.press('Enter');
+    expect(await update(page)).toMatchObject({ speed: 6, trust: 41, yomi: 0 });
+    await expect(up).toBeDisabled();
+    await expect(down).toHaveAccessibleDescription(/6 assigned.*3 from artifacts.*9 effective.*0 available/);
+    await expect(panel.getByRole('button', { name: 'Decrease Combat' })).toHaveAccessibleDescription(/3 from artifacts/);
+    await expect(panel.getByRole('button', { name: 'Increase Exploration' })).toHaveAccessibleDescription('5 assigned, 0 available');
+    const min = width < 768 ? 40 : 28;
+    for (const button of await panel.locator('.probe-grid button').all()) {
+      const bounds = (await button.boundingBox())!;
+      expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(min);
+    }
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+}
+
+test('a tall fleet column leaves a single panel gap above strategy on tablets', async ({ page }) => {
+  const save = JSON.parse(readFileSync('dev-saves/06-phase3-space.json', 'utf8'));
+  await page.addInitScript(() => localStorage.setItem('paperclips.density', 'compact'));
+  await openFleet(page, 800, { ...save, battleFlag: 0 });
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [768, 800, 999]) {
+    await page.setViewportSize({ width, height: 1280 });
+    // On Windows WebKit the always-present scrollbar occupies part of
+    // the media viewport. Check that phone layout too, then measure the
+    // grid at the requested CSS width, including its exact breakpoints.
+    const gutter = await page.evaluate(width => matchMedia(`(width: ${width}px)`).matches
+      ? 0 : innerWidth - document.documentElement.clientWidth, width);
+    if (gutter > 0) {
+      if (width - gutter < 768) {
+        await expect(page.getByRole('tablist')).toBeVisible();
+        await expect(page.locator('.app-body')).toHaveCSS('display', 'flex');
+      }
+      await page.setViewportSize({ width: width + gutter, height: 1280 });
+    }
+    expect(await page.evaluate(width => matchMedia(`(width: ${width}px)`).matches, width)).toBe(true);
+    await expect(page.locator('.app-body')).toHaveCSS('display', 'grid');
+    const gap = await page.locator('.app-body').evaluate(grid => {
+      const center = grid.querySelector('.col-center')!.getBoundingClientRect();
+      const right = grid.querySelector('.col-right')!.getBoundingClientRect();
+      return right.top - center.bottom - parseFloat(getComputedStyle(grid).rowGap);
+    });
+    expect(Math.abs(gap)).toBeLessThan(1);
+  }
+});
+
+test('idle and reduced-motion views keep the combat report without flashes or a blank canvas', async ({ page }) => {
+  await openFleet(page, 390, { probeCount: 1e10, drifterCount: 2e9, probeHaz: 10 });
+  const panel = page.locator('.section-card').filter({ has: page.getByRole('heading', { name: 'Combat', exact: true }) });
+  const canvas = panel.locator('canvas');
+  const status = panel.getByRole('status');
+  await expect(panel.locator('.listening-post')).toBeVisible();
+  await expect(status).toContainText('Awaiting drifter attack');
+  await expect(canvas).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const battleName = await page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const loop = '/src/game/loop.ts';
+    const { game } = await import(path);
+    const { tick } = await import(loop);
+    for (let i = 0; i < 114; i++) tick(game.state);
+    game.publish();
+    return game.state.battles[0].name;
+  });
+  await expect(status).toContainText(battleName);
+  await expect(panel.getByText('Probes', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Drifters', { exact: true })).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(canvas).toBeVisible();
+  await expect(panel.locator('.listening-post')).toHaveCount(0);
+  await expect(canvas).toHaveAttribute('aria-hidden', 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(canvas).toHaveCount(0);
+  await page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    Object.assign(game.state.battles[0], { over: true, result: 'defeat', honorApplied: true, honor: -12, endDelay: 3 });
+    game.publish();
+  });
+  await expect(status).toContainText(battleName);
+  await expect(status).toContainText(/defeat/i);
+  await expect(status).toContainText('-12 honor');
+  await update(page, { battles: [], drifterCount: 0 });
+  await expect(status).toHaveText('No active battle');
+  await expect(panel.locator('.listening-post')).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+});

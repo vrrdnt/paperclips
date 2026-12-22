@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeInitialState, type Ship } from '../src/game/state';
-import { tickBattles } from '../src/game/systems/combat';
+import { tickBattles, visibleBattle } from '../src/game/systems/combat';
+import { hydrateGameState } from '../src/game/hydrate';
 
 function edgeBattle() {
   // Start in the four corner cells in non-spatial order, plus a crowd in
@@ -22,6 +23,20 @@ function edgeBattle() {
 }
 
 describe('combat grid', () => {
+  it('selects the same most recent live battle for the display, migration and simulation', () => {
+    const state = edgeBattle();
+    const battle = state.battles[0];
+    state.battles = [battle, { ...battle, id: 2 }, { ...battle, id: 3, over: true }];
+    expect(visibleBattle(state)?.id).toBe(2);
+    expect(state.battles).toHaveLength(3);
+    expect(hydrateGameState(state).battles.map(b => b.id)).toEqual([2]);
+    state.battles[1].over = true;
+    state.battles[0].over = true;
+    expect(visibleBattle(state)?.id).toBe(3);
+    tickBattles(state);
+    expect(state.battles.map(b => b.id)).toEqual([3]);
+  });
+
   it('keeps row-major rolls and alternating in-place movement at edges and in crowds', () => {
     const state = edgeBattle();
     tickBattles(state);

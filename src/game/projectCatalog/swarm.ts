@@ -2,6 +2,7 @@ import { message } from '../../i18n/message';
 import { displayMessage } from '../messages';
 import { A, activeArtifactMultiplier, hasActiveArtifact } from '../artifacts';
 import { type Project } from './types';
+import { canLaunchProbe } from '../probes';
 
 export const swarmProjects: Project[] = [
   {
@@ -338,7 +339,7 @@ export const swarmProjects: Project[] = [
     trigger: (s) =>
       s.spaceFlag === 1 &&
       s.probeCount === 0 &&
-      s.unusedClips < Math.pow(10, 17) &&
+      !canLaunchProbe(s) &&
       s.milestoneFlag < 15,
     cost: (s) => s.memory >= 10,
     effect: (s) => {

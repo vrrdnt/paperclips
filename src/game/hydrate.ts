@@ -6,6 +6,8 @@ import { validateSavedState } from './saveValidation';
 import { ENDING_CREDITS } from './ending';
 import { displayMessage } from './messages';
 import { creativitySpeedForProcessors } from './systems/computing';
+import { PROBE_ATTRIBUTES, syncProbeDesign } from './probes';
+import { normalizeBattleQueue } from './systems/combat';
 
 type WholeLevelKey = 'factoryLevel' | 'harvesterLevel' | 'wireDroneLevel';
 type PartialSpawnKey = 'partialFactorySpawn' | 'partialHarvesterSpawn' | 'partialWireDroneSpawn';
@@ -16,26 +18,7 @@ type LegacySavedState = Partial<GameState> & {
   battleNumbers?: number[];
 };
 type LegacyStock = Stock & { total?: number };
-type ProbeAttrKey =
-  | 'probeSpeed'
-  | 'probeNav'
-  | 'probeRep'
-  | 'probeHaz'
-  | 'probeFac'
-  | 'probeHarv'
-  | 'probeWire'
-  | 'probeCombat';
 
-const PROBE_ATTR_KEYS: ProbeAttrKey[] = [
-  'probeSpeed',
-  'probeNav',
-  'probeRep',
-  'probeHaz',
-  'probeFac',
-  'probeHarv',
-  'probeWire',
-  'probeCombat',
-];
 const BATTLE_NAME_COUNT = 105;
 
 function finiteNonNegative(value: number): number {
@@ -57,13 +40,12 @@ function normalizeProbeDesign(s: GameState): void {
     s.probeCombat = 0;
   }
 
-  for (const key of PROBE_ATTR_KEYS) {
+  for (const key of PROBE_ATTRIBUTES) {
     s[key] = Math.floor(finiteNonNegative(s[key]));
   }
 
   s.probeTrust = Math.floor(finiteNonNegative(s.probeTrust));
-  s.probeTrustUsed = PROBE_ATTR_KEYS.reduce((total, key) => total + s[key], 0);
-  s.probeTrustCost = Math.floor(Math.pow(s.probeTrust + 1, 1.47) * 500);
+  syncProbeDesign(s);
 }
 
 function normalizeBattles(s: GameState): void {
@@ -77,19 +59,6 @@ function normalizeBattles(s: GameState): void {
     b.initialClipProbes = finiteNonNegative(b.initialClipProbes || b.clipProbes);
     b.initialDrifterProbes = finiteNonNegative(b.initialDrifterProbes || b.drifterProbes);
   }
-}
-
-function normalizeBattleQueue(s: GameState): void {
-  if (s.battles.length <= 1) return;
-
-  let selected = s.battles[s.battles.length - 1];
-  for (let i = s.battles.length - 1; i >= 0; i--) {
-    if (!s.battles[i].over) {
-      selected = s.battles[i];
-      break;
-    }
-  }
-  s.battles = selected ? [selected] : [];
 }
 
 function normalizeBattleNameNumbers(s: GameState, loaded: LegacySavedState): void {
@@ -232,7 +201,7 @@ export function hydrateGameState(input: unknown): GameState {
   merged.readouts = reconstructReadoutsFromProjectFlags(merged);
   for (const credit of ENDING_CREDITS.slice(0, Math.max(0, merged.milestoneFlag - 15))) displayMessage(merged, credit);
   if ((!merged.battleName || !merged.battleScale) && merged.battles.length > 0) {
-    const activeBattle = merged.battles.find(b => !b.over) ?? merged.battles[0];
+    const activeBattle = merged.battles[0];
     merged.battleName = merged.battleName || activeBattle.name;
     merged.battleScale = merged.battleScale || activeBattle.scale || activeBattle.unitSize;
   }

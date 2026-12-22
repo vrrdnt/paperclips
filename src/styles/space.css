@@ -19,14 +19,19 @@
 /* ── Space / probe sliders ──────────────────────────────────────── */
 .probe-grid {
   display: grid;
-  grid-template-columns: auto 1fr auto auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(2ch, auto) auto auto;
   align-items: center;
-  gap: 4px 8px;
-  font-size: 11px;
+  gap: 6px 8px;
+  font-size: 12px;
 }
 
-.probe-label { color: var(--text-dim); }
-.probe-val { text-align: center; min-width: 20px; }
+.probe-label { color: var(--text-dim); overflow-wrap: anywhere; }
+.probe-label .progress-bar { margin: 3px 0 0; }
+.probe-val { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.probe-bonus { color: var(--success); }
+.probe-bonus + .probe-grid { margin-top: 6px; }
+/* Larger touch and comfort targets come from the shared button minimums. */
+.probe-grid .btn { width: 30px; height: 30px; padding: 0; font-size: 16px; }
 
 .universe-progress {
   position: relative;
@@ -39,6 +44,7 @@
 }
 
 .universe-progress svg { width: 100%; display: block; }
+.launch-label { text-wrap: balance; }
 .universe-progress-track {
   position: relative;
   height: 6px;
@@ -52,86 +58,49 @@
 }
 .universe-progress-fill { height: 100%; background: var(--accent); }
 
-/* ── Combat canvas ──────────────────────────────────────────────── */
-.combat-canvas {
+/* ── Fleet receiver and battle report ─────────────────────────── */
+.combat-canvas, .listening-post {
   width: 100%;
   height: auto;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--combat-bg);
   display: block;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--combat-bg);
 }
+.listening-post { background: var(--console-bg); color: var(--chart-neutral); }
 
-/* ── Battle list ────────────────────────────────────────────────── */
 .battle-heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 18px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  gap: 4px 8px;
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text);
 }
-
-.battle-outcome-pill {
-  flex: 0 0 auto;
-  padding: 1px 5px;
-  border: 1px solid var(--border2);
-  border-radius: 4px;
-  font-size: 9px;
-  line-height: 1.4;
-  letter-spacing: 0;
-}
-
-.battle-outcome-pill.victory {
-  color: var(--success);
-  border-color: rgba(var(--victory-rgb),0.45);
-}
-
-.battle-outcome-pill.defeat {
-  color: var(--danger);
-  border-color: rgba(var(--defeat-rgb),0.45);
-}
-
-.battle-outcome-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 11px;
-}
-
-.battle-outcome-row.victory {
-  color: var(--success);
-}
-
-.battle-outcome-row.defeat {
-  color: var(--danger);
-}
-
+.battle-outcome { font-weight: 600; }
+.battle-outcome.victory { color: var(--success); }
+.battle-outcome.defeat { color: var(--danger); }
 .battle-report-grid {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 3px 8px;
-  margin-top: 6px;
-  font-size: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin-top: 8px;
 }
-
-.battle-idle {
-  margin-top: 6px;
-  font-size: 10px;
-  color: var(--text-muted);
+.battle-report-grid .stat-value { text-align: end; }
+.battle-report-grid .stat-label { overflow-wrap: anywhere; }
+.ship-key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+  background: var(--probe);
 }
-
-.battle-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11px;
-  padding: 3px 0;
-  border-bottom: 1px solid var(--border);
+.ship-key.drifter {
+  background: var(--drifter);
+  box-shadow: inset 0 0 0 2px var(--drifter-backing);
 }

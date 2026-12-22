@@ -1,10 +1,10 @@
 import { random } from '../random';
 import { MAX_SHIPS_PER_SIDE, type GameState, type Battle, type Ship } from '../state';
-import { A, effectiveProbeAttr } from '../artifacts';
+import { probeLevel } from '../probes';
 
 // ── Combat ────────────────────────────────────────────────────────────────
-const BATTLE_W = 310;
-const BATTLE_H = 150;
+export const BATTLE_W = 310;
+export const BATTLE_H = 150;
 const BATTLE_GRID_W = 31;
 const BATTLE_GRID_H = 15;
 const BATTLE_INV_GRID_W = 1 / (BATTLE_W / BATTLE_GRID_W);
@@ -202,17 +202,18 @@ function stepBattles(s: GameState): void {
   }
 }
 
-function normalizeBattleQueue(s: GameState): Battle | undefined {
-  if (s.battles.length <= 1) return s.battles[0];
-
-  let selected: Battle | undefined;
+// Legacy saves can include multiple reports. The last live battle takes
+// precedence, followed by the most recent result and its moving survivors.
+export function visibleBattle(s: Pick<GameState, 'battles'>): Battle | undefined {
   for (let i = s.battles.length - 1; i >= 0; i--) {
-    if (!s.battles[i].over) {
-      selected = s.battles[i];
-      break;
-    }
+    if (!s.battles[i].over) return s.battles[i];
   }
-  selected = selected ?? s.battles[s.battles.length - 1];
+  return s.battles[s.battles.length - 1];
+}
+
+export function normalizeBattleQueue(s: GameState): Battle | undefined {
+  if (s.battles.length <= 1) return s.battles[0];
+  const selected = visibleBattle(s);
   s.battles = selected ? [selected] : [];
   return selected;
 }
@@ -342,8 +343,8 @@ function moveSingleBattleShip(
 }
 
 function doBattleCombat(s: GameState, b: Battle, grid: BattleCache): void {
-  const probeCombat = effectiveProbeAttr(s, s.probeCombat, A.BATTLE_BEACON);
-  const probeSpeed = effectiveProbeAttr(s, s.probeSpeed, A.ABANDONED_HYPERBOLIC_SOLITON);
+  const probeCombat = probeLevel(s, 'probeCombat');
+  const probeSpeed = probeLevel(s, 'probeSpeed');
   const pX = probeCombat * PROBE_COMBAT_BASE_RATE;
   const dX = DRIFTER_COMBAT;
   const ooda = s.projectFlags[120] === 1 ? probeSpeed * 0.2 : 0;
@@ -431,7 +432,7 @@ function applyBattleHonor(s: GameState, b: Battle): void {
   b.honorApplied = true;
 }
 
-function battleEndTimer(s: GameState): number {
+export function battleEndTimer(s: Pick<GameState, 'projectFlags'>): number {
   return s.projectFlags[121] === 1 ? 200 : 100;
 }
 

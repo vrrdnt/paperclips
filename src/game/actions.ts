@@ -5,6 +5,7 @@ import { displayMessage } from './messages';
 import { buyWire as autoBuyWire } from './systems/business';
 import { produceClips } from './production';
 import { nextEquipmentPrice } from './equipment';
+import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
 import { creativitySpeedForProcessors, quantumPulse } from './systems/computing';
 import { random } from './random';
 import {
@@ -18,6 +19,7 @@ import {
   markArtifactTriggerUsed,
   warpToCompletedCell,
 } from './artifacts';
+export { probeUsed } from './probes';
 export { runTourney } from './tournament';
 
 export const MIN_CLIP_PRICE = 0.01;
@@ -207,9 +209,8 @@ export function toggleAutoTourney(s: GameState): void {
 
 // ── Space phase ───────────────────────────────────────────────────────────
 export function makeProbe(s: GameState): void {
-  const cost = Math.pow(10, 17);
-  if (s.unusedClips < cost) return;
-  s.unusedClips -= cost;
+  if (!canLaunchProbe(s)) return;
+  s.unusedClips -= PROBE_BASE_COST;
   s.probeCount++;
   s.probesLaunched++;
 }
@@ -271,27 +272,20 @@ export function makeBattery(s: GameState, qty = 1): void {
 }
 
 // ── Probe design ──────────────────────────────────────────────────────────
-type ProbeAttr = 'probeSpeed' | 'probeNav' | 'probeRep' | 'probeHaz' | 'probeFac' | 'probeHarv' | 'probeWire' | 'probeCombat';
-
 export function raiseProbeAttr(s: GameState, attr: ProbeAttr): void {
   if (attr === 'probeCombat' && s.projectFlags[131] !== 1) return;
   const used = probeUsed(s);
   if (s.probeTrust - used < 1) return;
-  (s[attr] as number)++;
+  s[attr]++;
 }
 
 export function lowerProbeAttr(s: GameState, attr: ProbeAttr): void {
-  if ((s[attr] as number) < 1) return;
-  (s[attr] as number)--;
-}
-
-export function probeUsed(s: GameState): number {
-  return s.probeSpeed + s.probeNav + s.probeRep + s.probeHaz +
-    s.probeFac + s.probeHarv + s.probeWire + s.probeCombat;
+  if (s[attr] < 1) return;
+  s[attr]--;
 }
 
 export function increaseProbeTrust(s: GameState): void {
-  const cost = Math.floor(Math.pow(s.probeTrust + 1, 1.47) * 500);
+  const cost = probeTrustCost(s.probeTrust);
   if (s.yomi < cost || s.probeTrust >= s.maxTrust) return;
   s.yomi -= cost;
   s.probeTrust++;

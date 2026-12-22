@@ -3,20 +3,12 @@ import { PanelVisibility } from '../ui/PanelVisibility';
 import { subscribeTheme } from '../../browser/theme';
 import type { Battle, Ship } from '../../game/state';
 import { game } from '../../game/runtime';
+import { BATTLE_W as W, BATTLE_H as H, visibleBattle } from '../../game/systems/combat';
 
 // Logical drawing space; the backing store is scaled up for crisp pixels.
-const W = 310;
-const H = 150;
 const SCALE = 2;
 
-function visibleBattle(): Battle | null {
-  for (let i = game.state.battles.length - 1; i >= 0; i--) {
-    if (!game.state.battles[i].over) return game.state.battles[i];
-  }
-  return game.state.battles[game.state.battles.length - 1] ?? null;
-}
-
-export function CombatCanvas({ active }: { active: boolean }) {
+export function CombatCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const visible = useContext(PanelVisibility);
 
@@ -29,7 +21,7 @@ export function CombatCanvas({ active }: { active: boolean }) {
 
     let raf = 0;
     let lastTick = -1;
-    let lastBattle: Battle | null = null;
+    let lastBattle: Battle | undefined;
     let palette: Record<string, string> = {};
     const updatePalette = () => {
       const style = getComputedStyle(document.documentElement);
@@ -72,7 +64,7 @@ export function CombatCanvas({ active }: { active: boolean }) {
     }
 
     function paint(force = false) {
-      const battle = visibleBattle();
+      const battle = visibleBattle(game.state);
       if (!force && battle === lastBattle && (!battle || game.state.ticks === lastTick)) return;
       lastTick = game.state.ticks;
       lastBattle = battle;
@@ -90,20 +82,26 @@ export function CombatCanvas({ active }: { active: boolean }) {
       raf = requestAnimationFrame(frame);
     }
 
-    // Draw immediately on mount, theme changes and tab switches. An
-    // idle battlefield needs no frame loop, and a hidden tab keeps simulating.
     function refresh() {
+      if (document.visibilityState !== 'visible') return;
       updatePalette();
       paint(true);
     }
-    refresh();
+    function syncVisibility() {
+      cancelAnimationFrame(raf);
+      if (document.visibilityState !== 'visible') return;
+      refresh();
+      raf = requestAnimationFrame(frame);
+    }
+    syncVisibility();
     const unsubscribe = subscribeTheme(refresh);
-    if (active) raf = requestAnimationFrame(frame);
+    document.addEventListener('visibilitychange', syncVisibility);
     return () => {
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', syncVisibility);
       unsubscribe();
     };
-  }, [visible, active]);
+  }, [visible]);
 
   return (
     <canvas
@@ -111,7 +109,7 @@ export function CombatCanvas({ active }: { active: boolean }) {
       width={W * SCALE}
       height={H * SCALE}
       className="combat-canvas"
-      style={{ width: '100%', height: 'auto', display: 'block' }}
+      aria-hidden="true"
     />
   );
 }

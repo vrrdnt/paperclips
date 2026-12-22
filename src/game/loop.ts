@@ -1,6 +1,7 @@
 import type { GameState } from './state';
 import { A, activeArtifactMultiplier } from './artifacts';
 import { produceClips } from './production';
+import { syncProbeDesign } from './probes';
 import { updateProjects } from './projects';
 import { tickTournament } from './tournament';
 import { tickOps, tickTrust, tickCreativity, tickQuantum } from './systems/computing';
@@ -130,9 +131,5 @@ export function tick(s: GameState): void {
   tickInvestmentReport(s);
 
   // Update probe trust cost whenever in space phase
-  if (s.spaceFlag) {
-    s.probeTrustCost = Math.floor(Math.pow(s.probeTrust + 1, 1.47) * 500);
-    s.probeTrustUsed = s.probeSpeed + s.probeNav + s.probeRep + s.probeHaz
-                     + s.probeFac + s.probeHarv + s.probeWire + s.probeCombat;
-  }
+  if (s.spaceFlag) syncProbeDesign(s);
 }

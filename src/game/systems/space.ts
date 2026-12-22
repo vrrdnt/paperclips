@@ -1,10 +1,8 @@
 import type { GameState } from '../state';
-import { A, activeArtifactMultiplier, effectiveProbeAttr } from '../artifacts';
+import { A, activeArtifactMultiplier } from '../artifacts';
+import { PROBE_BASE_COST, probeLevel } from '../probes';
 
 // ── Constants (verbatim from main.js / globals.js) ────────────────────────
-const PROBE_BASE_COST   = Math.pow(10, 17);
-
-// probeCost
 // JavaScript rounds the original 48 nines to this exact runtime value.
 const PROBE_GROWTH_CAP  = 1e48;
 const PROBE_X_BASE_RATE = 1_750_000_000_000_000_000;
@@ -105,8 +103,8 @@ export function processMatter(s: GameState): void {
 // ── Universe exploration — exploreUniverse() ─────────────────────────────
 // Runs whenever probeCount >= 1 regardless of spaceFlag.
 export function exploreUniverse(s: GameState): void {
-  const probeSpeed = effectiveProbeAttr(s, s.probeSpeed, A.ABANDONED_HYPERBOLIC_SOLITON);
-  const probeNav = effectiveProbeAttr(s, s.probeNav, A.CADASTRAL_MAP);
+  const probeSpeed = probeLevel(s, 'probeSpeed');
+  const probeNav = probeLevel(s, 'probeNav');
   const xRate = Math.floor(s.probeCount) * PROBE_X_BASE_RATE * probeSpeed * probeNav;
   const maxExplore = s.totalMatter - s.foundMatter;
   const actual = Math.min(xRate, maxExplore);
@@ -119,7 +117,7 @@ export function exploreUniverse(s: GameState): void {
 
 // ── Probe hazards — encounterHazards() ───────────────────────────────────
 export function encounterHazards(s: GameState): void {
-  const probeHaz = effectiveProbeAttr(s, s.probeHaz, A.GRAPHENE_SHELL);
+  const probeHaz = probeLevel(s, 'probeHaz');
   const boost = Math.pow(probeHaz, 1.6);
   let amount = s.probeCount * (PROBE_HAZ_RATE / (3 * boost + 1));
   if (s.projectFlags[129] === 1) amount *= 0.5;
@@ -181,7 +179,7 @@ export function spawnWireDrones(s: GameState): void {
 
 // ── Probe replication — spawnProbes() ────────────────────────────────────
 export function spawnProbes(s: GameState): void {
-  const probeRep = effectiveProbeAttr(s, s.probeRep, A.LABYRINTH_THREAD);
+  const probeRep = probeLevel(s, 'probeRep');
   let nextGen = s.probeCount * PROBE_REP_RATE * probeRep;
   if (s.probeCount >= PROBE_GROWTH_CAP) nextGen = 0;
 

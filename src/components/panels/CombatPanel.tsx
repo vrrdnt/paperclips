@@ -1,10 +1,13 @@
-import { tr } from '../../i18n';
+import { localizedCompact as spellf, localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { Shield } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { CombatCanvas } from './CombatCanvas';
-import { DisplaySnapshot } from '../../store/useGameStore';
-import { localizedCompact as spellf } from '../../i18n';
+import { ListeningPost } from '../ui/ListeningPost';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { visibleBattle, battleEndTimer } from '../../game/systems/combat';
+import type { Ship } from '../../game/state';
+import type { DisplaySnapshot } from '../../store/useGameStore';
 
 interface Props { snap: DisplaySnapshot; }
 
@@ -17,9 +20,8 @@ function originalBattleScale(s: DisplaySnapshot): number {
 function ratioNumber(n: number): string {
   if (!Number.isFinite(n)) return '0';
   if (n >= 1000) return spellf(n);
-  if (n >= 100) return Math.round(n).toLocaleString();
-  if (n >= 10) return n.toFixed(1);
-  return n.toFixed(2);
+  if (n >= 100) return localizedNumber(Math.round(n));
+  return localizedNumber(n, n >= 10 ? 1 : 2);
 }
 
 function battleRatio(clips: number, drifters: number): string {
@@ -30,26 +32,12 @@ function battleRatio(clips: number, drifters: number): string {
   return `1:${ratioNumber(drifters / clips)}`;
 }
 
-function visibleBattle(s: DisplaySnapshot) {
-  for (let i = s.battles.length - 1; i >= 0; i--) {
-    if (!s.battles[i].over) return s.battles[i];
-  }
-  return s.battles[s.battles.length - 1];
-}
-
-function battleEndTimer(s: DisplaySnapshot): number {
-  return s.projectFlags[121] === 1 ? 200 : 100;
-}
-
-type VisibleBattle = NonNullable<ReturnType<typeof visibleBattle>>;
-type BattleShips = VisibleBattle['probeShips'];
-
-function visibleShipCount(ships: BattleShips): number {
+function visibleShipCount(ships: readonly Ship[]): number {
   return ships.reduce((total, ship) => total + (ship.alive || ship.framesDead < 10 ? 1 : 0), 0);
 }
 
 function displayedCombatants(
-  ships: BattleShips,
+  ships: readonly Ship[],
   remaining: number,
   initial: number,
   scale: number,
@@ -65,11 +53,12 @@ function displayedCombatants(
 
 export function CombatPanel({ snap: s }: Props) {
   useLocale();
+  const reduced = useReducedMotion();
   if (!s.battleFlag) return null;
   if (s.dismantle >= 1 && s.endTimer1 >= 190) return null;
 
   const active = visibleBattle(s);
-  const showCanvas = !(s.dismantle >= 1 && s.endTimer1 >= 175);
+  const showDisplay = !(s.dismantle >= 1 && s.endTimer1 >= 175);
   const visibleResult = active?.result && active.endDelay < battleEndTimer(s) ? active.result : null;
   const battleName = active?.name || s.battleName || tr('combat.drifterAttack');
   const battleScale = active?.scale || s.battleScale || originalBattleScale(s);
@@ -82,38 +71,33 @@ export function CombatPanel({ snap: s }: Props) {
     ? displayedCombatants(active.drifterShips, active.drifterProbes, initialDrifters, battleScale)
     : 0;
   const honorDelta = active?.honor ?? 0;
-  const honorSign = honorDelta >= 0 ? '+' : '-';
+  const idle = s.drifterCount > 0 ? tr('combatPanel.awaitingDrifterAttack') : tr('combatPanel.noActiveBattle');
 
   return (
-    <SectionCard title={tr("combatPanel.combat")} icon={<Shield size={14} />}>
-      <div className="battle-heading">
-        <span>{active ? battleName : tr("combatPanel.awaitingDrifterAttack")}</span>
+    <SectionCard title={tr('combatPanel.combat')} icon={<Shield size={14} />}>
+      <div className="battle-heading" role="status" aria-atomic="true">
+        <span>{active ? battleName : idle}</span>
         {visibleResult && (
-          <span className={`battle-outcome-pill ${visibleResult}`}>
-            {visibleResult === 'victory' ? tr("combatPanel.victory") : tr("combatPanel.defeat")}
+          <span className={`battle-outcome ${visibleResult}`}>
+            {visibleResult === 'victory' ? tr('combatPanel.victory2') : tr('combatPanel.defeat2')}
+            {active?.honorApplied && <> · {tr('combatPanel.honor', {
+              honorSign: honorDelta >= 0 ? '+' : '-', value2: spellf(Math.abs(honorDelta)),
+            })}</>}
           </span>
         )}
       </div>
-      {showCanvas && <CombatCanvas active={!!active} />}
-      {visibleResult && (
-        <div className={`battle-outcome-row ${visibleResult}`}>
-          <span>{visibleResult === 'victory' ? tr("combatPanel.victory2") : tr("combatPanel.defeat2")}</span>
-          <span>{tr("combatPanel.honor", { honorSign: honorSign, value2: spellf(Math.abs(honorDelta)) })}</span>
-        </div>
-      )}
-      {active ? (
-        <div className="battle-report-grid">
-          <span className="stat-label">{tr("combatPanel.probes")}</span>
-          <span className="stat-value">{spellf(displayProbes)}</span>
-          <span className="stat-label">{tr("combatPanel.drifters")}</span>
-          <span className="stat-value">{spellf(displayDrifters)}</span>
-          <span className="stat-label">{tr("combatPanel.ratio")}</span>
-          <span className="stat-value">{battleRatio(initialClips, initialDrifters)}</span>
-          <span className="stat-label">{tr("combatPanel.scale")}</span>
-          <span className="stat-value">{tr("combatPanel.1Dot", { battleScale: spellf(battleScale) })}</span>
-        </div>
-      ) : (
-        <div className="battle-idle">{tr("combatPanel.noActiveBattle")}</div>
+      {showDisplay && (active && !reduced ? <CombatCanvas /> : <ListeningPost />)}
+      {active && (
+        <dl className="battle-report-grid">
+          <dt className="stat-label"><span className="ship-key probe" aria-hidden="true" />{tr('combatPanel.probes')}</dt>
+          <dd className="stat-value">{spellf(displayProbes)}</dd>
+          <dt className="stat-label"><span className="ship-key drifter" aria-hidden="true" />{tr('combatPanel.drifters')}</dt>
+          <dd className="stat-value">{spellf(displayDrifters)}</dd>
+          <dt className="stat-label">{tr('combatPanel.ratio')}</dt>
+          <dd className="stat-value">{battleRatio(initialClips, initialDrifters)}</dd>
+          <dt className="stat-label">{tr('combatPanel.scale')}</dt>
+          <dd className="stat-value">{tr('combatPanel.1Dot', { battleScale: spellf(battleScale) })}</dd>
+        </dl>
       )}
     </SectionCard>
   );

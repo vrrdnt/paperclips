@@ -65,6 +65,20 @@ When the memory limit applies, the second reading gives the immediate net
 change including the temporary-operations penalty. Rounding the individual
 meter readings affects only the drawing.
 
+`game/probes.ts` owns the launch price, trust calculation and mapping of
+artifacts to probe attributes. Trust bars show assigned points. Bonuses are
+separate, so changing equipment never spends or refunds trust. The controls
+quote the current design, including commands between simulation ticks. Project
+triggers still use the values saved at the end of a tick. The exploration
+readout switches to scientific notation below 0.0001% and keeps the last
+fraction before completion distinct from 100%.
+
+The header measures the full count and the room beside the action buttons.
+When a magnitude name would be clipped, scientific notation fits on one line.
+The full localized reading stays in the accessible name and tooltip. The
+tablet layout keeps one panel gap between Projects and Strategy, even as
+the Fleet column grows.
+
 Project titles and costs share a wrapping purchase row; descriptions stay
 visible below it. Auto preserves the existing responsive sizing, including
 14 px essential phone text and 48 px touch targets. Compact reduces spacing and
@@ -198,9 +212,12 @@ read-only. The frame includes the layout revision and offline progress so a
 restored game mounts once with the right controls. Chart history is sampled
 separately at 100 ms, so extra command
 publications do not change chart speed. Logs retain their newest 500 entries.
-The combat canvas reads the live battle without changing it. The Fleet tab
-cancels its animation loop while hidden, draws on return and palette changes,
-and skips duplicate paints between ticks. An empty battlefield needs no loop.
+Combat uses the same battle selection for migration, simulation and display.
+The canvas reads the live battle without changing it. The Fleet tab cancels
+its animation loop while hidden, draws on return and palette changes, and
+skips duplicate paints between ticks. With no battle or with reduced motion
+enabled, a stationary radio relay takes its place. Only the battle name and
+outcome are live announcements. The report keeps the counts and initial ratio.
 Tournament highlights stop when the panel or document is hidden or the player
 prefers reduced motion. Tournament progress and rewards remain in the engine.
 

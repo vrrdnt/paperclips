@@ -1,97 +1,106 @@
-import type { MessageKey } from '../../i18n/message';
-import { tr } from '../../i18n';
-import { useLocale } from '../../i18n/react';
-import React from 'react';
+import { memo, useId } from 'react';
 import { Satellite } from 'lucide-react';
+import { localizedNumber, tr } from '../../i18n';
+import { useLocale } from '../../i18n/react';
 import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
-import { DisplaySnapshot } from '../../store/useGameStore';
+import type { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
 import { raiseProbeAttr, lowerProbeAttr, increaseProbeTrust, increaseMaxTrust } from '../../game/actions';
-import { localizedNumber as formatWithCommas } from '../../i18n';
+import { PROBE_ATTRIBUTES, probeLevel, probeTrustCost, probeUsed, type ProbeAttr } from '../../game/probes';
 
-interface Props { snap: DisplaySnapshot; }
+interface LevelProps {
+  attribute: ProbeAttr;
+  assigned: number;
+  effective: number;
+  trust: number;
+  available: number;
+}
 
-type Attr = 'probeSpeed' | 'probeNav' | 'probeRep' | 'probeHaz' | 'probeFac' | 'probeHarv' | 'probeWire' | 'probeCombat';
+// Fleet totals change every frame. Only update the controls when a level,
+// the available budget, the equipped artifacts or the language changes.
+const ProbeLevel = memo(function ProbeLevel({ attribute, assigned, effective, trust, available }: LevelProps) {
+  useLocale();
+  const id = useId();
+  const label = tr(`probe.attributes.${attribute}`);
+  const bonus = effective - assigned;
+  const description = bonus
+    ? tr('probeDesignPanel.boosted', { assigned, bonus, effective, available })
+    : tr('probeDesignPanel.assigned', { assigned, available });
+  return (
+    <>
+      <div className="probe-label">
+        {label}
+        <div className="progress-bar" aria-hidden="true">
+          <div className="progress-fill" style={{ width: trust > 0 ? `${Math.min(100, assigned / trust * 100)}%` : '0%' }} />
+        </div>
+      </div>
+      <span className="probe-val" title={description}>
+        {localizedNumber(assigned)}
+        {bonus > 0 && <span className="probe-bonus"> +{localizedNumber(bonus)}</span>}
+      </span>
+      <span id={id} hidden>{description}</span>
+      <Btn holdRepeat onClick={() => game.act(lowerProbeAttr, attribute)}
+        aria-label={tr('probeDesignPanel.decrease', { label })} aria-describedby={id} disabled={assigned < 1}>−</Btn>
+      <Btn holdRepeat onClick={() => game.act(raiseProbeAttr, attribute)}
+        aria-label={tr('probeDesignPanel.increase', { label })} aria-describedby={id} disabled={available < 1}>+</Btn>
+    </>
+  );
+});
 
-const ATTRS: { key: Attr; label: MessageKey }[] = [
-  { key: 'probeSpeed', label: 'probe.attributes.probeSpeed' },
-  { key: 'probeNav', label: 'probe.attributes.probeNav' },
-  { key: 'probeRep', label: 'probe.attributes.probeRep' },
-  { key: 'probeHaz', label: 'probe.attributes.probeHaz' },
-  { key: 'probeFac', label: 'probe.attributes.probeFac' },
-  { key: 'probeHarv', label: 'probe.attributes.probeHarv' },
-  { key: 'probeWire', label: 'probe.attributes.probeWire' },
-  { key: 'probeCombat', label: 'probe.attributes.probeCombat' },
-];
-
-export function ProbeDesignPanel({ snap: s }: Props) {
+export function ProbeDesignPanel({ snap: s }: { snap: DisplaySnapshot }) {
   useLocale();
   if (!s.spaceFlag) return null;
+  const design = s.dismantle < 1;
+  const canBuyTrust = design || s.endTimer1 < 50;
+  const honorUnlocked = s.projectFlags[121] === 1;
+  const canRaiseLimit = honorUnlocked && (design || s.endTimer1 < 100);
+  if (!canBuyTrust && !canRaiseLimit) return null;
 
-  const used = ATTRS.reduce((acc, a) => acc + (s[a.key] as number), 0);
-  const available = Math.max(0, s.probeTrust - used);
-  const showDesignGrid = s.dismantle < 1;
-  const showTrustIncrease = !(s.dismantle >= 1 && s.endTimer1 >= 50);
-  // Combat is only designable once the Combat project (131) is complete.
-  const visibleAttrs = ATTRS.filter(a => a.key !== 'probeCombat' || s.projectFlags[131] === 1);
-  const maxTrustUnlocked = s.projectFlags[121] === 1 && !(s.dismantle >= 1 && s.endTimer1 >= 100);
-  const probeTrustCost = Math.floor(Math.pow(s.probeTrust + 1, 1.47) * 500);
-
-  if (!showDesignGrid && !showTrustIncrease && !maxTrustUnlocked) return null;
+  const available = Math.max(0, s.probeTrust - probeUsed(s));
+  const cost = probeTrustCost(s.probeTrust);
+  const attributes = PROBE_ATTRIBUTES.filter(key => key !== 'probeCombat' || s.projectFlags[131] === 1);
+  const hasBonuses = attributes.some(key => probeLevel(s, key) > s[key]);
 
   return (
-    <SectionCard title={tr("probeDesignPanel.vonNeumannProbeDesign")} icon={<Satellite size={14} />}>
+    <SectionCard title={tr('probeDesignPanel.vonNeumannProbeDesign')} icon={<Satellite size={14} />}>
       <div className="stat-row">
-        <span className="stat-label">{tr("probeDesignPanel.probeTrust")}</span>
-        <span className="stat-value">{tr("probeDesignPanel.text", { probeTrust: s.probeTrust, maxTrust: s.maxTrust })}</span>
+        <span className="stat-label">{tr('probeDesignPanel.probeTrust')}</span>
+        <span className="stat-value">{tr('probeDesignPanel.text', { probeTrust: s.probeTrust, maxTrust: s.maxTrust })}</span>
       </div>
       <div className="stat-row">
-        <span className="stat-label">{tr("probeDesignPanel.available")}</span>
-        <span className="stat-value">{available}</span>
+        <span className="stat-label">{tr('probeDesignPanel.available')}</span>
+        <span className="stat-value">{localizedNumber(available)}</span>
       </div>
-      {s.projectFlags[121] === 1 && (
+      {honorUnlocked && (
         <div className="stat-row">
-          <span className="stat-label">{tr("probeDesignPanel.honor")}</span>
-          <span className="stat-value">{formatWithCommas(s.honor)}</span>
+          <span className="stat-label">{tr('probeDesignPanel.honor')}</span>
+          <span className="stat-value">{localizedNumber(s.honor, Number.isInteger(s.honor) ? 0 : 2)}</span>
         </div>
       )}
-
       <div className="row" style={{ marginTop: 6 }}>
-        {showTrustIncrease && (
-          <Btn holdRepeat onClick={() => { game.act(increaseProbeTrust); }}
-            disabled={s.yomi < probeTrustCost || s.probeTrust >= s.maxTrust}>{tr("probeDesignPanel.trustYomi", { probeTrustCost: formatWithCommas(probeTrustCost) })}</Btn>
+        {canBuyTrust && (
+          <Btn holdRepeat onClick={() => game.act(increaseProbeTrust)}
+            disabled={s.yomi < cost || s.probeTrust >= s.maxTrust}>
+            {tr('probeDesignPanel.trustYomi', { probeTrustCost: localizedNumber(cost) })}
+          </Btn>
         )}
-        {maxTrustUnlocked && (
-          <Btn holdRepeat onClick={() => { game.act(increaseMaxTrust); }}
-            disabled={s.honor < s.maxTrustCost}>{tr("probeDesignPanel.maxHonor", { value1: formatWithCommas(Math.floor(s.maxTrustCost)) })}</Btn>
+        {canRaiseLimit && (
+          <Btn holdRepeat onClick={() => game.act(increaseMaxTrust)} disabled={s.honor < s.maxTrustCost}>
+            {tr('probeDesignPanel.maxHonor', { value1: localizedNumber(s.maxTrustCost, 2) })}
+          </Btn>
         )}
       </div>
-
-      {showDesignGrid && <hr className="divider" />}
-
-      {showDesignGrid && (
+      {design && <>
+        <hr className="divider" />
+        {hasBonuses && <div className="probe-bonus stat-label">{tr('probeDesignPanel.freeBonus')}</div>}
         <div className="probe-grid">
-          {visibleAttrs.map(({ key, label }) => (
-            <React.Fragment key={key}>
-              <span className="probe-label">{tr(label)}</span>
-              <div className="progress-bar" style={{ margin: 0 }}>
-                <div className="progress-fill"
-                  style={{ width: s.probeTrust > 0 ? `${((s[key] as number) / s.probeTrust) * 100}%` : '0%' }} />
-              </div>
-              <span className="probe-val">{s[key] as number}</span>
-              <Btn holdRepeat onClick={() => { game.act(lowerProbeAttr, key); }}
-                aria-label={tr("probeDesignPanel.decrease", { label: tr(label) })}
-                disabled={(s[key] as number) < 1}
-                style={{ padding: '2px 6px', fontSize: 'var(--mobile-label-size, 11px)' }}>−</Btn>
-              <Btn holdRepeat onClick={() => { game.act(raiseProbeAttr, key); }}
-                aria-label={tr("probeDesignPanel.increase", { label: tr(label) })}
-                disabled={available < 1}
-                style={{ padding: '2px 6px', fontSize: 'var(--mobile-label-size, 11px)' }}>+</Btn>
-            </React.Fragment>
+          {attributes.map(key => (
+            <ProbeLevel key={key} attribute={key} assigned={s[key]} effective={probeLevel(s, key)}
+              trust={s.probeTrust} available={available} />
           ))}
         </div>
-      )}
+      </>}
     </SectionCard>
   );
 }

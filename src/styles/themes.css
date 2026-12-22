@@ -80,8 +80,6 @@
   --slider-focus-rgb: 122,148,122;
   --positive-rgb: 99,198,111;
   --negative-rgb: 192,80,80;
-  --victory-rgb: 72,187,120;
-  --defeat-rgb: 245,101,101;
   --font-body: 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', Consolas, monospace;
   --font-code: var(--font-mono);
@@ -156,8 +154,6 @@
   --slider-focus-rgb: var(--accent-rgb);
   --positive-rgb: var(--success-rgb);
   --negative-rgb: var(--danger-rgb);
-  --victory-rgb: var(--success-rgb);
-  --defeat-rgb: var(--danger-rgb);
   --font-mono: 'IBM Plex Mono', 'Consolas', monospace;
   --font-code: var(--font-mono);
   --dev-backdrop: var(--backdrop);

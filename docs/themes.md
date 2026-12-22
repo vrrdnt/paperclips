@@ -16,9 +16,9 @@ Background decoration is static. It does not cover controls or text. The quantum
 instruments use a dark face in every theme. Needle colors match the sample
 markers on the shared trace. Channel labels stay readable at both ends of the
 scale. Reduced motion switches the gauges to signed readings and removes the
-moving trace. The universe's spectrum illustration retains its astronomical colors.
-Combat uses theme-specific, contrasting probe/drifter colors with a backing
-around drifters, preserving the same shapes and animation.
+moving trace. The orbit chart and radio relay use the current theme's inks.
+Combat uses the same colors and drifter outlines in the animation and its
+key. Reduced motion keeps the battle report alongside the stationary relay.
 
 ## Preference boundary
 

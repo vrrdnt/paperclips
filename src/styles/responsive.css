@@ -178,16 +178,10 @@
   .save-dialog { --dialog-top: max(12px, env(safe-area-inset-top)); }
   .save-dialog textarea { font-size: 16px; }
   .save-dialog > div { font-size: 14px; }
-  .probe-grid { grid-template-columns: minmax(0, 1fr) 0 minmax(20px, auto) var(--density-control-size, 48px) var(--density-control-size, 48px); gap: 4px 8px; }
-  .probe-label { white-space: normal; }
-  .probe-grid > .progress-bar { visibility: hidden; }
 }
 @media (pointer: coarse), (max-width: 767px) {
   .btn, .slider-mobile-value-input, .compute-batch-input, .app-header-right .btn, .header-action-menu-item, .strat-select, select { min-height: var(--density-control-size, 48px); min-width: var(--density-control-size, 48px); }
   .app-header-right .btn { width: var(--density-control-size, 48px); }
-  .probe-grid { grid-template-columns: minmax(0, 1fr) 0 minmax(20px, auto) var(--density-control-size, 48px) var(--density-control-size, 48px); }
-  .probe-label { white-space: normal; }
-  .probe-grid > .progress-bar { visibility: hidden; }
   input[type="range"], input[type="range"].price-slider {
     min-height: var(--density-control-size, 48px); border: 0;
     background-size: 100% 4px !important;
@@ -212,7 +206,7 @@
 
 @media (max-width: 767px) {
   .game-panel-slot { --mobile-label-size: 14px; }
-  .strat-select, .battle-heading, .battle-outcome-pill, .battle-outcome-row, .battle-report-grid, .battle-idle, .battle-item { font-size: 14px; }
+  .strat-select, .battle-heading { font-size: 14px; }
   .log-dialog[open] { height: calc(var(--viewport-height, 100dvh) * .85); }
 }
 .changelog-dialog[open] { display: flex; flex-direction: column; }
