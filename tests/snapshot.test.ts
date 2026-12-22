@@ -75,3 +75,18 @@ it('bounds all chart histories without mutating previously published frames', ()
   for (const series of Object.values(histories)) expect(series).toHaveLength(80);
   expect(histories.revenue).toEqual(Array.from({ length: 80 }, (_, i) => i + 21));
 });
+
+it('publishes the layout key and offline controls in the same frame as the save', () => {
+  const store = createGameStore();
+  const state = makeInitialState();
+  const { publish } = store.getState();
+  const frames: [number, number | null, number | undefined][] = [];
+  store.subscribe(({ revision, offlineProgress, snap }) => frames.push([revision, offlineProgress, snap?.clips]));
+  publish(state, 'replace', 0);
+  publish(state, 'update', .5);
+  publish(state, 'update', .5);
+  state.clips = 10;
+  publish(state, 'replace');
+  publish(state, 'replace');
+  expect(frames).toEqual([[1, 0, 0], [1, .5, 0], [2, null, 10], [3, null, 10]]);
+});

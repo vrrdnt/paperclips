@@ -1,6 +1,34 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+test('the first controls stay mounted through startup and change once per import', async ({ page }) => {
+  await page.addInitScript(() => {
+    const layouts = new Set<Element>();
+    const observer = new MutationObserver(changes => {
+      for (const change of changes) for (const node of change.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches('.app-body')) layouts.add(node);
+        for (const layout of node.querySelectorAll('.app-body')) layouts.add(layout);
+      }
+      if (document.body) document.body.dataset.layouts = String(layouts.size);
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/');
+  const maker = page.getByRole('button', { name: 'Make Paperclip', exact: true });
+  await maker.click();
+  await expect(page.locator('.header-clip-number')).toHaveText('1');
+  await expect(page.locator('body')).toHaveAttribute('data-layouts', '1');
+  await page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    game.import(game.export());
+  });
+  await maker.click();
+  await expect(page.locator('.header-clip-number')).toHaveText('2');
+  await expect(page.locator('body')).toHaveAttribute('data-layouts', '2');
+});
+
 test('inactive phone panels skip display updates and reveal current charts without losing drafts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   const epoch = new Date('2026-09-13T00:00:00Z');

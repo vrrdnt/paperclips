@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { game } from '../game/runtime';
 import { useGameStore } from '../store/useGameStore';
 import { isAndroidApp } from '../browser/platform';
 
 /** React owns only subscriptions; the runtime owns all gameplay and elapsed time. */
 export function useGameRuntime(): { revision: number; offlineProgress: number | null } {
-  const [revision, setRevision] = useState(0);
-  const [offlineProgress, setOfflineProgress] = useState<number | null>(null);
+  const revision = useGameStore(state => state.revision);
+  const offlineProgress = useGameStore(state => state.offlineProgress);
   useEffect(() => {
     const pauseWhenHidden = isAndroidApp();
     let frozen = false;
@@ -18,9 +18,8 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
     const publish = (replaced = false, sampleHistory = false) => {
       // Keep background simulation and saving independent of React rendering.
       if (!replaced && !visible()) return;
-      if (replaced) setRevision(value => value + 1);
-      useGameStore.getState().publish(game.state, replaced ? 'replace' : sampleHistory ? 'sample' : 'update');
-      setOfflineProgress(game.offlineProgress);
+      const kind = replaced ? 'replace' : sampleHistory ? 'sample' : 'update';
+      useGameStore.getState().publish(game.state, kind, game.offlineProgress);
     };
     const queueWork = () => {
       if (queued || !canRun() || !game.hasPendingWork) return;
