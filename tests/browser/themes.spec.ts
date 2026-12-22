@@ -106,6 +106,20 @@ test('missing, unknown, or blocked preferences fall back and switching still wor
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'phosphor');
 });
 
+test('every select keeps a visible dropdown indicator, including in forced colors', async ({ page }) => {
+  await load(page, 'paper', '03-phase1-late.json');
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  const selects = page.locator('select:visible');
+  await expect(selects).toHaveCount(5);
+  const missing = () => selects.evaluateAll(nodes => nodes.filter(el => {
+    const style = getComputedStyle(el);
+    return style.appearance === 'none' && style.backgroundImage === 'none';
+  }).map(el => el.outerHTML));
+  expect(await missing()).toEqual([]);
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(await missing()).toEqual([]);
+});
+
 test('the combat canvas recolors live without remounting or changing battles', async ({ page }) => {
   await load(page);
   await page.evaluate(async () => {

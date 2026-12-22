@@ -20,7 +20,7 @@
   padding: 8px;
   font: inherit;
   color: var(--text);
-  background: var(--panel2);
+  background-color: var(--panel2);
   border: 1px solid var(--border2);
   border-radius: 4px;
 }

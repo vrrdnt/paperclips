@@ -65,6 +65,15 @@ When the memory limit applies, the second reading gives the immediate net
 change including the temporary-operations penalty. Rounding the individual
 meter readings affects only the drawing.
 
+The strategy selector sets the next entrant. The live scorecard keeps the
+entrant and strategy pool from the start of the tournament. Both simulation
+and display use `tournamentMatch` for the opponent order. The payoff matrix
+reads the row player's score first, then the column player's. Its decorative
+flash reads only the displayed payoff array and stops when the panel or page
+is hidden. Standings appear after payout, with the actual entrant marked
+even if the player has already changed the next pick. Automatic reruns show
+the remaining delay or operation shortage.
+
 `game/probes.ts` owns the launch price, trust calculation and mapping of
 artifacts to probe attributes. Trust bars show assigned points. Bonuses are
 separate, so changing equipment never spends or refunds trust. The controls

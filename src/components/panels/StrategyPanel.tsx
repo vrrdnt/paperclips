@@ -1,163 +1,146 @@
-import { strategyText, choiceText, tournamentSummaryText } from '../../i18n/gameText';
-import { tr, translate } from '../../i18n';
-import { useLocale } from '../../i18n/react';
-import React from 'react';
-import { useTournamentAnimation, type TournamentCell } from '../../hooks/useTournamentAnimation';
+import { memo } from 'react';
 import { Swords } from 'lucide-react';
-import { SectionCard } from '../ui/SectionCard';
-import { Btn } from '../ui/Btn';
-import { DisplaySnapshot } from '../../store/useGameStore';
+import { tr, translate, localizedNumber } from '../../i18n';
+import { numberValue } from '../../i18n/message';
+import { strategyText, tournamentSummaryText } from '../../i18n/gameText';
+import { useLocale } from '../../i18n/react';
+import { TICK_MS } from '../../game/engine';
 import { game } from '../../game/runtime';
 import { runTourney, toggleAutoTourney } from '../../game/actions';
-import { localizedNumber as formatWithCommas } from '../../i18n';
+import { AUTO_TOURNEY_DELAY_TICKS, TOURNAMENT_MATCH_TICKS, canRunTourney, tournamentMatch } from '../../game/tournament';
+import type { DisplaySnapshot } from '../../store/useGameStore';
+import { SectionCard } from '../ui/SectionCard';
+import { Btn } from '../ui/Btn';
+import { PayoffGrid } from './PayoffGrid';
 
-interface Props { snap: DisplaySnapshot; }
+type Tournament = NonNullable<DisplaySnapshot['currentTournament']>;
+type ControlsProps = Pick<DisplaySnapshot, 'strategies' | 'selectedStrategy' | 'newTourneyCost'> & {
+  auto: boolean | null;
+  canStart: boolean;
+  hasEntry: boolean;
+};
 
-type Cell = TournamentCell;
-
-function PayoffGrid({ payoff, choiceNames, flash }: {
-  payoff: number[][];
-  choiceNames: [string, string];
-  flash: Cell | null;
-}) {
+const TournamentControls = memo(function TournamentControls({
+  strategies, selectedStrategy, newTourneyCost, auto, canStart, hasEntry,
+}: ControlsProps) {
   useLocale();
-  const [a, b] = choiceNames ?? ['A', 'B'];
-  const label = (name: string) => translate(choiceText(name)).split('_').map((word, i, words) => (
-    <React.Fragment key={i}>{word}{i < words.length - 1 && <>_<wbr /></>}</React.Fragment>
-  ));
-  const cell = (id: Cell, hVal: number, vVal: number) => {
-    const isFlashing = flash === id;
-    const scoreStyle = (score: number, other: number): React.CSSProperties => ({
-      display: 'inline-block',
-      minWidth: 18,
-      padding: '1px 4px',
-      borderRadius: 2,
-      border: isFlashing
-        ? `1px solid ${score > other ? 'var(--success)' : score < other ? 'var(--danger)' : 'var(--score-tie)'}`
-        : '1px solid transparent',
-    });
-
-    return (
-      <td data-highlighted={isFlashing || undefined} style={{
-        padding: '4px 6px',
-        textAlign: 'center',
-        borderRadius: 2,
-        border: '1px solid var(--score-border)',
-      }}>
-        <div style={{ fontSize: 'var(--mobile-label-size, 12px)', fontWeight: 600, color: 'var(--score-text)', fontVariantNumeric: 'tabular-nums' }}>
-          <span style={scoreStyle(hVal, vVal)}>{hVal}</span>
-        </div>
-        <div style={{ fontSize: 'var(--mobile-label-size, 9px)', color: 'var(--text-dim)', fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
-          <span style={scoreStyle(vVal, hVal)}>{vVal}</span>
-        </div>
-      </td>
-    );
-  };
-
-  return (
-    <div className="payoff-grid-scroll" role="region" aria-label={tr("strategyPanel.payoffMatrix")} tabIndex={0}>
-      <table className="payoff-grid">
-        <thead>
-          <tr>
-            <td />
-            <th scope="col">{label(a)}</th>
-            <th scope="col">{label(b)}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">{label(a)}</th>
-            {cell('AA', payoff[0][0], payoff[0][0])}
-            {cell('AB', payoff[0][1], payoff[1][0])}
-          </tr>
-          <tr>
-            <th scope="row">{label(b)}</th>
-            {cell('BA', payoff[1][0], payoff[0][1])}
-            {cell('BB', payoff[1][1], payoff[1][1])}
-          </tr>
-        </tbody>
-      </table>
+  return <>
+    <div className={hasEntry ? 'strategy-queue' : undefined}>
+      {hasEntry && <span id="strategy-queue">{tr('strategyPanel.nextTournament')}</span>}
+      <select className="strat-select" aria-label={tr('strategyPanel.tournamentStrategy')}
+        aria-describedby={hasEntry ? 'strategy-queue' : undefined}
+        value={selectedStrategy}
+        onChange={event => {
+          const pick = event.currentTarget.value;
+          game.act(state => { state.selectedStrategy = pick; });
+        }}>
+        {strategies.map(name => (
+          <option key={name} value={name}>{translate(strategyText(name))}</option>
+        ))}
+      </select>
     </div>
-  );
+    <div className="row strategy-actions">
+      <Btn disabled={!canStart} onClick={() => {
+        if (game.act(runTourney, selectedStrategy)) game.save();
+      }}>{tr('strategyPanel.runTournamentOps', { newTourneyCost: localizedNumber(newTourneyCost) })}</Btn>
+      {auto !== null && (
+        <Btn onClick={() => { game.act(toggleAutoTourney); }} aria-pressed={auto}
+          variant={auto ? 'success' : 'default'}>
+          {tr('strategyPanel.auto', { value1: auto ? tr('businessPanel.on') : tr('businessPanel.off') })}
+        </Btn>
+      )}
+    </div>
+  </>;
+});
+
+const RoundProgress = memo(function RoundProgress({
+  round, totalRounds, strategies, stratH,
+}: Pick<Tournament, 'totalRounds' | 'strategies' | 'stratH'> & { round: number }) {
+  useLocale();
+  // Use the entrants at the start, even if another strategy just unlocked.
+  const [row, column] = tournamentMatch(round - 1, strategies.length);
+  const matchup = tr('strategyPanel.vs', {
+    value1: strategyText(strategies[row]), value2: strategyText(strategies[column]),
+  });
+  const label = tr('strategyPanel.round', { animRound: round, totalRounds, value3: matchup });
+  return <div className="tournament-progress">
+    <div className="tournament-entry">{tr('strategyPanel.entry', { pick: strategyText(stratH) })}</div>
+    <div className="tournament-ticks" role="progressbar" aria-label={tr('strategyPanel.progress')}
+      aria-valuemin={0} aria-valuemax={totalRounds} aria-valuenow={round} aria-valuetext={label}
+      style={{ backgroundSize: `${100 / totalRounds}% 100%` }}>
+      <div style={{ width: `${100 * round / totalRounds}%` }} />
+    </div>
+    <div>{label}</div>
+  </div>;
+});
+
+function unpackScore(result: string) {
+  // The save protocol stores "NAME: score". Preserve unrecognized legacy text.
+  const match = /^(.+): (\d+)$/.exec(result);
+  if (!match || !Number.isSafeInteger(Number(match[2]))) return { name: result, score: null };
+  return { name: match[1], score: Number(match[2]) };
 }
 
-export function StrategyPanel({ snap: s }: Props) {
+const Standings = memo(function Standings({ tournament }: { tournament: Tournament }) {
   useLocale();
-  const picked = s.selectedStrategy;
-  const ct = s.currentTournament;
-  const running = (ct?.ticksRemaining ?? 0) > 0;
-  const tournamentRunning = running;
-  const { flash, round: animRound, matchup: animMatchup } = useTournamentAnimation(running);
+  const scores = tournament.results.map(unpackScore);
+  const high = Math.max(1, scores[0]?.score ?? 0);
+  return <ol className="tournament-standings" role="list" aria-label={tr('strategyPanel.scores')}>
+    {scores.map(({ name, score }, index) => {
+      const played = name === tournament.stratH;
+      return <li key={index} data-played={played || undefined}>
+        <span className="tournament-rank">{localizedNumber(index + 1)}</span>
+        <span className="tournament-name">
+          {translate(strategyText(name))}
+          {played && <span className="tournament-mark">{tr('strategyPanel.yourPick')}</span>}
+        </span>
+        <span className="tournament-rule" aria-hidden="true">
+          <span style={{ width: `${Math.min(100, 100 * (score ?? 0) / high)}%` }} />
+        </span>
+        <span className="tournament-points">{score === null ? '' : localizedNumber(score)}</span>
+      </li>;
+    })}
+  </ol>;
+});
+
+function autoStatus(s: DisplaySnapshot): string {
+  const shortage = Math.ceil(s.newTourneyCost - s.operations);
+  if (shortage > 0) return tr('strategyPanel.autoWaiting', { amount: numberValue(shortage) });
+  const seconds = Math.ceil((AUTO_TOURNEY_DELAY_TICKS - s.autoTourneyTicks) * TICK_MS / 1000);
+  return seconds > 0 ? tr('strategyPanel.autoIn', { seconds }) : tr('strategyPanel.autoReady');
+}
+
+export function StrategyPanel({ snap: s }: { snap: DisplaySnapshot }) {
+  useLocale();
   if (!s.strategyEngineFlag || s.dismantle >= 4) return null;
+  const t = s.currentTournament;
+  const running = !!t && t.ticksRemaining > 0;
+  const auto = s.autoTourneyFlag === 1 ? s.autoTourneyStatus === 1 : null;
 
   return (
     <SectionCard titleKey="strategyPanel.strategy" icon={<Swords size={14} />}>
       <div className="stat-row">
-        <span className="stat-label">{tr("strategyPanel.yomi")}</span>
-        <span className="stat-value-lg">{formatWithCommas(s.yomi)}</span>
+        <span className="stat-label">{tr('strategyPanel.yomi')}</span>
+        <span className="stat-value-lg">{localizedNumber(s.yomi)}</span>
       </div>
-
       <hr className="divider" />
-
-      <div className="col" style={{ gap: 6 }}>
-        <select
-          className="strat-select"
-          aria-label={tr("strategyPanel.tournamentStrategy")}
-          value={picked}
-          onChange={e => {
-            game.act(state => { state.selectedStrategy = e.target.value; });
-          }}
-        >
-          {s.strategies.map(name => (
-            <option key={name} value={name}>{translate(strategyText(name))}</option>
-          ))}
-        </select>
-
-        <div className="row">
-          <Btn
-            onClick={() => {
-              if (tournamentRunning) return;
-              if (game.act(runTourney, picked)) game.save();
-            }}
-            disabled={tournamentRunning || s.operations < s.newTourneyCost}
-          >{tr("strategyPanel.runTournamentOps", { newTourneyCost: formatWithCommas(s.newTourneyCost) })}</Btn>
-          {s.autoTourneyFlag === 1 && (
-            <Btn onClick={() => { game.act(toggleAutoTourney); }} aria-pressed={s.autoTourneyStatus === 1}
-              variant={s.autoTourneyStatus === 1 ? 'success' : 'default'}>{tr("strategyPanel.auto", { value1: s.autoTourneyStatus === 1 ? tr("businessPanel.on") : tr("businessPanel.off") })}</Btn>
-          )}
-        </div>
-
-        {ct ? (
-          <>
-            <PayoffGrid payoff={ct.payoff} choiceNames={ct.choiceNames} flash={flash} />
-
-            <div style={{ fontSize: 'var(--mobile-label-size, 9px)', color: 'var(--text-muted)', textAlign: 'center', marginTop: 2 }}>
-              {running ? tr("strategyPanel.round", { animRound: animRound, totalRounds: ct.totalRounds, value3: animMatchup ? tr("strategyPanel.vs", { value1: strategyText(animMatchup[0]), value2: strategyText(animMatchup[1]) }) : "…" }) : tr("strategyPanel.winnerMatchups", { stratV: strategyText(ct.stratV), totalRounds: ct.totalRounds })}
-            </div>
-
-            {!running && (
-              <div style={{ marginTop: 2 }}>
-                {ct.results.map((r, i) => {
-                  const name = r.split(':')[0];
-                  const isMe = name === picked;
-                  return (
-                    <div key={i} style={{
-                      display: 'flex', justifyContent: 'space-between',
-                      fontSize: 'var(--mobile-label-size, 10px)', lineHeight: 1.7,
-                      color: isMe ? 'var(--text)' : 'var(--text-muted)',
-                      fontWeight: isMe ? 700 : 400,
-                    }}>
-                      <span>{i + 1}. {translate(strategyText(name))}</span>
-                      <span style={{ fontVariantNumeric: 'tabular-nums' }}>{r.split(': ')[1]}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="dim" style={{ fontSize: 'var(--mobile-label-size, 11px)' }}>{translate(tournamentSummaryText(s.tourneyResult))}</div>
-        )}
+      <div className="col strategy-board">
+        <TournamentControls strategies={s.strategies} selectedStrategy={s.selectedStrategy}
+          newTourneyCost={s.newTourneyCost} auto={auto} hasEntry={!!t}
+          canStart={canRunTourney(s)} />
+        {t ? <>
+          {running
+            ? <RoundProgress round={t.totalRounds - Math.ceil(t.ticksRemaining / TOURNAMENT_MATCH_TICKS) + 1}
+                totalRounds={t.totalRounds} strategies={t.strategies} stratH={t.stratH} />
+            : <div className="tournament-result">
+                <strong>{tr('strategyPanel.winnerMatchups', {
+                  stratV: strategyText(t.stratV), totalRounds: t.totalRounds,
+                })}</strong>
+                {auto && <span>{autoStatus(s)}</span>}
+              </div>}
+          <PayoffGrid payoff={t.payoff} choiceNames={t.choiceNames} running={running} />
+          {!running && <Standings tournament={t} />}
+        </> : <div className="dim strategy-intro">{translate(tournamentSummaryText(s.tourneyResult))}</div>}
       </div>
     </SectionCard>
   );

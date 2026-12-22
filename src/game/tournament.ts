@@ -46,6 +46,12 @@ export function normalizeSelectedStrategy(s: GameState): string {
   return s.selectedStrategy;
 }
 
+/** Zero-based entrants for a zero-based round. After the opening row
+ * the opponent rotation starts at entrant 1 and wraps through 0. */
+export function tournamentMatch(round: number, count: number): [number, number] {
+  return [Math.floor(round / count), round < count ? round : (round + 1) % count];
+}
+
 export function simulateTournament(
   s: GameState,
   pickedStrat: string,
@@ -64,19 +70,10 @@ export function simulateTournament(
   let vMove = s.vMove;
   let hMovePrev = s.hMovePrev;
   let vMovePrev = s.vMovePrev;
-  let stratCounter = 0;
   const rounds = active.length * active.length;
 
   for (let roundNum = 0; roundNum < rounds; roundNum++) {
-    let h = 0;
-    let v = roundNum;
-    if (roundNum >= active.length) {
-      stratCounter++;
-      if (stratCounter >= active.length) stratCounter -= active.length;
-      h = Math.floor(roundNum / active.length);
-      v = stratCounter;
-    }
-
+    const [h, v] = tournamentMatch(roundNum, active.length);
     const hName = active[h];
     const vName = active[v];
     for (let r = 0; r < 10; r++) {
@@ -209,9 +206,17 @@ function pickMove(
 export const TOURNAMENT_MATCH_TICKS = 100;
 export const AUTO_TOURNEY_DELAY_TICKS = 300;
 
+type TournamentState = Pick<GameState,
+  'strategyEngineFlag' | 'dismantle' | 'currentTournament' | 'operations' | 'newTourneyCost'>;
+
+export function canRunTourney(s: TournamentState): boolean {
+  return !!s.strategyEngineFlag && s.dismantle < 4 &&
+    (s.currentTournament?.ticksRemaining ?? 0) <= 0 &&
+    (s.currentTournament?.pendingYomi ?? 0) <= 0 && s.operations >= s.newTourneyCost;
+}
+
 export function runTourney(s: GameState, pickedStrat: string): boolean {
-  if (!s.strategyEngineFlag || s.dismantle >= 4 || (s.currentTournament?.ticksRemaining ?? 0) > 0) return false;
-  if ((s.currentTournament?.pendingYomi ?? 0) > 0 || s.operations < s.newTourneyCost) return false;
+  if (!canRunTourney(s)) return false;
   s.selectedStrategy = s.strategies.includes(pickedStrat) ? pickedStrat : normalizeSelectedStrategy(s);
   s.standardOps -= s.newTourneyCost;
   s.operations = Math.floor(s.standardOps + s.tempOps);
