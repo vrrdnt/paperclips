@@ -1,0 +1,248 @@
+/* Artifact map */
+.artifact-header-wrap {
+  position: relative;
+  display: flex;
+}
+
+.artifact-dropdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.artifact-dropdown-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.artifact-close {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel2);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.artifact-close:hover {
+  color: var(--text);
+  border-color: var(--border2);
+}
+
+.artifact-current {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.artifact-current span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border2);
+  background: var(--panel2);
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.artifact-map-wrap {
+  margin-top: 9px;
+}
+
+.artifact-map-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+
+.artifact-map-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.artifact-map-grid-wrap {
+  position: relative;
+}
+
+.artifact-map-cell {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--artifact-cell);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.artifact-map-cell:disabled {
+  cursor: default;
+}
+
+.artifact-map-cell.is-completed {
+  background: var(--artifact-completed);
+  border-color: var(--border2);
+  color: var(--text);
+}
+
+.artifact-map-cell.is-current {
+  z-index: 4;
+  outline: 1px solid var(--artifact-outline);
+  outline-offset: -2px;
+  color: var(--artifact-current-text);
+}
+
+.artifact-map-cell.has-artifact .artifact-cell-icon {
+  position: absolute;
+  inset: 5px;
+  z-index: 6;
+  color: var(--success);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.86;
+  pointer-events: none;
+}
+
+.artifact-map-cell.has-artifact .artifact-cell-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.artifact-path-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0.62;
+}
+
+.artifact-path-guide-glow,
+.artifact-path-guide-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.artifact-path-guide-glow {
+  stroke: rgba(var(--ink-rgb),0.045);
+  stroke-width: 0.09;
+}
+
+.artifact-path-guide-line {
+  stroke: rgba(var(--ink-rgb),0.24);
+  stroke-width: 0.018;
+}
+
+.artifact-slots {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 9px;
+}
+
+.artifact-slot {
+  min-height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--artifact-empty);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+
+.artifact-slot.is-filled {
+  background: var(--artifact-filled);
+  color: var(--text);
+  border-color: var(--border2);
+}
+
+.artifact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 9px;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.artifact-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel2);
+}
+
+.artifact-item.is-active {
+  border-color: var(--success);
+}
+
+.artifact-item-icon {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--artifact-cell);
+}
+
+.artifact-item.is-active .artifact-item-icon {
+  color: var(--success);
+  border-color: rgba(var(--success-rgb),0.55);
+}
+
+.artifact-name {
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.artifact-effect {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.25;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}

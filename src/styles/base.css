@@ -1,0 +1,100 @@
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('../assets/fonts/IBMPlexMono-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.header-preference {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  color: var(--text);
+  font-size: 14px;
+}
+.header-preference select {
+  width: 100%;
+  min-height: var(--density-control-size, 48px);
+  padding: 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+}
+:lang(zh), :lang(ja), :lang(ko) { line-break: auto; }
+
+/* Density is presentation-only; Auto keeps the existing responsive fallbacks. */
+:root[data-density="compact"] {
+  --density-control-size: 40px;
+  --density-panel-gap: 6px;
+  --density-panel-padding: 6px 8px;
+  --density-heading-gap: 4px;
+  --density-heading-padding: 4px;
+  --density-stat-padding: 1px 0;
+  --density-divider-margin: 4px 0;
+  --density-project-gap: 4px;
+  --density-project-details: 2px 8px 5px;
+  --density-console-padding: 6px 8px;
+  --density-console-gap: 4px;
+  --density-log-padding: 4px 6px;
+}
+:root[data-density="comfortable"] { --density-control-size: 48px; }
+@media (pointer: coarse), (max-width: 767px) {
+  :root[data-density="compact"] {
+    --density-button-padding: 4px 8px;
+    --density-stepper-basis: 40px;
+  }
+}
+
+/* ── Reset & Base ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  /* Mobile-first base: slightly larger for readability */
+  font-size: 14px;
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Desktop: tighten back up */
+@media (min-width: 900px) {
+  :root { font-size: 13px; }
+}
+
+html {
+  background: var(--bg);
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
