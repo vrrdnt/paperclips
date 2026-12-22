@@ -3,6 +3,7 @@ import { numberValue, message } from '../i18n/message';
 import { GameState } from './state';
 import { displayMessage } from './messages';
 import { buyWire as autoBuyWire, MIN_CLIP_PRICE } from './systems/business';
+import { transferQuote } from './systems/investments';
 import { produceClips } from './production';
 import { nextEquipmentPrice } from './equipment';
 import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
@@ -169,27 +170,27 @@ export function qComp(s: GameState): void {
 
 // ── Investments ───────────────────────────────────────────────────────────
 export function investDeposit(s: GameState): void {
-  const funds = Math.floor(s.funds);
-  let amount = funds;
-  if (hasActiveArtifact(s, A.MARTINGALES_DEMON) && runArtifactTriggerUnused(s, A.MARTINGALES_DEMON)) {
-    amount *= 2;
-    markRunArtifactTriggerUsed(s, A.MARTINGALES_DEMON);
+  const { principal, credit, bonus } = transferQuote(s, 'deposit');
+  // A zero-dollar transfer must not consume the first deposit bonus.
+  if (principal <= 0) return;
+  if (bonus) {
+    s.usedRunArtifactTriggers.push(bonus);
     displayMessage(s, message("log.martingaleSDemonDoubledYourFirstDeposit"));
   }
-  s.ledger -= funds;
-  s.bankroll += amount;
+  s.ledger -= principal;
+  s.bankroll += credit;
   s.funds = 0;
 }
 
 export function investWithdraw(s: GameState): void {
-  let amount = s.bankroll;
-  if (hasActiveArtifact(s, A.MUNGERS_REGRET) && runArtifactTriggerUnused(s, A.MUNGERS_REGRET)) {
-    amount *= 2;
-    markRunArtifactTriggerUsed(s, A.MUNGERS_REGRET);
+  const { principal, credit, bonus } = transferQuote(s, 'withdraw');
+  if (principal <= 0) return;
+  if (bonus) {
+    s.usedRunArtifactTriggers.push(bonus);
     displayMessage(s, message("log.mungerSRegretDoubledYourFirstWithdrawal"));
   }
-  s.ledger += amount;
-  s.funds += amount;
+  s.ledger += credit;
+  s.funds += credit;
   s.bankroll = 0;
 }
 
@@ -342,14 +343,6 @@ export function warpToArtifactMapCell(s: GameState, world: number, sim: number):
 
 function coerceArtifactId(id: string): ArtifactId | null {
   return ARTIFACT_BY_ID.has(id as ArtifactId) ? (id as ArtifactId) : null;
-}
-
-function runArtifactTriggerUnused(s: GameState, id: ArtifactId): boolean {
-  return !s.usedRunArtifactTriggers.includes(id);
-}
-
-function markRunArtifactTriggerUsed(s: GameState, id: ArtifactId): void {
-  if (!s.usedRunArtifactTriggers.includes(id)) s.usedRunArtifactTriggers.push(id);
 }
 
 // ── Disassemble (reboot) ──────────────────────────────────────────────────

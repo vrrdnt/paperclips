@@ -1,4 +1,4 @@
-import { ENGLISH, formatExploration, formatNumber, formatScientific, renderMessage, renderText, validateCatalog, matchLocale, type LocaleCatalog, type Translation } from './core';
+import { ENGLISH, formatExploration, formatNumber, formatScientific, formatShort, renderMessage, renderText, validateCatalog, matchLocale, type LocaleCatalog, type Translation } from './core';
 import type { LocalizedText, MessageKey, MessageValues } from './message';
 
 export const LOCALE_STORAGE_KEY = 'paperclips.locale';
@@ -61,3 +61,5 @@ export const localizedExploration = (percent: number): string =>
   formatExploration(percent, catalogs.get(selected));
 export const localizedScientific = (number: number): string =>
   formatScientific(number, catalogs.get(selected));
+export const localizedShort = (number: number): string =>
+  formatShort(number, catalogs.get(selected));

@@ -2,6 +2,7 @@ import { message, numberValue } from '../../i18n/message';
 import { displayMessage } from '../messages';
 import { factoryReboot, harvesterReboot, wireDroneReboot, farmReboot, batteryReboot } from '../actions';
 import { type Project } from './types';
+import { portfolioValue } from '../systems/investments';
 
 export const expansionProjects: Project[] = [
   {
@@ -9,7 +10,7 @@ export const expansionProjects: Project[] = [
     title: message("projects.37.title"),
     priceTag: message("projects.37.priceTag"),
     description: message("projects.37.description"),
-    trigger: (s) => s.bankroll + s.stocks.reduce((a, st) => a + st.val, 0) >= 10000,
+    trigger: (s) => portfolioValue(s) >= 10000,
     cost: (s) => s.funds >= 1000000,
     effect: (s) => {
       s.projectFlags[37] = 1;

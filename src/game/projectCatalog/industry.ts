@@ -1,6 +1,7 @@
 import { message } from '../../i18n/message';
 import { displayMessage } from '../messages';
 import { type Project } from './types';
+import { portfolioValue } from '../systems/investments';
 
 export const industryProjects: Project[] = [
   {
@@ -26,7 +27,7 @@ export const industryProjects: Project[] = [
     priceTag: message("projects.2.priceTag"),
     description: message("projects.2.description"),
     trigger: (s) => {
-      const portTotal = s.bankroll + s.stocks.reduce((a, st) => a + st.val, 0);
+      const portTotal = portfolioValue(s);
       return portTotal < s.wireCost && s.funds < s.wireCost && s.wire < 1 && s.unsoldClips < 1;
     },
     cost: (s) => s.trust >= -100,

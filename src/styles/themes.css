@@ -46,8 +46,6 @@
   --scope-ink: #d1dee4;
   --scope-muted: #9dacb4;
   --meter-bg: #151515;
-  --stock-up: #70b870;
-  --stock-down: #b87070;
   --combat-bg: #252525;
   --artifact-cell: var(--panel2);
   --artifact-completed: var(--btn-top);
@@ -119,8 +117,6 @@
   --reveal-border: var(--border2);
   --reveal-bright: var(--accent);
   --meter-bg: var(--console-bg);
-  --stock-up: var(--success);
-  --stock-down: var(--danger);
   --combat-bg: var(--console-bg);
   --selected-bg: var(--btn-top);
   --selected-text: var(--text);

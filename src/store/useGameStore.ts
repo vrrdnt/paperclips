@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GameState } from '../game/state';
+import { portfolioValue } from '../game/systems/investments';
 import { createSnapshot, type DisplaySnapshot } from './snapshot';
 export type { DisplaySnapshot } from './snapshot';
 
@@ -27,7 +28,7 @@ function sample(histories: Histories, state: GameState): Histories {
     clipRate: append(histories.clipRate, state.clipRate),
     revenue: append(histories.revenue, state.funds),
     wireCost: append(histories.wireCost, state.wireCost),
-    portfolio: append(histories.portfolio, state.bankroll + state.stocks.reduce((sum, stock) => sum + stock.val, 0)),
+    portfolio: append(histories.portfolio, portfolioValue(state)),
   };
 }
 

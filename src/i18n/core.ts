@@ -75,6 +75,14 @@ export function formatScientific(value: number, catalog: LocaleCatalog = ENGLISH
   }).format(value);
 }
 
+/** Space-limited columns retain their full values in the accessible cell labels. */
+export function formatShort(value: number, catalog: LocaleCatalog = ENGLISH): string {
+  return numberFormat(catalog.numberLocale, {
+    notation: Math.abs(value) >= 1e15 ? 'scientific' : 'compact',
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 function valueText(value: MessageValue, catalog: LocaleCatalog): string {
   if (typeof value === 'number') return String(value);
   if (typeof value === 'string') return value;
@@ -87,7 +95,8 @@ export function renderMessage(key: MessageKey, values: MessageValues = {}, catal
   if (typeof translation !== 'string') {
     const pluralLocale = catalog.messages[key] == null ? ENGLISH.numberLocale : catalog.numberLocale;
     if (!plurals.has(pluralLocale)) plurals.set(pluralLocale, new Intl.PluralRules(pluralLocale));
-    const count = typeof values.count === 'number' ? values.count : 0;
+    const count = typeof values.count === 'number' ? values.count :
+      values.count && typeof values.count === 'object' && 'number' in values.count ? values.count.number : 0;
     translation = translation?.[plurals.get(pluralLocale)!.select(count)] ?? translation?.other;
   }
   return (translation ?? String(key)).replace(placeholder, (token, name: string) =>

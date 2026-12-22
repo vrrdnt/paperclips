@@ -1,11 +1,29 @@
 import { numberValue, message } from '../../i18n/message';
 import { random } from '../random';
-import type { GameState } from '../state';
+import type { GameState, Stock } from '../state';
 import { A, hasActiveArtifact } from '../artifacts';
 import { displayMessage } from '../messages';
 
 // ── Investments ───────────────────────────────────────────────────────────
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+export function holdingsValue(stocks: readonly Stock[]): number {
+  return stocks.reduce((sum, stock) => sum + stock.val, 0);
+}
+
+export function portfolioValue(s: Pick<GameState, 'bankroll' | 'stocks'>): number {
+  return s.bankroll + holdingsValue(s.stocks);
+}
+
+type TransferState = Pick<GameState, 'funds' | 'bankroll' | 'activeArtifacts' | 'usedRunArtifactTriggers'>;
+
+/** Only whole dollars enter the engine. Withdrawal moves its uninvested cash. */
+export function transferQuote(s: TransferState, kind: 'deposit' | 'withdraw') {
+  const principal = kind === 'deposit' ? Math.floor(s.funds) : s.bankroll;
+  const artifact = kind === 'deposit' ? A.MARTINGALES_DEMON : A.MUNGERS_REGRET;
+  const bonus = hasActiveArtifact(s, artifact) && !s.usedRunArtifactTriggers.includes(artifact) ? artifact : null;
+  return { principal, credit: bonus ? principal * 2 : principal, bonus };
+}
 
 function riskVal(s: GameState): number {
   return s.investRisk === 'low' ? 7 : s.investRisk === 'hi' ? 1 : 5;
@@ -14,7 +32,7 @@ function riskVal(s: GameState): number {
 // stockShop — every 1000ms
 export function tickInvestmentShop(s: GameState): void {
   const riskiness = riskVal(s);
-  const portTotal = s.bankroll + s.stocks.reduce((a, st) => a + st.val, 0);
+  const portTotal = portfolioValue(s);
   let budget = Math.ceil(portTotal / riskiness);
   const r = 11 - riskiness;
   let reserves = Math.ceil(portTotal / r);
@@ -109,7 +127,7 @@ export function tickInvestmentReport(s: GameState): void {
   s.stockReportCounter++;
   if (s.stockReportCounter < 10000) return;
 
-  const portTotal = s.bankroll + s.stocks.reduce((a, st) => a + st.val, 0);
+  const portTotal = portfolioValue(s);
   displayMessage(s, message("log.lifetimeInvestmentRevenueReport", { value1: numberValue(s.ledger + portTotal) }));
   s.stockReportCounter = 0;
 }

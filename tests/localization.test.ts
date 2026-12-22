@@ -40,6 +40,11 @@ describe('catalogs and presentation', () => {
     expect(renderMessage('time.hours', { count: 1 }, fallback)).toBe('1 hour ');
     expect(renderMessage('time.hours', { count: 2 }, fallback)).toBe('2 hours ');
   });
+  it('selects plurals from the raw share count and formats the displayed quantity', () => {
+    expect(renderMessage('investmentPanel.shares', { count: numberValue(1) })).toBe('1 share');
+    expect(renderMessage('investmentPanel.shares', { count: numberValue(12500) })).toBe('12,500 shares');
+    expect(renderMessage('time.hours', { count: numberValue(0) }, french)).toBe('0 heure ');
+  });
   it('treats markup as plain text and does not recursively expand parameter strings', () => {
     expect(renderMessage('save.invalidField', { field: '<script>{count}</script>' })).toBe('Invalid <script>{count}</script>.');
   });

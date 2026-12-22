@@ -129,25 +129,6 @@
   }
 }
 
-/* ── Investment stock table ─────────────────────────────────────── */
-.stock-table {
-  width: 100%;
-  font-size: 11px;
-  border-collapse: collapse;
-}
-
-.stock-table th {
-  color: var(--text-muted);
-  font-weight: 600;
-  padding: 2px 4px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-}
-
-.stock-table td { padding: 2px 4px; }
-.stock-up { color: var(--stock-up); }
-.stock-down { color: var(--stock-down); }
-
 /* Tournament and investment selectors */
 .strat-select {
   background-color: var(--panel2);
@@ -163,9 +144,4 @@
 
 @media (min-width: 900px) {
   .strat-select { padding: 3px 6px; font-size: 12px; min-height: unset; }
-}
-
-.investment-risk-select {
-  width: min(100%, 150px);
-  flex: 0 1 150px;
 }

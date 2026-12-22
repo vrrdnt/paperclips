@@ -1,0 +1,62 @@
+.investment-panel { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.investment-panel .stat-row { flex-wrap: wrap; align-items: center; row-gap: 3px; }
+.investment-panel .investment-engine { flex-wrap: nowrap; }
+.investment-panel .stat-row :is(.stat-value, .stat-value-lg, .btn, select) {
+  max-width: 100%;
+  margin-inline-start: auto;
+  white-space: normal;
+}
+.investment-panel .stat-row .btn {
+  font-size: var(--mobile-label-size, 12px);
+  padding: 3px 8px;
+}
+.investment-panel .sparkline { margin: 4px 0; }
+.investment-panel .investment-risk-select { width: auto; min-width: min(100%, 150px); }
+
+.investment-transfers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.investment-transfers .btn {
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px;
+  line-height: 1.35;
+}
+.investment-transfers .btn span { max-width: 100%; }
+.investment-transfers .btn span + span {
+  font-family: var(--font-mono);
+  font-size: var(--mobile-label-size, 12px);
+}
+.investment-transfers .btn:enabled strong { color: var(--accent); }
+.transfer-rule {
+  margin-top: 5px;
+  font-size: var(--mobile-label-size, 12px);
+  color: var(--text-dim);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* One row per purchase, with the last twenty quotes under the price. */
+.stock-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--mobile-label-size, 12px);
+  margin-top: 8px;
+  line-height: 1.4;
+}
+.stock-table tr { border-block-start: 1px solid var(--border); }
+.stock-table :is(th, td) { padding: 5px 0; font-weight: 400; text-align: end; }
+.stock-table th:first-child { text-align: start; width: 31%; }
+.stock-table th:nth-child(2) { width: 31%; }
+.stock-table thead { color: var(--text-dim); background: var(--panel2); }
+.stock-table tbody { font-family: var(--font-mono); }
+.stock-table tbody th span { display: block; font-family: var(--font-body); }
+.stock-table td:last-child span { display: block; }
+.stock-trace { display: block; width: 100%; height: 1.4em; max-height: 20px; }
+.stock-up { color: var(--success); }
+.stock-down { color: var(--danger); }
+.stock-flat { color: var(--text-dim); }
