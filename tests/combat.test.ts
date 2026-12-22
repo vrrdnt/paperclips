@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeInitialState, type Ship } from '../src/game/state';
 import { tickBattles, visibleBattle } from '../src/game/systems/combat';
 import { hydrateGameState } from '../src/game/hydrate';
+import { createSnapshot } from '../src/store/snapshot';
+import { serializeSave } from '../src/game/saveCodec';
 
 function edgeBattle() {
   // Start in the four corner cells in non-spatial order, plus a crowd in
@@ -23,6 +25,41 @@ function edgeBattle() {
 }
 
 describe('combat grid', () => {
+  it('publishes battle counts and outcomes without copying moving ships into React', () => {
+    const state = edgeBattle();
+    const battle = state.battles[0];
+    const first = createSnapshot(state);
+    expect(first).not.toHaveProperty('battles');
+    expect(first.battleReport).toStrictEqual({
+      name: 'Test', scale: 1, initialProbes: 8, initialDrifters: 8,
+      probes: 8, drifters: 8, result: null, honor: null,
+    });
+    const ship = battle.probeShips[0];
+    ship.x += 12;
+    expect(createSnapshot(state, first)).toBe(first);
+    const saved = JSON.parse(serializeSave(state, 17)).state;
+    expect(saved.battles[0].probeShips[0].x).toBe(ship.x);
+    expect(saved).not.toHaveProperty('battleReport');
+    ship.alive = false;
+    ship.framesDead = 9;
+    battle.clipProbes = 7;
+    expect(createSnapshot(state, first)).toBe(first);
+    ship.framesDead++;
+    const fewer = createSnapshot(state, first);
+    expect(fewer.battleReport?.probes).toBe(7);
+    expect(first.battleReport?.probes).toBe(8);
+    state.ticks++;
+    expect(createSnapshot(state, fewer).battleReport).toBe(fewer.battleReport);
+    Object.assign(battle, { over: true, result: 'victory', endDelay: 100, honor: 17, honorApplied: true });
+    expect(createSnapshot(state, fewer).battleReport).toBe(fewer.battleReport);
+    battle.endDelay++;
+    state.projectFlags[121] = 1;
+    const outcome = createSnapshot(state, fewer);
+    expect(outcome.battleReport).toMatchObject({ result: 'victory', honor: 17 });
+    state.battles = [];
+    expect(createSnapshot(state, outcome).battleReport).toBeNull();
+  });
+
   it('selects the same most recent live battle for the display, migration and simulation', () => {
     const state = edgeBattle();
     const battle = state.battles[0];

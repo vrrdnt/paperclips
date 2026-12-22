@@ -73,6 +73,12 @@ triggers still use the values saved at the end of a tick. The exploration
 readout switches to scientific notation below 0.0001% and keeps the last
 fraction before completion distinct from 100%.
 
+React receives one battle report with the displayed counts, ratio inputs,
+scale, result and honor. Moving a ship alone leaves the report unchanged.
+The canvas reads positions directly from the same battle the report selects.
+Only the engine and saves retain the complete ship rosters. Panel snapshots
+reuse unchanged histories and message objects across display frames.
+
 The header measures the full count and the room beside the action buttons.
 When a magnitude name would be clipped, scientific notation fits on one line.
 The full localized reading stays in the accessible name and tooltip. The
@@ -318,6 +324,11 @@ servers; configuration is in `playwright.config.ts` and
 `playwright.production.config.ts`. CI uses two Windows runners with Node 24
 to split the browser suite. The first runner also audits dependencies, builds
 the app and tests the production output.
+
+The benchmark keeps its original final-state hash and `snapshotMs` sample
+(100 changes to operations). `liveSnapshotMs` measures the median time to
+prepare a display frame during 30 seconds of play on an independent copy.
+It excludes simulation time and browser rendering.
 
 1. Keep game-rule changes in the domain modules and route player input through
    actions. Review changes to tick order, costs, and saved fields explicitly.

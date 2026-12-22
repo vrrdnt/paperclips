@@ -1,6 +1,6 @@
 import type { GameState } from './state';
 import { isFinalMapCell } from './artifacts';
-import type { Project } from './projectCatalog/types';
+import type { Project, ProjectView } from './projectCatalog/types';
 import { clearActiveProject, ensureProjectLists } from './projectCatalog/lists';
 import { autonomyProjects } from './projectCatalog/autonomy';
 import { industryProjects } from './projectCatalog/industry';
@@ -26,7 +26,7 @@ export const ALL_PROJECTS: Project[] = [
   ...disassemblyProjects,
 ];
 
-function canRevealProject(s: GameState, p: Project): boolean {
+function canRevealProject(s: ProjectView, p: Project): boolean {
   // Mobile's last square cannot grant permanent ownership of the final
   // artifact via prestige, including saves with already-revealed exits.
   if (isFinalMapCell(s) && [147, 200, 201, 202, 203].includes(p.id)) return false;
@@ -53,7 +53,7 @@ export function updateProjects(s: GameState): void {
 export const PROJECT_BY_ID = new Map(ALL_PROJECTS.map(project => [project.id, project]));
 
 /** Selection is read-only; project discovery belongs to the engine. */
-export function getActiveProjects(s: GameState): Project[] {
+export function getActiveProjects(s: ProjectView): Project[] {
   return ALL_PROJECTS.filter(p => s.activeProjectIds.includes(p.id) && canRevealProject(s, p));
 }
 

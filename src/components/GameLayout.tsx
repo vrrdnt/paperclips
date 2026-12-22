@@ -140,7 +140,11 @@ export function GameLayout({ snap: s }: { snap: DisplaySnapshot }) {
   const designPanel = panel('Fleet', <ProbeDesignPanel snap={s} />, 'design');
   const swarmPanel = panel('Computing', <SwarmPanel snap={s} />, 'swarm');
   const powerPanel = panel('Production', <PowerPanel snap={s} />, 'power');
-  const combatPanel = panel('Fleet', <CombatPanel snap={s} />, 'combat');
+  const combatPanel = combat && panel('Fleet', <CombatPanel
+    report={s.battleReport}
+    hasDrifters={s.drifterCount > 0}
+    showDisplay={!(s.dismantle >= 1 && s.endTimer1 >= 175)}
+  />, 'combat');
   const workshop = !postHuman && !strategy && !investment && (
     <Workshop clips={s.clips} wire={s.wire} supply={s.wireSupply} />
   );

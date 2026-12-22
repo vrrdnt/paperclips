@@ -1,8 +1,7 @@
 import { create } from 'zustand';
 import type { GameState } from '../game/state';
-import { createSnapshot } from './snapshot';
-
-export type DisplaySnapshot = Readonly<GameState>;
+import { createSnapshot, type DisplaySnapshot } from './snapshot';
+export type { DisplaySnapshot } from './snapshot';
 
 const HISTORY_LEN = 80;
 

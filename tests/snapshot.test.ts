@@ -3,6 +3,8 @@ import { createSnapshot } from '../src/store/snapshot';
 import { createGameStore } from '../src/store/useGameStore';
 import { makeInitialState } from '../src/game/state';
 import { displayMessage, MAX_READOUTS } from '../src/game/messages';
+import { fixtureNames, loadFixture } from './fixtures';
+import { tick } from '../src/game/loop';
 
 it('keeps snapshots independent while retaining unchanged subtrees', () => {
   const state = makeInitialState();
@@ -22,6 +24,40 @@ it('bounds the log without discarding the newest messages', () => {
   for (let i = 0; i < 2000; i++) displayMessage(state, String(i));
   expect(state.readouts).toHaveLength(MAX_READOUTS);
   expect(state.readouts[0]).toBe('1999');
+});
+
+it.each(fixtureNames)('publishes every non-combat field independently in %s', name => {
+  const state = loadFixture(name);
+  const before = createSnapshot(state);
+  const original = structuredClone(before);
+  for (let i = 0; i < 500; i++) tick(state);
+  const { battles: _battles, ...expected } = state;
+  const { battleReport: _report, ...published } = createSnapshot(state, before);
+  expect(published).toStrictEqual(expected);
+  expect(before).toStrictEqual(original);
+});
+
+it('distinguishes removed, undefined and inherited keys even when a record keeps its size', () => {
+  const state = makeInitialState();
+  state.projectFlags = { 1: 1, 2: 1 };
+  const first = createSnapshot(state);
+  state.projectFlags = { 1: 1, 3: 1 };
+  const second = createSnapshot(state, first);
+  expect(second.projectFlags).toStrictEqual({ 1: 1, 3: 1 });
+  expect(first.projectFlags).toStrictEqual({ 1: 1, 2: 1 });
+  const flags = JSON.parse('{"1":1,"__proto__":{}}');
+  state.projectFlags = flags;
+  const third = createSnapshot(state, second);
+  expect(Object.getPrototypeOf(third.projectFlags)).toBe(Object.prototype);
+  expect(Object.keys(third.projectFlags)).toEqual(['1', '__proto__']);
+  expect(Reflect.get(third.projectFlags, '__proto__')).not.toBe(Object.prototype);
+  expect(Reflect.get(third.projectFlags, '__proto__')).not.toBe(Reflect.get(flags, '__proto__'));
+  expect(createSnapshot(state, third)).toBe(third);
+  const record = { ['__proto__']: {}, next: undefined };
+  Object.assign(state, { projectFlags: record });
+  const last = createSnapshot(state, third);
+  expect(last.projectFlags).toStrictEqual(record);
+  expect(Object.keys(last.projectFlags)).toEqual(['__proto__', 'next']);
 });
 
 it('tracks edits, insertion, removal and movement inside nested arrays', () => {
