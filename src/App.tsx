@@ -49,35 +49,14 @@ export default function App() {
         </div>
       )}
 
-      {/* HypnoDrone phase transition overlay */}
       {showHypnoTransition && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 300,
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          pointerEvents: 'none',
-          animation: 'hypno-overlay 3.5s ease-in-out forwards',
-          background: 'rgba(0,0,0,0.88)',
-        }}>
-          {/* Initial white flash */}
-          <div style={{
-            position: 'absolute', inset: 0,
-            background: 'rgba(255,255,255,0.5)',
-            animation: 'hypno-flash 3.5s ease-out forwards',
-          }} />
-          <div style={{
-            position: 'relative', textAlign: 'center',
-            animation: 'hypno-text 3.5s ease-in-out forwards',
-          }}>
-            <div style={{
-              fontSize: 22, fontWeight: 700, letterSpacing: '0.12em',
-              color: '#e0e0e0', textTransform: 'uppercase', marginBottom: 10,
-            }}>{tr("app.hypnodronesReleased")}</div>
-            <div style={{ fontSize: 13, color: '#888', letterSpacing: '0.04em' }}>{tr("app.allResourcesNowAvailableForClipProduction")}</div>
+        <div className="phase-transition" role="status">
+          <div>
+            <strong>{tr('app.hypnodronesReleased')}</strong>
+            {tr('app.allResourcesNowAvailableForClipProduction')}
           </div>
         </div>
       )}
-
     </>
   );
 }

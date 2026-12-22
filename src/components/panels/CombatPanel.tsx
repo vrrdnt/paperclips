@@ -94,7 +94,7 @@ export function CombatPanel({ snap: s }: Props) {
           </span>
         )}
       </div>
-      {showCanvas && <CombatCanvas />}
+      {showCanvas && <CombatCanvas active={!!active} />}
       {visibleResult && (
         <div className={`battle-outcome-row ${visibleResult}`}>
           <span>{visibleResult === 'victory' ? tr("combatPanel.victory2") : tr("combatPanel.defeat2")}</span>

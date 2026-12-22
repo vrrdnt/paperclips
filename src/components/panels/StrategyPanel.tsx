@@ -38,11 +38,9 @@ function PayoffGrid({ payoff, choiceNames, flash }: {
     });
 
     return (
-      <td style={{
+      <td data-highlighted={isFlashing || undefined} style={{
         padding: '4px 6px',
         textAlign: 'center',
-        background: isFlashing ? 'var(--btn-active-top)' : 'var(--score-bg)',
-        transition: 'background 0.04s',
         borderRadius: 2,
         border: '1px solid var(--score-border)',
       }}>

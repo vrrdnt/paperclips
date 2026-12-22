@@ -163,9 +163,11 @@ the UI before sending a command.
 Snapshots copy nested mutable data and reuse unchanged subtrees. Treat them as
 read-only. Chart history is sampled separately at 100 ms, so extra command
 publications do not change chart speed. Logs retain their newest 500 entries.
-The combat canvas is the deliberate exception: it reads the live battle for
-smooth animation but never changes it. Tournament animation is decorative;
-closing, remounting, or suspending its panel cannot affect yomi rewards.
+The combat canvas reads the live battle without changing it. The Fleet tab
+cancels its animation loop while hidden, draws on return and palette changes,
+and skips duplicate paints between ticks. An empty battlefield needs no loop.
+Tournament highlights stop when the panel or document is hidden or the player
+prefers reduced motion. Tournament progress and rewards remain in the engine.
 
 ## Persistence contracts
 

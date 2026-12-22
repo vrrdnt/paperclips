@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
+import { PanelVisibility } from '../ui/PanelVisibility';
 import { subscribeTheme } from '../../browser/theme';
 import type { Battle, Ship } from '../../game/state';
 import { game } from '../../game/runtime';
@@ -15,24 +16,26 @@ function visibleBattle(): Battle | null {
   return game.state.battles[game.state.battles.length - 1] ?? null;
 }
 
-export function CombatCanvas() {
+export function CombatCanvas({ active }: { active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const visible = useContext(PanelVisibility);
 
   useEffect(() => {
+    if (!visible) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
 
     let raf = 0;
+    let lastTick = -1;
+    let lastBattle: Battle | null = null;
     let palette: Record<string, string> = {};
     const updatePalette = () => {
       const style = getComputedStyle(document.documentElement);
       palette = Object.fromEntries(['combat-bg', 'probe', 'drifter', 'drifter-backing', 'explosion']
         .map(key => [key, style.getPropertyValue(`--${key}`).trim()]));
     };
-    updatePalette();
-    const unsubscribe = subscribeTheme(updatePalette);
 
     function drawShip(sh: Ship, color: string, contrastBacking = false) {
       if (!sh.alive) {
@@ -68,9 +71,11 @@ export function CombatCanvas() {
       }
     }
 
-    function frame() {
-      raf = requestAnimationFrame(frame);
+    function paint(force = false) {
       const battle = visibleBattle();
+      if (!force && battle === lastBattle && (!battle || game.state.ticks === lastTick)) return;
+      lastTick = game.state.ticks;
+      lastBattle = battle;
 
       ctx!.fillStyle = palette['combat-bg'];
       ctx!.fillRect(0, 0, W, H);
@@ -80,12 +85,25 @@ export function CombatCanvas() {
       }
     }
 
-    raf = requestAnimationFrame(frame);
+    function frame() {
+      paint();
+      raf = requestAnimationFrame(frame);
+    }
+
+    // Draw immediately on mount, theme changes and tab switches. An
+    // idle battlefield needs no frame loop, and a hidden tab keeps simulating.
+    function refresh() {
+      updatePalette();
+      paint(true);
+    }
+    refresh();
+    const unsubscribe = subscribeTheme(refresh);
+    if (active) raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
       unsubscribe();
     };
-  }, []);
+  }, [visible, active]);
 
   return (
     <canvas

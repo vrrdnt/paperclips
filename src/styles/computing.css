@@ -196,27 +196,42 @@
 }
 
 /* ── Hypno-drone phase transition ───────────────────────────────── */
-@keyframes hypno-overlay {
-  0%   { opacity: 0; }
-  8%   { opacity: 1; }
-  75%  { opacity: 1; }
-  100% { opacity: 0; }
+.phase-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 16px;
+  background: var(--backdrop);
+  animation: phase-fade 3.5s ease-in-out forwards;
 }
-@keyframes hypno-flash {
-  0%   { opacity: 0.6; }
-  12%  { opacity: 0; }
-  100% { opacity: 0; }
+.phase-transition > div {
+  padding: 20px;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  color: var(--text-dim);
 }
-@keyframes hypno-text {
-  0%   { opacity: 0; transform: scale(1.15) translateY(-6px); }
-  20%  { opacity: 1; transform: scale(1) translateY(0); }
-  75%  { opacity: 1; transform: scale(1) translateY(0); }
-  100% { opacity: 0; transform: scale(0.95) translateY(4px); }
+.phase-transition strong {
+  display: block;
+  margin-bottom: 10px;
+  font: 700 20px var(--font-heading);
+  color: var(--accent);
 }
-
-@keyframes artifact-float {
-  from { transform: translateY(0); }
-  to { transform: translateY(-2px); }
+@keyframes phase-fade {
+  0%, 100% { opacity: 0; }
+  10%, 80% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phase-transition {
+    animation: none;
+    background: none;
+    align-items: start;
+    padding-top: calc(72px + env(safe-area-inset-top));
+  }
+  .qchip-tile, .qchip-tile *, .quantum-readiness-fill { transition: none; }
 }
 
 /* ── Investment stock table ─────────────────────────────────────── */
@@ -261,7 +276,11 @@
 }
 /* Let complete words determine the row-label width before sharing score space. */
 .payoff-grid tbody th { width: 1%; text-align: right; }
-.payoff-grid tbody td { width: 50%; }
+.payoff-grid tbody td { width: 50%; background: var(--score-bg); }
+.payoff-grid td[data-highlighted] { background: var(--btn-active-top); }
+@media (prefers-reduced-motion: no-preference) {
+  .payoff-grid td { transition: background .04s; }
+}
 
 .strat-select {
   background: var(--panel2);
