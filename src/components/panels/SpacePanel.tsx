@@ -1,4 +1,6 @@
 import { OrbitChart } from '../ui/OrbitChart';
+import { WireMill } from '../ui/WireMill';
+import type { ProductionForecast } from '../../game/systems/space';
 import { tr, localizedExploration, localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { Globe, Rocket, Cable } from 'lucide-react';
@@ -12,33 +14,33 @@ import { PROBE_BASE_COST, canLaunchProbe, probeLevel } from '../../game/probes';
 
 interface Props { snap: DisplaySnapshot; }
 
-export function WireProductionPanel({ snap: s }: Props) {
+export function WireProductionPanel({ snap: s, line }: Props & { line: ProductionForecast | null }) {
   useLocale();
   const hideSpaceExploration = s.dismantle >= 1 && s.endTimer1 >= 150;
   const hideWireProduction = s.dismantle >= 2;
   const showUniverse  = s.spaceFlag === 1 && !hideSpaceExploration;
   const showRecoveredWire = s.spaceFlag === 1 && hideWireProduction;
-  const showHarvesters= !s.humanFlag && s.harvesterFlag === 1 && !hideWireProduction;
-  const showWireDrones= !s.humanFlag && s.wireDroneFlag === 1 && !hideWireProduction;
-  const showInfra     = showHarvesters || showWireDrones;
+  const showHarvesters = s.harvesterFlag === 1;
+  const showWireDrones = s.wireDroneFlag === 1;
+  const showMill = showHarvesters && showWireDrones && s.wireProductionFlag === 1 && s.factoryFlag === 1;
+  if (!line && !showRecoveredWire) return null;
   const effectiveSpeed = probeLevel(s, 'probeSpeed');
   const effectiveExploration = probeLevel(s, 'probeNav');
   const explorationIdle = showUniverse && s.probeCount >= 1 && (effectiveSpeed <= 0 || effectiveExploration <= 0);
-  const matterPipelineIdle = showInfra
-    && showUniverse
-    && (s.harvesterLevel > 0 || s.wireDroneLevel > 0)
-    && s.mps <= 0
-    && s.wpps <= 0
-    && s.availableMatter <= 0
-    && s.acquiredMatter <= 0;
-
-  if (!showInfra && !showRecoveredWire) return null;
+  const drones = s.harvesterLevel >= 1 || s.wireDroneLevel >= 1;
+  const noMatter = line && showUniverse && line.available <= 0 && s.acquiredMatter <= 0;
+  const note = !line || !drones ? null
+    : noMatter ? tr(explorationIdle ? 'spacePanel.matterIdleAssignProbeTrustToSpeedAnd' : 'spacePanel.matterIdleNoExploredMatterAvailable')
+    : !showUniverse && line.power <= 0 ? tr('wireMill.power')
+    : s.swarmFlag && s.sliderPos === 200 ? tr('wireMill.thinking') : null;
 
   return (
     <>
       {/* Wire Production: matter + wire resources, then drone counts/controls */}
-      {showInfra && (
+      {line && (
         <SectionCard titleKey="spacePanel.wireProduction" icon={<Cable size={14} />}>
+          {showMill && <WireMill harvest={line.harvest} winding={line.winding}
+            clips={line.clips} requiredWire={line.requiredWire} powered={line.power > 0} />}
           {showHarvesters && (
             <>
               <div className="stat-row">
@@ -49,31 +51,27 @@ export function WireProductionPanel({ snap: s }: Props) {
                 <span className="stat-label">{tr("spacePanel.matterUnused")}</span>
                 <span className="stat-value">{spellf(s.acquiredMatter)}</span>
               </div>
-              <div className="stat-row">
+              {!showMill && <div className="stat-row">
                 <span className="stat-label">{tr("spacePanel.matterSec")}</span>
-                <span className="stat-value">{spellf(s.mps)}</span>
-              </div>
+                <span className="stat-value">{spellf(line.harvest)}</span>
+              </div>}
             </>
           )}
           {showWireDrones && (
             <>
               <div className="stat-row">
                 <span className="stat-label">{tr("businessPanel.wire")}</span>
-                <span className="stat-value">{spellf(s.nanoWire)}</span>
+                <span className="stat-value">{spellf(s.wire)}</span>
               </div>
-              {s.wireProductionFlag === 1 && (
+              {!showMill && s.wireProductionFlag === 1 && (
                 <div className="stat-row">
                   <span className="stat-label">{tr("spacePanel.wireSec")}</span>
-                  <span className="stat-value">{spellf(s.wpps)}</span>
+                  <span className="stat-value">{spellf(line.winding)}</span>
                 </div>
               )}
             </>
           )}
-          {matterPipelineIdle && (
-            <div className="idle-note">
-              {explorationIdle ? tr("spacePanel.matterIdleAssignProbeTrustToSpeedAnd") : tr("spacePanel.matterIdleNoExploredMatterAvailable")}
-            </div>
-          )}
+          {note && <div className="idle-note">{note}</div>}
 
           <hr className="divider" />
 

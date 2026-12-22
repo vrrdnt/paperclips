@@ -1,12 +1,12 @@
-import { tr } from '../../i18n';
+import { localizedNumber as formatWithCommas, localizedUtilization, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { Battery } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { chargeSegments, PowerGrid } from '../ui/PowerGrid';
 import { EquipmentControls } from './EquipmentControls';
 import { DisplaySnapshot } from '../../store/useGameStore';
-import { localizedNumber as formatWithCommas } from '../../i18n';
 import { A, activeArtifactMultiplier } from '../../game/artifacts';
+import { projectedPower } from '../../game/systems/space';
 
 interface Props { snap: DisplaySnapshot; }
 
@@ -19,7 +19,7 @@ export function PowerPanel({ snap: s }: Props) {
   const consumption = factoryDraw + droneDraw;
   const performance = s.factoryLevel === 0 && s.harvesterLevel === 0 && s.wireDroneLevel === 0
     ? 0
-    : Math.round(s.powMod * 100);
+    : projectedPower(s);
   const cap         = s.batteryLevel * s.batterySize;
   const storedPct   = cap > 0 ? Math.min(100, (s.storedPower / cap) * 100) || 0 : 0;
 
@@ -28,7 +28,7 @@ export function PowerPanel({ snap: s }: Props) {
       <PowerGrid production={production} demand={consumption} charge={chargeSegments(s.storedPower, cap)} />
       <div className="stat-row">
         <span className="stat-label">{tr("powerPanel.factoryDronePerformance")}</span>
-        <span className="stat-value">{performance}%</span>
+        <span className="stat-value">{localizedUtilization(performance, 0)}</span>
       </div>
 
       <hr className="divider" />

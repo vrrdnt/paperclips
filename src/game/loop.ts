@@ -1,6 +1,5 @@
 import type { GameState } from './state';
-import { A, activeArtifactMultiplier } from './artifacts';
-import { autoClipperOutput, megaClipperOutput, produceClips } from './production';
+import { autoClipperOutput, factoryDemand, megaClipperOutput, produceClips } from './production';
 import { syncProbeDesign } from './probes';
 import { updateProjects } from './projects';
 import { tickTournament } from './tournament';
@@ -53,11 +52,7 @@ export function tick(s: GameState): void {
   }
 
   // Factory production — no spaceFlag gate; gated only on dismantle<4
-  if (s.factoryLevel > 0 && s.dismantle < 4) {
-    const fbst = s.factoryBoost > 1 ? s.factoryBoost * s.factoryLevel : 1;
-    const artifactBoost = activeArtifactMultiplier(s, A.QUARK_GLUON_HEART);
-    produceClips(s, s.powMod * fbst * Math.floor(s.factoryLevel) * s.factoryRate * artifactBoost);
-  }
+  if (s.factoryLevel > 0 && s.dismantle < 4) produceClips(s, factoryDemand(s));
 
   // Space probe functions — only when spaceFlag==1
   if (s.spaceFlag) {

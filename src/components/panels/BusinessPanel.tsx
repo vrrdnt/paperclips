@@ -3,10 +3,12 @@ import { useLocale } from '../../i18n/react';
 import { Paperclip } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { MarketPanel } from './MarketPanel';
+import { WireProductionPanel } from './SpacePanel';
 import { Btn } from '../ui/Btn';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
 import { clipClick, makeFactory, factoryReboot } from '../../game/actions';
+import { productionForecast } from '../../game/systems/space';
 import type { SalesWindow } from '../../store/sales';
 
 interface Props { snap: DisplaySnapshot; histories: Histories; sales: SalesWindow | null; }
@@ -15,7 +17,11 @@ export function BusinessPanel({ snap: s, histories, sales }: Props) {
   useLocale();
   const showPostHumanRate = s.humanFlag === 0 && s.dismantle < 3;
   const showFactorySection = s.factoryFlag === 1 && !(s.spaceFlag === 1 && s.dismantle >= 3);
-  const factoriesWaitingOnWire = s.spaceFlag === 1 && s.factoryLevel > 0 && s.wire < 1;
+  const line = !s.humanFlag && s.dismantle < 2 && (s.harvesterFlag || s.wireDroneFlag)
+    ? productionForecast(s) : null;
+  // A working press can consume the entire delivery every tick, leaving
+  // an empty spool even at full output.
+  const factoriesWaitingOnWire = s.spaceFlag === 1 && s.factoryLevel >= 1 && (line?.wire ?? s.wire) < 1;
 
   return (
     <>
@@ -103,7 +109,8 @@ export function BusinessPanel({ snap: s, histories, sales }: Props) {
         )}
       </SectionCard>
 
-      {s.humanFlag === 1 && <MarketPanel snap={s} histories={histories} sales={sales} />}
+      {s.humanFlag === 1 ? <MarketPanel snap={s} histories={histories} sales={sales} />
+        : <WireProductionPanel snap={s} line={line} />}
     </>
   );
 }

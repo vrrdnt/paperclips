@@ -63,3 +63,12 @@ export const localizedScientific = (number: number): string =>
   formatScientific(number, catalogs.get(selected));
 export const localizedShort = (number: number): string =>
   formatShort(number, catalogs.get(selected));
+
+/** Keep a partial supply distinct from a stopped or fully supplied line. */
+export function localizedUtilization(ratio: number, decimals: 0 | 1): string {
+  const scale = decimals === 1 ? 10 : 1;
+  const percent = 100 * ratio;
+  if (ratio > 0 && percent < 1 / scale) return tr('percent.under', { percent: localizedExploration(1 / scale) });
+  if (ratio < 1 && percent > 100 - 1 / scale) return tr('percent.over', { percent: localizedExploration(100 - 1 / scale) });
+  return localizedExploration(Math.round(percent * scale) / scale);
+}

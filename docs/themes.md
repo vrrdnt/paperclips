@@ -57,6 +57,11 @@ factory and drone demand. The battery gauge reserves the first and last marks
 for empty and full. The arrow points into storage while charging and toward the
 factory while drawing from storage. A text label and signed MW value accompany it.
 
+The wire mill reads from left to right. Rocks on the belt indicate harvesting,
+a solid wire over the drum shows winding, and a finished clip marks a running
+press. The readings below give the corresponding rates and the percentage of
+factory wire demand met. No motion or color discrimination is needed.
+
 The artifact map marks your current square with a diamond. A check marks a
 completed square. The compass needle points from your square to the selection.
 Press the compass to center on your square again. Use the arrow keys to explore,

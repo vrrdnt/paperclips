@@ -15,7 +15,7 @@ import { QuantumPanel } from './panels/QuantumPanel';
 import { ProjectsPanel } from './panels/ProjectsPanel';
 import { InvestmentPanel } from './panels/InvestmentPanel';
 import { StrategyPanel } from './panels/StrategyPanel';
-import { WireProductionPanel, SpaceExplorationPanel } from './panels/SpacePanel';
+import { SpaceExplorationPanel } from './panels/SpacePanel';
 import { ProbeDesignPanel } from './panels/ProbeDesignPanel';
 import { PowerPanel } from './panels/PowerPanel';
 import { SwarmPanel } from './panels/SwarmPanel';
@@ -59,6 +59,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
   const hasProjects = !!s.projectsFlag && s.dismantle < 7;
   const hasStrategy = strategy || investment;
   const hasFleet = space && (exploration || design || combat);
+  const fleetControls = postHuman && space && (design || combat);
   const sections = useMemo(() => {
     const tabs: Section[] = ['Production'];
     if (hasComputing) tabs.push('Computing');
@@ -91,7 +92,6 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
       reconciling={reconciling}>{node}</PanelSlot>;
   }
   const businessPanel = panel('Production', <BusinessPanel snap={s} histories={histories} sales={sales} />, 'business');
-  const wirePanel = panel('Production', <WireProductionPanel snap={s} />, 'wire');
   const explorationPanel = panel('Fleet', <SpaceExplorationPanel snap={s} />, 'exploration');
   const designPanel = panel('Fleet', <ProbeDesignPanel snap={s} />, 'design');
   const swarmPanel = panel('Computing', <SwarmPanel snap={s} />, 'swarm');
@@ -119,7 +119,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
         {!hasTabs && workshop}
         <div className="col-left">
           {businessPanel}
-          {postHuman ? <>{wirePanel}{space && <>{explorationPanel}{designPanel}</>}</> : panel('Production', <ManufacturingPanel snap={s} />, 'manufacturing')}
+          {postHuman ? explorationPanel : panel('Production', <ManufacturingPanel snap={s} />, 'manufacturing')}
         </div>
         <div className="research-columns">
           <div className="col-center">
@@ -131,13 +131,13 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
           <div className="col-right">
             {hasTabs && !mobile && workshop}
             {panel('Strategy', <StrategyPanel snap={s} />, 'strategy')}
-            {!postHuman && <>{wirePanel}{explorationPanel}{designPanel}{swarmPanel}</>}
-            {(!postHuman || space) && combatPanel}
+            {!postHuman && <>{explorationPanel}{designPanel}{swarmPanel}{combatPanel}</>}
           </div>
         </div>
-        {(investment || power) && <div className="col-resources">
+        {(investment || power || fleetControls) && <div className="col-resources">
           {investment && panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio} />, 'investment')}
           {power && panel('Production', <PowerPanel snap={s} />, 'power')}
+          {fleetControls && <>{designPanel}{combatPanel}</>}
         </div>}
       </main>
 

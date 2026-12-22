@@ -17,7 +17,7 @@ const bonuses: Partial<Record<ProbeAttr, ArtifactId>> = {
 };
 
 // Artifacts improve performance without allocating or refunding trust.
-export function probeLevel(s: Pick<GameState, ProbeAttr | 'activeArtifacts'>, key: ProbeAttr): number {
+export function probeLevel<K extends ProbeAttr>(s: Pick<GameState, K | 'activeArtifacts'>, key: K): number {
   const artifact = bonuses[key];
   return artifact ? effectiveProbeAttr(s, s[key], artifact) : s[key];
 }

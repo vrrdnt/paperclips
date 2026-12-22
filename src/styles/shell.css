@@ -338,8 +338,9 @@
   overflow: hidden;
 }
 
-/* Stack research and strategy on tablets. Investments or Power follow
-   production there and Strategy on wide screens. Keep one keyboard order. */
+/* Stack research and strategy on tablets. Investments, Power or the fleet
+   controls follow production there and Strategy on wide screens. Keep one
+   keyboard order and preserve focused controls while the layout changes. */
 .research-columns { display: contents; }
 @media (min-width: 768px) and (max-width: 999px) {
   .research-columns {

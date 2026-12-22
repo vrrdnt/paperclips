@@ -1,12 +1,12 @@
 /* ── Terrestrial power grid ────────────────────────────────────── */
-.power-grid {
+.power-grid, .wire-mill {
   margin-bottom: 6px;
   border: 1px solid var(--border);
   border-radius: 3px;
   background: var(--chart-bg);
   color: var(--chart-neutral);
 }
-.power-grid svg {
+.power-grid svg, .wire-mill svg {
   display: block;
   width: 100%;
   background-image: radial-gradient(circle, var(--border) .6px, transparent .9px);
@@ -15,6 +15,29 @@
 }
 .power-grid .stat-row { margin: 0 8px 3px; }
 .power-grid .stat-value { font-family: var(--font-mono); }
+
+/* Keep the three readings under the machines that produce them. */
+.wire-mill dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 2px 0 5px;
+  color: var(--text-dim);
+  font-size: var(--mobile-label-size, 12px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wire-mill dl > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; padding: 0 3px; }
+.wire-mill dl > div + div { border-inline-start: 1px solid var(--border); }
+.wire-mill dd {
+  color: var(--text);
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.wire-mill [data-supplied="full"] dd { color: var(--success); }
+.wire-mill [data-supplied="partial"] dd { color: var(--accent); }
 
 /* ── Space / probe sliders ──────────────────────────────────────── */
 .probe-grid {

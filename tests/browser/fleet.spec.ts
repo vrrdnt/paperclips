@@ -99,6 +99,43 @@ for (const width of [320, 1280]) {
   });
 }
 
+test('probe design stays with its controls across desktop, tablet and phone layouts', async ({ page }) => {
+  await openFleet(page, 1280);
+  await page.evaluate(() => document.fonts.ready);
+  const control = page.getByRole('button', { name: 'Decrease Speed', exact: true });
+  await control.evaluate(button => button.setAttribute('data-focus-witness', 'original'));
+  await control.focus();
+  for (const width of [1280, 1024, 810, 390, 690, 800, 1280]) {
+    await page.setViewportSize({ width, height: width === 690 ? 320 : 720 });
+    if (width < 768) {
+      await expect(page.locator('#section-tab-Fleet')).toHaveAttribute('aria-selected', 'true');
+      const headings = page.locator('main .section-card:visible h2');
+      await expect(headings).toHaveText(['Space Exploration', 'Von Neumann Probe Design', 'Combat']);
+    } else {
+      await expect(page.getByRole('tablist')).toHaveCount(0);
+      const offset = await control.evaluate(button => {
+        const grid = button.closest('main')!;
+        const panel = button.closest('.section-card')!.getBoundingClientRect();
+        const above = grid.querySelector(matchMedia('(min-width: 1000px)').matches ? '.col-right' : '.col-left')!;
+        const rect = above.getBoundingClientRect();
+        return {
+          horizontal: panel.left - rect.left,
+          vertical: panel.top - rect.bottom - parseFloat(getComputedStyle(grid).rowGap),
+        };
+      });
+      expect(Math.abs(offset.horizontal)).toBeLessThan(1);
+      expect(Math.abs(offset.vertical)).toBeLessThan(1);
+    }
+    await expect(control).toHaveAttribute('data-focus-witness', 'original');
+    await expect(control).toBeFocused();
+    await expect.poll(() => control.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.top >= document.querySelector('.app-header')!.getBoundingClientRect().bottom &&
+        rect.bottom <= (document.querySelector('.section-tabs')?.getBoundingClientRect().top ?? innerHeight);
+    })).toBe(true);
+  }
+});
+
 test('a tall fleet column leaves a single panel gap above strategy on tablets', async ({ page }) => {
   const save = JSON.parse(readFileSync('dev-saves/06-phase3-space.json', 'utf8'));
   await page.addInitScript(() => localStorage.setItem('paperclips.density', 'compact'));

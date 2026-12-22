@@ -43,7 +43,9 @@ the slot and passed in as props so a returning panel immediately shows current
 data without losing input drafts. Tablets place Investments or Power under
 production so adding projects and starting tournaments leave those controls
 in place. At 1000 pixels the layout expands to three columns with Investments
-or Power below Strategy. CSS moves the panels without remounting them.
+or Power below Strategy. In space, Probe Design and Combat use that same
+position to keep trust controls beside exploration. On narrower screens
+they follow exploration. CSS moves the panels without remounting them.
 
 `useSectionNavigation` keeps the selected section and scroll offsets in
 memory. When a resize introduces tabs, it selects the section containing
@@ -62,6 +64,13 @@ first solar farm and battery after disassembly. The remaining prices follow
 the purchase command. Quotes for 10, 100 and 1,000 units share one calculation
 until the level or price changes. Close to a price boundary, the affordability
 check repeats the per-unit deductions to account for rounding.
+
+The Wire Production panel projects the next 10 ms from current settings.
+It runs the same grid, exploration, harvesting and wire calculations on
+local numbers without advancing the game. The press can consume wire
+drawn in the same interval, so an empty spool alone does not mean the
+factory is idle. The grid and the mill both account for a battery running
+out partway through the interval. Only changed rates update the mill.
 
 The quantum panel and the compute command share the pulse calculation in
 `systems/computing.ts`. Compute potential includes the active artifacts.
