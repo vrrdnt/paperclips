@@ -167,8 +167,12 @@ Losing focus alone does not pause a game.
 Gameplay uses `random(state)`, a saved Mulberry32 stream. Do not call
 `Math.random()` inside game rules. A legacy save receives an initial seed on
 migration; subsequent exports preserve the stream. Animation must not consume
-gameplay randomness. Combat keeps only derived spatial buckets in a `WeakMap`;
-the ships and every outcome remain in serializable state.
+gameplay randomness. Combat keeps derived spatial buckets in a `WeakMap`.
+The flat grid has an empty one-cell border to prevent wrapping at the edges.
+Per-frame counts bound the reused arrays. The alternating roster, row-major
+neighbor and roll order, and in-place movement all affect outcomes. The
+three-ally limit never skips an enemy. Ships and every outcome remain in
+serializable state.
 
 ## Commands and rendering
 
