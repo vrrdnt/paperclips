@@ -426,6 +426,13 @@ helper logs the incident, waits for the browser's error page and opens one
 fresh connection. A response, another error or a second failure ends that
 path. Test assertions, reloads and production navigation never repeat.
 
+Windows CI also saw Chromium receive the document and then fail to connect
+for `/src/main.tsx`. During the initial development load, the worker sends
+local script, stylesheet and font requests to Vite through Node's pooled
+HTTP connections. It forwards the status and bytes once for every request.
+The route is removed after navigation. Documents, subsequent interactions,
+production checks and ordinary local runs use the browser's own connections.
+
 Analytics loads only in production builds. See `playwright.config.ts` and
 `playwright.production.config.ts`.
 CI uses two Windows runners with Node 24 to split the browser suite. The
