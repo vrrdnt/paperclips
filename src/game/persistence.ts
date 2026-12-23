@@ -10,7 +10,8 @@ const LEGACY_TIME_KEY = 'upc_v2_saved_at';
 const LEGACY_PRESTIGE_KEY = 'upc_v2_prestige';
 type StorageAccess = () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 interface UpgradeBackup {
-  capture(record: string | null): void;
+  capture(record: string | null, current: () => string | null): void;
+  checkpoint(record: string): void;
   clear(): void;
 }
 type SaveIntent = 'auto' | 'manual' | 'replace';
@@ -19,6 +20,14 @@ export interface LoadedGame { state: GameState; savedAt: number; warning?: strin
 
 export function formatFailure(error: SaveFormatError): SaveResult {
   return { ok: false, error: error.message, detail: error.localized, canExport: !(error instanceof InvalidRunError) };
+}
+
+function changedElsewhere() {
+  return {
+    ok: false as const,
+    error: 'The save changed outside this tab. Export this tab’s progress before reloading.',
+    detail: message('save.changedElsewhere'),
+  };
 }
 
 /** Browser storage is isolated here; the engine never saves or reads the clock. */
@@ -48,7 +57,7 @@ export class GamePersistence {
   private captureUpgrade(record: string | null) {
     // A failure in the optional copy must never enter load's storage error
     // path and substitute a fresh game for a successfully read checkpoint.
-    try { this.upgrade?.capture(record); } catch { /* Continue with the original. */ }
+    try { this.upgrade?.capture(record, () => this.storage().getItem(SAVE_KEY)); } catch { /* Continue with the original. */ }
   }
 
   load(): LoadedGame {
@@ -100,6 +109,23 @@ export class GamePersistence {
     }
   }
 
+  private changed(storage: ReturnType<StorageAccess>, primary: string | null) {
+    return primary !== this.observedPrimary ||
+      (!this.validPrimary && storage.getItem(BACKUP_KEY) !== this.observedFallback);
+  }
+
+  // Storage events are asynchronous. Verify the live slots, since a queued
+  // event may describe a change that has already been rolled back.
+  checkForConflict(key: string | null) {
+    if (key !== null && key !== SAVE_KEY && (this.validPrimary || key !== BACKUP_KEY)) return null;
+    if (this.unsupported !== null || this.preserveUnreadableSave) return null;
+    try {
+      const storage = this.storage();
+      if (this.changed(storage, storage.getItem(SAVE_KEY))) return changedElsewhere();
+    } catch { /* An explicit save will report storage access failures. */ }
+    return null;
+  }
+
   save(state: GameState, savedAt: number, intent: SaveIntent = 'auto'): SaveResult {
     const conflict = this.versionConflict;
     if (conflict && intent !== 'replace') return conflict;
@@ -110,14 +136,7 @@ export class GamePersistence {
       // Check before touching either checkpoint, even during pagehide, reset
       // or import. A stale tab can still export its independent in-memory run.
       const previous = storage.getItem(SAVE_KEY);
-      if (previous !== this.observedPrimary ||
-          (!this.validPrimary && storage.getItem(BACKUP_KEY) !== this.observedFallback)) {
-        return {
-          ok: false,
-          error: 'The save changed outside this tab. Export this tab’s progress before reloading.',
-          detail: message('save.changedElsewhere'),
-        };
-      }
+      if (this.changed(storage, previous)) return changedElsewhere();
       // A single app switch can trigger visibility, freeze and pagehide. Keep
       // the last distinct checkpoint. Explicit Save still checks writability.
       if (next === previous && intent === 'auto') return { ok: true };
@@ -129,6 +148,7 @@ export class GamePersistence {
       this.unsupported = null;
       this.validPrimary = true;
       this.preserveUnreadableSave = false;
+      try { this.upgrade?.checkpoint(next); } catch { /* The normal save already succeeded. */ }
       return { ok: true };
     } catch (error) {
       if (error instanceof SaveFormatError) return formatFailure(error);

@@ -75,9 +75,12 @@ self.addEventListener('activate', event => {
 // Identify the bundle that a reload will receive. The page asks its own
 // controller, so it only announces a fully installed shell.
 self.addEventListener('message', event => {
-  if (event.data === 'paperclips:entry') {
-    event.source?.postMessage({ type: 'paperclips:entry', entry });
-  }
+  if (event.data !== 'paperclips:entry' || !event.source) return;
+  const source = event.source;
+  const reply = shared => source.postMessage({ type: 'paperclips:entry', entry, shared });
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(windows => reply(windows.some(client => client.id !== source.id &&
+      ['/', '/index.html'].includes(new URL(client.url).pathname))), () => reply(true)));
 });
 
 self.addEventListener('fetch', event => {

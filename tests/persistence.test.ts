@@ -355,6 +355,7 @@ describe('persistence failures', () => {
     let copied: string | null = null;
     const persistence = new GamePersistence(() => storage, {
       capture(raw) { copied = raw; throw new Error('Unavailable'); },
+      checkpoint() { throw new Error('Unavailable'); },
       clear() { throw new Error('Unavailable'); },
     });
     const runtime = new GameRuntime(makeInitialState(4), persistence, () => 1000);
@@ -372,18 +373,22 @@ describe('persistence failures', () => {
     const previous = serializeSave({ ...makeInitialState(7), clips: 157 }, 1000);
     storage.setItem(SAVE_KEY, previous);
     let recovery: string | null = null;
+    let committed: string | null = null;
     const persistence = new GamePersistence(() => storage, {
       capture(raw) { recovery = raw; },
+      checkpoint(raw) { committed = raw; },
       clear() { recovery = null; },
     });
     const runtime = new GameRuntime(makeInitialState(9), persistence, () => 1500);
     runtime.initialize();
     expect(runtime.import(exportSave(makeInitialState(10))).ok).toBe(true);
     expect(recovery).toBe(previous);
+    expect(committed).toBe(storage.getItem(SAVE_KEY));
     const write = storage.setItem;
     storage.setItem = () => { throw new Error('quota'); };
     expect(runtime.resetAll().ok).toBe(false);
     expect(recovery).toBe(previous);
+    expect(committed).toBe(storage.getItem(SAVE_KEY));
     storage.setItem = write;
     expect(runtime.resetAll().ok).toBe(true);
     expect(recovery).toBeNull();
@@ -489,9 +494,16 @@ describe('persistence failures', () => {
     first.initialize();
     second.initialize();
     first.state.clips = 100;
+    first.checkForSaveConflict(SAVE_KEY);
+    expect(first.saveWarning).toBeNull();
     second.state.clips = 101;
     expect(second.save().ok).toBe(true);
     const saved = storage.getItem(SAVE_KEY);
+    first.checkForSaveConflict('paperclips.theme');
+    expect(first.saveWarning).toBeNull();
+    first.checkForSaveConflict(SAVE_KEY);
+    expect(first.saveWarning).toBeTruthy();
+    expect(storage.getItem(SAVE_KEY)).toBe(saved);
     first.pause();
     expect(first.saveWarning).toBeTruthy();
     expect(first.save().ok).toBe(false);

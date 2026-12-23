@@ -129,6 +129,12 @@ engine sells that holding, the window keeps its last displayed figures.
 - If saving pauses after opening another tab, export the progress you want
   to keep before reloading. Reloading opens the latest browser save. You can
   import the export if you prefer the other run.
+- If an older window saves over your game during an update, close other
+  game windows and look for **Compare saves** under **More actions**.
+  When a separate copy is available, you can download both games and check
+  their clip totals, worlds and simulations. **Keep current game** leaves
+  both alone. Confirming **Import other save** switches games and keeps the
+  previous game for comparison. Reset clears the recovery copies.
 - The PWA can reopen without a network after its assets have been cached. The
   Android app opens the same hosted game through its Bubblewrap wrapper.
   A dot on **More actions** means a new version is ready. Choose **Save and

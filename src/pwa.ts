@@ -1,3 +1,5 @@
+import { setSharedSession } from './browser/upgradeBackup';
+
 const subscribers = new Set<() => void>();
 let available = false;
 
@@ -26,6 +28,7 @@ function watchBuild(workers: ServiceWorkerContainer) {
     const reply = event.data;
     if (!workers.controller || event.source !== workers.controller ||
         reply?.type !== 'paperclips:entry' || typeof reply.entry !== 'string') return;
+    setSharedSession(reply.shared !== false);
     publish(reply.entry !== loaded);
   });
   workers.addEventListener('controllerchange', () => { publish(false); ask(); });

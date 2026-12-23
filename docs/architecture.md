@@ -353,6 +353,19 @@ both checkpoints and the current run in place.
   leaves the store in place. Storage errors never block normal play or
   recovery from the two regular slots. Reading the record only makes it
   available in the import dialog. The normal preview and import checks apply.
+- An older release may still be writing both slots from an open tab. When
+  the worker sees another app window, or window detection is unavailable,
+  each successful save also updates one temporary record in IndexedDB.
+  Writes start in the same task and request an explicit commit, since the
+  page might close immediately. With one window the first save retires the
+  temporary record. Later autosaves skip IndexedDB.
+- If the temporary record disagrees with the next launch and the live
+  primary, one transaction moves it to the alternate slot. **Compare saves**
+  shows both games and can export either. Replacing the current game
+  requires confirmation and another guarded import. The outgoing game
+  becomes the alternate, including progress since the last autosave.
+  Reset clears all recovery records. These extra copies are best effort
+  when storage is unavailable or the browser terminates abruptly.
 - Before saving or exporting, the encoder rejects non-finite numbers, even
   in nested ship, stock and tournament data. JSON would convert them to
   `null`. Both checkpoints survive a failed calculation. A storage failure
@@ -366,7 +379,8 @@ both checkpoints and the current run in place.
   while both records still match its writes.
 - Each tab compares the primary record with its last successful read or write
   before updating either checkpoint. When it has no valid primary it also
-  checks the fallback record. A mismatch blocks saving, importing and
+  checks the fallback record. A storage event also triggers this check
+  without writing anything. A mismatch blocks saving, importing and
   resetting in that tab. A warning offers an export of the in-memory run.
   This catches stale writers, but localStorage cannot lock simultaneous writes
   by two tabs between the comparison and the write.

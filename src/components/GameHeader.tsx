@@ -1,3 +1,5 @@
+import { getOtherSave, subscribeToOtherSave } from '../browser/upgradeBackup';
+import { CompareSaves } from './CompareSaves';
 import { downloadBackup } from '../browser/backup';
 import { ImportDialog, ExportDialog, type ExportFallback } from './SaveDialogs';
 import { tr, translate, getLocale, getLocales, setLocale } from '../i18n';
@@ -5,7 +7,7 @@ import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
-import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw } from 'lucide-react';
+import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw, Columns2 } from 'lucide-react';
 import { game } from '../game/runtime';
 import { subscribeToUpdate, updateReady } from '../pwa';
 import { useSaveClipboard } from '../hooks/useSaveClipboard';
@@ -23,6 +25,8 @@ const getSaveWarning = () => game.saveWarning;
 export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   useLocale();
   const canUpdate = useSyncExternalStore(subscribeToUpdate, updateReady);
+  const other = useSyncExternalStore(subscribeToOtherSave, getOtherSave);
+  const [comparison, setComparison] = useState<'new' | 'open' | 'seen'>('new');
   const saveWarning = useSyncExternalStore(subscribeToSave, getSaveWarning);
   const density = useSyncExternalStore(subscribeDensity, getDensity);
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
@@ -133,6 +137,12 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     const result = await clipboard.copy(encoded);
     if (result === 'copied') showCopied();
     else if (result === 'blocked') setFallback({ encoded, blocked: 'copy' });
+  }
+
+  function openComparison() {
+    closeMenu();
+    setShowArtifactMap(false);
+    setComparison('open');
   }
 
   function openImport() {
@@ -266,6 +276,11 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                   </select>
                 </label>}
                 {menu === 'standard' && canUpdate && updateAction}
+                {other && <button type="button" className="header-action-menu-item"
+                  aria-haspopup="dialog" onClick={openComparison}>
+                  <Columns2 aria-hidden="true" size={15} />
+                  <span>{tr('recovery.compare')}</span>
+                </button>}
                 <p className="header-idle-note" role="note">
                   {needsCentralCoordination(snap) ? tr("gameHeader.centralCoordinationRequiredOfflineProgressIsPausedOpen") : autonomousMinutes(snap) ? tr("gameHeader.openBrowserTabsContinueRunningClosedSessionsAnd", { snap: autonomousMinutes(snap) }) : tr("gameHeader.openBrowserTabsContinueRunningUnlockAutonomousRoutines")}
                 </p>
@@ -287,6 +302,14 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
         </div>
       )}
 
+      {!saveWarning && other?.notify && comparison === 'new' && (
+        <div role="status" className="save-warning recovery-notice">
+          <span>{tr('recovery.found')}</span>
+          <Btn aria-haspopup="dialog" onClick={openComparison}>{tr('recovery.compare')}</Btn>
+        </div>
+      )}
+      {other && comparison === 'open' && <CompareSaves raw={other.record} current={snap}
+        download={download} onClose={() => setComparison('seen')} />}
       {exportCopied && !saveWarning && <div className="backup-notice" role="status">{tr('gameHeader.saveCopied')}</div>}
       {artifactsUnlocked && showArtifactMap && (
         <ArtifactsDropdown prestigeU={snap.prestigeU} prestigeS={snap.prestigeS}

@@ -52,6 +52,7 @@ export function useGameRuntime(): { revision: number; reconciling: boolean } {
       if (!visible()) save();
       publish();
     };
+    const storage = (event: StorageEvent) => game.checkForSaveConflict(event.key);
     const freeze = () => { frozen = true; sync(); };
     const thaw = () => { frozen = false; sync(); };
     const hide = () => { pageHidden = true; sync(); };
@@ -67,6 +68,7 @@ export function useGameRuntime(): { revision: number; reconciling: boolean } {
     window.addEventListener('pagehide', hide);
     window.addEventListener('beforeunload', save);
     window.addEventListener('pageshow', show);
+    window.addEventListener('storage', storage);
     return () => {
       unsubscribe();
       window.clearInterval(simulationTimer);
@@ -79,6 +81,7 @@ export function useGameRuntime(): { revision: number; reconciling: boolean } {
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('beforeunload', save);
       window.removeEventListener('pageshow', show);
+      window.removeEventListener('storage', storage);
       game.pause();
     };
   }, []);

@@ -83,6 +83,11 @@ export class GameRuntime {
   get canExport() { return this.saveFailure?.canExport !== false; }
   get hasProtectedSave() { return this.persistence.protectedRecord !== null; }
 
+  checkForSaveConflict(key: string | null): void {
+    const conflict = this.persistence.checkForConflict(key);
+    if (conflict) this.reportSaveError(conflict);
+  }
+
   exportProtectedSave(): string | null {
     const raw = this.persistence.protectedRecord;
     return raw === null ? null : encodeSaveRecord(raw);
