@@ -3,6 +3,7 @@ import { Satellite } from 'lucide-react';
 import { localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { SectionCard } from '../ui/SectionCard';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import type { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
@@ -28,7 +29,7 @@ const ProbeLevel = memo(function ProbeLevel({ attribute, assigned, effective, tr
     ? tr('probeDesignPanel.boosted', { assigned, bonus, effective, available })
     : tr('probeDesignPanel.assigned', { assigned, available });
   return (
-    <>
+    <ActionGroup className="probe-row" aria-label={label} aria-describedby={id}>
       <div className="probe-label">
         {label}
         <div className="progress-bar" aria-hidden="true">
@@ -44,7 +45,7 @@ const ProbeLevel = memo(function ProbeLevel({ attribute, assigned, effective, tr
         aria-label={tr('probeDesignPanel.decrease', { label })} aria-describedby={id} disabled={assigned < 1}>−</Btn>
       <Btn holdRepeat onClick={() => game.act(raiseProbeAttr, attribute)}
         aria-label={tr('probeDesignPanel.increase', { label })} aria-describedby={id} disabled={available < 1}>+</Btn>
-    </>
+    </ActionGroup>
   );
 });
 
@@ -78,7 +79,8 @@ export function ProbeDesignPanel({ snap: s }: { snap: DisplaySnapshot }) {
           <span className="stat-value">{localizedNumber(s.honor, Number.isInteger(s.honor) ? 0 : 2)}</span>
         </div>
       )}
-      <div className="row" style={{ marginTop: 6 }}>
+      <ActionGroup className="row" style={{ marginTop: 6 }} aria-label={tr('probeDesignPanel.probeTrust')}
+        aria-description={tr('probeDesignPanel.text', { probeTrust: s.probeTrust, maxTrust: s.maxTrust })}>
         {canBuyTrust && (
           <Btn holdRepeat onClick={() => game.act(increaseProbeTrust)}
             disabled={s.yomi < cost || s.probeTrust >= s.maxTrust}>
@@ -90,7 +92,7 @@ export function ProbeDesignPanel({ snap: s }: { snap: DisplaySnapshot }) {
             {tr('probeDesignPanel.maxHonor', { value1: localizedNumber(s.maxTrustCost, 2) })}
           </Btn>
         )}
-      </div>
+      </ActionGroup>
       {design && <>
         <hr className="divider" />
         {hasBonuses && <div className="probe-bonus stat-label">{tr('probeDesignPanel.freeBonus')}</div>}

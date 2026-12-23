@@ -5,6 +5,7 @@ import { parseBatchAmount } from '../../browser/numericInput';
 import { useSelectOnTap } from '../../hooks/useSelectOnTap';
 import { Cpu, Brain, Lightbulb } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
@@ -56,73 +57,76 @@ export function ComputingPanel({ snap: s }: Props) {
 
       <hr className="divider" />
 
-      {/* Processors + Memory */}
-      <div className="stat-row">
-        <span className="stat-label">{s.humanFlag === 1 ? tr("computingPanel.trustAvailable") : tr("computingPanel.swarmGifts")}</span>
-        <span className="stat-value">{formatWithCommas(allocationAvailable)}</span>
-      </div>
+      <ActionGroup aria-label={tr('computingPanel.computing')} aria-describedby="compute-available">
+        {/* Processors + Memory */}
+        <div className="stat-row" id="compute-available">
+          <span className="stat-label">{s.humanFlag === 1 ? tr("computingPanel.trustAvailable") : tr("computingPanel.swarmGifts")}</span>
+          <span className="stat-value">{formatWithCommas(allocationAvailable)}</span>
+        </div>
 
-      <div className="compute-allocations">
-        {showProcessorDisplay && (
+        <div className="compute-allocations">
+          {showProcessorDisplay && (
+            <div>
+              <div className="stat-row">
+                <span className="stat-label"><Cpu size={10} />{' ' + tr("computingPanel.processors")}</span>
+                <span className="stat-value">{s.processors}</span>
+              </div>
+              <Btn holdRepeat onClick={() => { game.act(addProc); }} disabled={!canAllocateCompute}
+                aria-label={tr("computingPanel.addProcessor")}>
+                +
+              </Btn>
+            </div>
+          )}
           <div>
             <div className="stat-row">
-              <span className="stat-label"><Cpu size={10} />{' ' + tr("computingPanel.processors")}</span>
-              <span className="stat-value">{s.processors}</span>
+              <span className="stat-label"><Brain size={10} />{' ' + tr("computingPanel.memory")}</span>
+              <span className="stat-value">{s.memory}</span>
             </div>
-            <Btn holdRepeat onClick={() => { game.act(addProc); }} disabled={!canAllocateCompute}
-              aria-label={tr("computingPanel.addProcessor")}>
+            <Btn holdRepeat onClick={() => { game.act(addMem); }} disabled={!canAllocateCompute}
+              aria-label={tr("computingPanel.addMemory")}>
               +
             </Btn>
           </div>
-        )}
-        <div>
-          <div className="stat-row">
-            <span className="stat-label"><Brain size={10} />{' ' + tr("computingPanel.memory")}</span>
-            <span className="stat-value">{s.memory}</span>
-          </div>
-          <Btn holdRepeat onClick={() => { game.act(addMem); }} disabled={!canAllocateCompute}
-            aria-label={tr("computingPanel.addMemory")}>
-            +
-          </Btn>
         </div>
-      </div>
 
-      {/* Batch allocation */}
-      {showBatchAllocation && (
-        <div className="compute-batch-control">
-          <div className="stat-row compute-batch-head">
-            <span className="stat-label">{tr("computingPanel.batchAllocation")}</span>
-            <span className="stat-value dim">{tr("computingPanel.max", { value1: formatWithCommas(Math.floor(allocationAvailable)) })}</span>
-          </div>
-          <div className="compute-batch-entry">
-            <input
-              ref={batchInputRef}
-              className="compute-batch-input"
-              type="text"
-              inputMode="numeric"
-              value={batchAmount}
-              placeholder={tr("computingPanel.amount")}
-              aria-label={tr("computingPanel.batchAllocationAmount")}
-              aria-invalid={batchError}
-              aria-describedby={batchError ? batchErrorId : undefined}
-              onChange={event => setBatchAmount(event.currentTarget.value)}
-              {...selectOnTap}
-            />
-            <Btn onClick={() => setBatchAmount(String(Math.floor(allocationAvailable)))}>{tr("computingPanel.max2")}</Btn>
-          </div>
-          {batchError && <span id={batchErrorId} className="amount-error">
-            {tr('computingPanel.invalidBatch', { max: formatWithCommas(Math.floor(allocationAvailable)) })}
-          </span>}
-          <div className="compute-batch-actions">
-            {showProcessorDisplay && (
-              <Btn onClick={() => applyBatch('processors')} disabled={!batchAmountValid}>
-                <Cpu size={12} />{tr("computingPanel.processors")}</Btn>
-            )}
-            <Btn onClick={() => applyBatch('memory')} disabled={!batchAmountValid}>
-              <Brain size={12} />{tr("computingPanel.memory")}</Btn>
-          </div>
-        </div>
-      )}
+        {/* Batch allocation */}
+        {showBatchAllocation && (
+          <ActionGroup className="compute-batch-control" aria-label={tr('computingPanel.batchAllocation')}
+            aria-description={tr('computingPanel.max', { value1: formatWithCommas(Math.floor(allocationAvailable)) })}>
+            <div className="stat-row compute-batch-head">
+              <span className="stat-label">{tr("computingPanel.batchAllocation")}</span>
+              <span className="stat-value dim">{tr("computingPanel.max", { value1: formatWithCommas(Math.floor(allocationAvailable)) })}</span>
+            </div>
+            <div className="compute-batch-entry">
+              <input
+                ref={batchInputRef}
+                className="compute-batch-input"
+                type="text"
+                inputMode="numeric"
+                value={batchAmount}
+                placeholder={tr("computingPanel.amount")}
+                aria-label={tr("computingPanel.batchAllocationAmount")}
+                aria-invalid={batchError}
+                aria-describedby={batchError ? batchErrorId : undefined}
+                onChange={event => setBatchAmount(event.currentTarget.value)}
+                {...selectOnTap}
+              />
+              <Btn onClick={() => setBatchAmount(String(Math.floor(allocationAvailable)))}>{tr("computingPanel.max2")}</Btn>
+            </div>
+            {batchError && <span id={batchErrorId} className="amount-error">
+              {tr('computingPanel.invalidBatch', { max: formatWithCommas(Math.floor(allocationAvailable)) })}
+            </span>}
+            <div className="compute-batch-actions">
+              {showProcessorDisplay && (
+                <Btn onClick={() => applyBatch('processors')} disabled={!batchAmountValid}>
+                  <Cpu size={12} />{tr("computingPanel.processors")}</Btn>
+              )}
+              <Btn onClick={() => applyBatch('memory')} disabled={!batchAmountValid}>
+                <Brain size={12} />{tr("computingPanel.memory")}</Btn>
+            </div>
+          </ActionGroup>
+        )}
+      </ActionGroup>
 
       {/* Trust — human phase only */}
       {s.humanFlag === 1 && (

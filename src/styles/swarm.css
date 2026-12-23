@@ -25,7 +25,7 @@
 }
 .swarm-condition[data-status="0"] { color: var(--success); }
 .swarm-condition:is([data-status="3"], [data-status="5"], [data-status="9"]) { color: var(--danger); }
-.swarm-panel > .btn { margin-top: 7px; max-width: 100%; }
+.swarm-actions > .btn { margin-top: 7px; max-width: 100%; }
 .swarm-relay {
   display: block;
   width: 100%;

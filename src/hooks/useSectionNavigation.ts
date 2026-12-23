@@ -24,9 +24,11 @@ function showControl(target: Element, nav: HTMLElement | null) {
   else if (bounds.bottom > bottom) window.scrollBy(0, Math.ceil(bounds.bottom - bottom));
 }
 
+const keyboardTarget = ':focus-visible, [data-keyboard], [data-action-group]';
+
 function focusedControl() {
   const control = document.activeElement;
-  return control?.matches(':focus-visible, [data-keyboard], [aria-haspopup="dialog"]') &&
+  return control?.matches(`${keyboardTarget}, [aria-haspopup="dialog"]`) &&
     control.closest('[data-section]:not([hidden])') ? control : null;
 }
 
@@ -120,7 +122,7 @@ export function useSectionNavigation(sections: readonly Section[], dialogOwner?:
   }, [active]);
 
   function onFocusCapture({ target }: FocusEvent<HTMLElement>) {
-    if (target.matches(':focus-visible') && !target.closest('dialog, .section-tabs') &&
+    if (target.matches(keyboardTarget) && !target.closest('dialog, .section-tabs') &&
         target.id !== 'game-section-panel') showControl(target, navRef.current);
   }
 

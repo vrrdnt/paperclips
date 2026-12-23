@@ -8,6 +8,7 @@ import { localizedCompact, localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import type { SalesWindow } from '../../store/sales';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { OrderReceiver } from '../ui/OrderReceiver';
 import { SectionCard } from '../ui/SectionCard';
@@ -26,7 +27,7 @@ const PriceControl = memo(function PriceControl({ value, quote }: { value: numbe
       <span className="stat-label">{tr('businessPanel.pricePerClip')}</span>
       <span className="stat-value">{price}</span>
     </div>
-    <div className="row price-controls">
+    <ActionGroup className="row price-controls" aria-label={tr('businessPanel.pricePerClip')} aria-description={price}>
       <Btn holdRepeat onClick={() => game.act(lowerPrice)} disabled={value <= MIN_CLIP_PRICE}
         aria-label={tr('businessPanel.decreasePrice')}>−</Btn>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -35,7 +36,7 @@ const PriceControl = memo(function PriceControl({ value, quote }: { value: numbe
           aria-label={tr('businessPanel.pricePerClip')} aria-valuetext={price} aria-describedby={warning} />
       </div>
       <Btn holdRepeat onClick={() => game.act(raisePrice)} aria-label={tr('businessPanel.increasePrice')}>+</Btn>
-    </div>
+    </ActionGroup>
     <div aria-live="polite" id="market-cutoff">{warning && <p className="market-warning">
       {quote.sellingPrice === null ? tr('businessPanel.noOrders')
         : tr('businessPanel.lowerPrice', { price: localizedNumber(quote.sellingPrice, 2) })}
@@ -82,7 +83,7 @@ const Marketing = memo(function Marketing({ level, cost, discount, affordable, q
     <div className="machine-readout">
       <OrderReceiver chance={chancePercent} />
       <div>
-        <div className="stat-row">
+        <div className="stat-row" id="marketing-level">
           <span className="stat-label">{tr('businessPanel.level')}</span>
           <span className="stat-value">{localizedNumber(level)}</span>
         </div>
@@ -100,13 +101,13 @@ const Marketing = memo(function Marketing({ level, cost, discount, affordable, q
         </div>
       </div>
     </div>
-    <div className="row marketing-actions">
+    <ActionGroup className="row marketing-actions" aria-label={tr('businessPanel.marketing')} aria-describedby="marketing-level">
       <Btn holdRepeat onClick={() => game.act(buyAds)} disabled={!affordable}
         aria-describedby={discount ? 'marketing-discount' : undefined}>
         {tr('businessPanel.advertize', { adCost: localizedNumber(cost, Number.isInteger(cost) ? 0 : 2) })}
       </Btn>
       {discount && <span id="marketing-discount">{tr('artifacts.markovs_blanket.effect')}</span>}
-    </div>
+    </ActionGroup>
   </SectionCard>;
 });
 

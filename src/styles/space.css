@@ -47,6 +47,14 @@
   gap: 6px 8px;
   font-size: 12px;
 }
+.probe-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: inherit;
+  grid-template-columns: subgrid;
+  column-gap: inherit;
+  align-items: center;
+}
 
 .probe-label { color: var(--text-dim); overflow-wrap: anywhere; }
 .probe-label .progress-bar { margin: 3px 0 0; }

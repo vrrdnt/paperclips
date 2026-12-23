@@ -10,6 +10,7 @@ import { runTourney, toggleAutoTourney } from '../../game/actions';
 import { AUTO_TOURNEY_DELAY_TICKS, TOURNAMENT_MATCH_TICKS, canRunTourney, tournamentMatch } from '../../game/tournament';
 import type { DisplaySnapshot } from '../../store/useGameStore';
 import { SectionCard } from '../ui/SectionCard';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { PayoffGrid } from './PayoffGrid';
 
@@ -39,7 +40,8 @@ const TournamentControls = memo(function TournamentControls({
         ))}
       </select>
     </div>
-    <div className="row strategy-actions">
+    <ActionGroup className="row strategy-actions" aria-label={tr('strategyPanel.strategy')}
+      aria-description={translate(strategyText(selectedStrategy))}>
       <Btn disabled={!canStart} onClick={() => {
         if (game.act(runTourney, selectedStrategy)) game.save();
       }}>{tr('strategyPanel.runTournamentOps', { newTourneyCost: localizedNumber(newTourneyCost) })}</Btn>
@@ -49,7 +51,7 @@ const TournamentControls = memo(function TournamentControls({
           {tr('strategyPanel.auto', { value1: auto ? tr('businessPanel.on') : tr('businessPanel.off') })}
         </Btn>
       )}
-    </div>
+    </ActionGroup>
   </>;
 });
 

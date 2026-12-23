@@ -5,6 +5,7 @@ import { tr, localizedExploration, localizedCompact as spellf, localizedNumber a
 import { useLocale } from '../../i18n/react';
 import { Globe, Rocket, Cable } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
@@ -146,13 +147,13 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
         <div className="idle-note">{tr("spacePanel.explorationIdleSpeedAndExplorationAreRequired")}</div>
       )}
 
-      <div style={{ marginTop: 8 }}>
+      <ActionGroup style={{ marginTop: 8 }} aria-label={tr('spacePanel.launched')} aria-description={spellf(s.probesLaunched)}>
         <Btn variant="primary" full holdRepeat
           onClick={() => { game.act(makeProbe); }}
           disabled={!canLaunchProbe(s)}>
           <Rocket size={13} /><span className="launch-label">{tr("spacePanel.launchProbe", { cost: spellf(PROBE_BASE_COST) })}</span>
         </Btn>
-      </div>
+      </ActionGroup>
 
       <hr className="divider" />
 

@@ -8,6 +8,7 @@ import { holdingsValue, transferQuote } from '../../game/systems/investments';
 import type { DisplaySnapshot } from '../../store/useGameStore';
 import { SectionCard } from '../ui/SectionCard';
 import { Sparkline } from '../ui/Sparkline';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { HoldingsTable, Profit } from './HoldingsTable';
 
@@ -28,7 +29,7 @@ const Portfolio = memo(function Portfolio({
     </div>
     {history.length > 0 && <Sparkline data={history} metric="portfolio" />}
     <hr className="divider" />
-    <div className="stat-row">
+    <div className="stat-row" id="investment-cash">
       <span className="stat-label">{tr('investmentPanel.cash')}</span>
       <span className="stat-value">${localizedNumber(bankroll, 2)}</span>
     </div>
@@ -50,13 +51,14 @@ const EngineControls = memo(function EngineControls({
   investLevel, investUpgradeCost, investRisk, canUpgrade,
 }: Pick<DisplaySnapshot, 'investLevel' | 'investUpgradeCost' | 'investRisk'> & { canUpgrade: boolean }) {
   useLocale();
+  const level = tr('investmentPanel.engineLevel', { investLevel });
   return <>
-    <div className="stat-row investment-engine">
-      <span className="stat-label">{tr('investmentPanel.engineLevel', { investLevel })}</span>
+    <ActionGroup className="stat-row investment-engine" aria-label={level}>
+      <span className="stat-label">{level}</span>
       <Btn holdRepeat onClick={() => { game.act(investUpgrade); }} disabled={!canUpgrade}>
         {tr('investmentPanel.upgradeYomi', { investUpgradeCost: localizedNumber(investUpgradeCost) })}
       </Btn>
-    </div>
+    </ActionGroup>
     <div className="stat-row">
       <label className="stat-label" htmlFor="investment-risk">{tr('investmentPanel.risk')}</label>
       <select id="investment-risk" className="strat-select investment-risk-select" value={investRisk}
@@ -95,10 +97,10 @@ export function InvestmentPanel({ snap: s, portfolioHistory }: Props) {
     <Portfolio stocks={s.stocks} bankroll={s.bankroll} history={portfolioHistory} />
     <EngineControls investLevel={s.investLevel} investUpgradeCost={s.investUpgradeCost}
       investRisk={s.investRisk} canUpgrade={s.yomi >= s.investUpgradeCost} />
-    <div className="investment-transfers">
+    <ActionGroup className="investment-transfers" aria-label={tr('investmentPanel.investments')} aria-describedby="investment-cash">
       <Transfer kind="deposit" {...transferQuote(s, 'deposit')} />
       <Transfer kind="withdraw" {...transferQuote(s, 'withdraw')} />
-    </div>
+    </ActionGroup>
     <p id="transfer-rule" className="transfer-rule">{tr('investmentPanel.transferRule')}</p>
     <HoldingsTable stocks={s.stocks} />
   </SectionCard>;

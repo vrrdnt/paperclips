@@ -141,7 +141,9 @@
   border-radius: 4px;
 }
 
-.equipment-controls:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Only keyboard recovery can focus a group. Firefox can retain pointer
+   modality after switching from a tap to Enter. */
+[data-action-group]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 .factory-build-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .drone-build-controls {
   /* Share narrow tablet columns with the price, keeping 48px tap targets. */

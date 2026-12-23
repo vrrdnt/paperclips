@@ -8,6 +8,7 @@ import { autonomousDurationText } from '../../game/offline';
 import { game } from '../../game/runtime';
 import { swarmForecast } from '../../game/systems/swarm';
 import type { DisplaySnapshot } from '../../store/useGameStore';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { SectionCard } from '../ui/SectionCard';
 import { Slider } from '../ui/Slider';
@@ -99,19 +100,22 @@ export function SwarmPanel({ snap: s }: { snap: DisplaySnapshot }) {
         </span>
       )}
     </div>
-    <Balance position={s.sliderPos} probe={probe} formation={Math.min(3, size)}
-      working={size > 0 && s.powMod > 0 && s.sliderPos < 200}
-      thinking={status === 0 && s.sliderPos > 0} />
-    {showGifts && <Gifts status={status} percent={percent} amount={amount} available={s.swarmGifts} seconds={seconds} />}
-    {showStatus && status === 3 && (
-      <Btn variant="primary" onClick={() => { game.act(entertainSwarm); }} disabled={s.creativity < s.entertainCost}>
-        {tr('swarmPanel.entertainCreat', { entertainCost: localizedNumber(s.entertainCost) })}
-      </Btn>
-    )}
-    {showStatus && status === 5 && (
-      <Btn variant="primary" onClick={() => { game.act(synchSwarm); }} disabled={s.yomi < s.synchCost}>
-        {tr('swarmPanel.synchronizeYomi', { synchCost: localizedNumber(s.synchCost) })}
-      </Btn>
-    )}
+    <ActionGroup className="swarm-actions" aria-label={tr(probe ? 'swarmPanel.probeSwarm' : 'swarmPanel.droneSwarm')}
+      aria-description={status === 7 ? tr('swarmPanel.notEnough') : tr(`swarm.status.${status}`)}>
+      <Balance position={s.sliderPos} probe={probe} formation={Math.min(3, size)}
+        working={size > 0 && s.powMod > 0 && s.sliderPos < 200}
+        thinking={status === 0 && s.sliderPos > 0} />
+      {showGifts && <Gifts status={status} percent={percent} amount={amount} available={s.swarmGifts} seconds={seconds} />}
+      {showStatus && status === 3 && (
+        <Btn variant="primary" onClick={() => { game.act(entertainSwarm); }} disabled={s.creativity < s.entertainCost}>
+          {tr('swarmPanel.entertainCreat', { entertainCost: localizedNumber(s.entertainCost) })}
+        </Btn>
+      )}
+      {showStatus && status === 5 && (
+        <Btn variant="primary" onClick={() => { game.act(synchSwarm); }} disabled={s.yomi < s.synchCost}>
+          {tr('swarmPanel.synchronizeYomi', { synchCost: localizedNumber(s.synchCost) })}
+        </Btn>
+      )}
+    </ActionGroup>
   </SectionCard>;
 }

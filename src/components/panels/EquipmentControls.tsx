@@ -7,7 +7,7 @@ import {
 } from '../../game/actions';
 import { equipmentBatches, type Equipment } from '../../game/equipment';
 import { game } from '../../game/runtime';
-import { useKeyboardRecovery } from '../../hooks/useKeyboardRecovery';
+import { ActionGroup } from '../ui/ActionGroup';
 import type { DisplaySnapshot } from '../../store/useGameStore';
 import { Btn } from '../ui/Btn';
 
@@ -52,12 +52,10 @@ const EquipmentButtons = memo(function EquipmentButtons({ kind, level, cost, bat
   const unitPrice = localizedCompact(cost);
   const factory = kind === 'factory';
   const credit = tr('equipment.returned', { amount: localizedShort(refund, 1) });
-  // A held Enter must never turn a purchase into a disassembly, or vice versa.
-  const recovery = useKeyboardRecovery();
 
   return (
-    <div className={`equipment-controls ${factory ? 'factory-build-controls' : 'drone-build-controls'}`}
-      role="group" aria-label={name} aria-description={tr('equipment.count', { count: localizedNumber(level) })} {...recovery}>
+    <ActionGroup className={`equipment-controls ${factory ? 'factory-build-controls' : 'drone-build-controls'}`}
+      aria-label={name} aria-description={tr('equipment.count', { count: localizedNumber(level) })}>
       <Btn className="equipment-build" holdRepeat onClick={() => { game.act(build); }}
         aria-label={tr(label)} title={tr('equipment.cost', { amount: unitPrice })}
         disabled={affordable === 0}>
@@ -90,6 +88,6 @@ const EquipmentButtons = memo(function EquipmentButtons({ kind, level, cost, bat
           )}
         </div>
       )}
-    </div>
+    </ActionGroup>
   );
 });

@@ -3,6 +3,7 @@ import { Settings } from 'lucide-react';
 import { localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { SectionCard } from '../ui/SectionCard';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { ClipperLine } from '../ui/ClipperLine';
 import type { DisplaySnapshot } from '../../store/useGameStore';
@@ -55,7 +56,9 @@ const Machine = memo(function Machine({ mega, count, cost, balance, bonus, unit,
         </div>
       </div>
     </div>
-    <div className="machine-purchase">
+    <ActionGroup className="machine-purchase"
+      aria-label={tr(mega ? 'manufacturingPanel.megaclippers' : 'manufacturingPanel.autoclippers')}
+      aria-description={tr('equipment.count', { count: localizedNumber(count) })}>
       <Btn holdRepeat disabled={balance !== 'ready'} onClick={() => game.act(mega ? makeMegaClipper : makeClipper)}
         aria-describedby={bonus || balance === 'rounded' ? note : undefined}>{offer}</Btn>
       <div id={note}>
@@ -64,7 +67,7 @@ const Machine = memo(function Machine({ mega, count, cost, balance, bonus, unit,
           : tr('manufacturingPanel.payout', { chance: CLIPPER_PAYOUT_CHANCE * 100, payout: localizedNumber(clipperPayout(count + 1)) })}</p>}
         {balance === 'rounded' && <p className="machine-note">{tr('manufacturingPanel.shortfall')}</p>}
       </div>
-    </div>
+    </ActionGroup>
   </div>;
 });
 
