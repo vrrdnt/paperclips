@@ -11,6 +11,7 @@ const CLOCK_CHECK_INTERVAL = 10;
 
 /** Owns elapsed time; it does not own browser timers, UI, or storage. */
 export class GameEngine {
+  private observedAt: number;
   private accountedAt: number;
   private pendingTicks = 0;
 
@@ -19,10 +20,12 @@ export class GameEngine {
     now: number,
     private readonly budgetClock: () => number = () => performance.now(),
   ) {
+    this.observedAt = now;
     this.accountedAt = now;
   }
 
   resetClock(now: number): void {
+    this.observedAt = now;
     this.accountedAt = now;
     this.pendingTicks = 0;
   }
@@ -30,12 +33,19 @@ export class GameEngine {
   get hasPendingTicks(): boolean { return this.pendingTicks > 0; }
   get simulatedAt(): number { return this.accountedAt - this.pendingTicks * TICK_MS; }
 
+  // The last callback can be up to one tick ahead of the accounting boundary.
+  // That remainder belongs to active play and must not shorten the next allowance.
+  gapExceeded(now: number, maxGapMs: number): boolean {
+    return now - this.observedAt > maxGapMs;
+  }
+
   private accountTime(now: number, maxGapMs: number): void {
     if (!Number.isFinite(now)) return;
-    if (now < this.accountedAt || now - this.accountedAt > maxGapMs) {
+    if (now < this.observedAt || this.gapExceeded(now, maxGapMs)) {
       this.resetClock(now);
       return;
     }
+    this.observedAt = now;
     const elapsedTicks = Math.floor((now - this.accountedAt) / TICK_MS);
     if (elapsedTicks <= 0) return;
     this.pendingTicks = Math.min(MAX_PENDING_TICKS, this.pendingTicks + elapsedTicks);

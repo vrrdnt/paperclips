@@ -1,3 +1,5 @@
+import { openGame } from './openGame';
+import { startClock } from './startClock';
 import { renderText } from '../../src/i18n/core';
 import type { LocalizedText } from '../../src/i18n/message';
 import { test, expect, type Page } from '@playwright/test';
@@ -19,13 +21,12 @@ async function visibility(page: Page, state: 'visible' | 'hidden') {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-09-13T00:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-09-13T00:00:00Z'));
+  await startClock(page, new Date('2026-09-13T00:00:00Z'));
   const state = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
   await page.addInitScript(save => {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 });
 
@@ -76,6 +77,19 @@ test('a long callback gap without visibility events is discarded', async ({ page
   expect((await liveState(page)).ticks).toBe(before.ticks + 5);
 });
 
+test('callbacks exactly one second apart keep the partial tick and normal browser progress', async ({ page }) => {
+  const before = await liveState(page);
+  const start = Date.parse('2026-09-13T00:00:00Z');
+  for (const offset of [7, 1007, 2007, 2010]) {
+    await page.clock.setSystemTime(new Date(start + offset));
+    await page.evaluate(async () => {
+      const path = '/src/game/runtime.ts';
+      (await import(path)).game.step();
+    });
+    expect((await liveState(page)).ticks).toBe(before.ticks + Math.floor(offset / 10));
+  }
+});
+
 for (const [pauseEvent, resumeEvent, target] of [
   ['freeze', 'resume', 'document'],
   ['pagehide', 'pageshow', 'window'],
@@ -105,11 +119,13 @@ for (const [pauseEvent, resumeEvent, target] of [
 }
 
 test('a browser page initially loaded in the background runs without waiting for focus', async ({ page }) => {
+  const before = await liveState(page);
   await page.addInitScript(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
   });
   await page.reload();
-  const before = await liveState(page);
+  await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
+  expect((await liveState(page)).ticks).toBe(before.ticks);
   await page.clock.runFor(3000);
   expect((await liveState(page)).ticks).toBe(before.ticks + 300);
   await visibility(page, 'visible');
@@ -117,7 +133,7 @@ test('a browser page initially loaded in the background runs without waiting for
   expect((await liveState(page)).ticks).toBe(before.ticks + 305);
 });
 
-test('a months-old save with pending debt opens without catch-up and explains the policy', async ({ page }) => {
+test('a months-old save opens without catch-up and shows the offline limit in Projects', async ({ page }) => {
   const before = await liveState(page);
   await page.addInitScript(state => {
     localStorage.setItem('upc_v2', JSON.stringify({
@@ -131,8 +147,9 @@ test('a months-old save with pending debt opens without catch-up and explains th
   for (const key of ['clips', 'funds', 'ticks', 'randomState']) expect(after[key]).toBe(before[key]);
   expect(after).not.toHaveProperty('catchUpTicksRemaining');
   await expect(page.getByLabel('Catching up idle progress')).toHaveCount(0);
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await expect(page.getByRole('note')).toHaveText('Open browser tabs continue running. Unlock Autonomous Routines in Projects for offline progress after closing the game or backgrounding the Android app.');
+  await expect(page.getByRole('button', { name: /^Autonomous Routines / }))
+    .toHaveAccessibleName(/up to 5 minutes while away\. Unused time is discarded\./);
+  await expect(page.getByText(/Based on Universal Paperclips/)).toHaveCount(0);
 });
 
 test('closing and reopening a browser uses its purchased offline tier once', async ({ page, context }) => {
@@ -142,8 +159,9 @@ test('closing and reopening a browser uses its purchased offline tier once', asy
   await page.close();
   const reopened = await context.newPage();
   const later = new Date('2026-09-13T00:20:00Z');
-  await reopened.clock.install({ time: later }); await reopened.clock.pauseAt(later);
-  await reopened.goto('/');
+  // The new page inherits the paused clock from its browser context.
+  await reopened.clock.setSystemTime(later);
+  await openGame(reopened);
   await expect(reopened.getByText('Central coordination restored.', { exact: true })).toBeVisible();
   expect((await liveState(reopened)).ticks).toBe(before.ticks + 30000);
   await reopened.reload();

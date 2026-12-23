@@ -1,12 +1,15 @@
 {
   "name": "Paperclips",
   "short_name": "Paperclips",
+  "lang": "en",
+  "name_localized": { "zh-Hans": "宇宙回形针" },
+  "short_name_localized": { "zh-Hans": "回形针" },
   "description": "A mobile-friendly fan reskin of Universal Paperclips.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",
-  "background_color": "#2a2a2a",
-  "theme_color": "#2e2e2e",
+  "background_color": "#14181c",
+  "theme_color": "#1b2025",
   "categories": ["games", "productivity"],
   "icons": [
     {

@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -19,7 +20,7 @@ async function load(page: Page, file = '06-phase3-space.json', overrides: Record
     }
     localStorage.setItem('upc_v2', JSON.stringify(save));
   }, { save, frozen, density });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 async function state(page: Page) {
@@ -50,7 +51,10 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
       const initial = await state(page);
       const cards = await page.locator('.app-body .section-card').count();
       await noOverflow(page);
-      if (width < 768) {
+      // Some engines exclude a non-overlay scrollbar from the CSS viewport.
+      const layout = await page.evaluate(() => matchMedia('(max-width: 767px)').matches ? 1
+        : matchMedia('(min-width: 1000px)').matches ? 3 : 2);
+      if (layout === 1) {
         const tabs = page.getByRole('tab');
         const names = await tabs.locator('.section-tab-label').allTextContents();
         expect(names.includes('Fleet')).toBe(initial.spaceFlag === 1);
@@ -66,7 +70,7 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
         await expect(page.getByRole('tablist')).toHaveCount(0);
         await expect(page.locator('.app-body')).toHaveCSS('display', 'grid');
         const columns = await page.locator('.app-body').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-        expect(columns).toBe(width < 1000 ? 2 : 3);
+        expect(columns).toBe(layout);
         await expect(page.locator('.game-panel-slot[hidden]')).toHaveCount(0);
       }
     });
@@ -75,7 +79,8 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
 
 test('new game has no tabs; unlocks and dismantling follow live content', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto('/');
+  await openGame(page);
+  await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await change(page, { compFlag: 1, projectsFlag: 1 });
   await expect(page.getByRole('tab').locator('.section-tab-label')).toHaveText(['Production', 'Computing', 'Projects']);

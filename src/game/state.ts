@@ -49,7 +49,7 @@ export interface Ship {
   side: 'probe' | 'drifter';
 }
 
-export type SwarmStatus = 'Disorganized' | 'Frenzied' | 'Subdued' | 'Content' | 'Bored';
+export type SwarmStatus = 0 | 3 | 5 | 6 | 7 | 8 | 9;
 
 export interface GameState {
   // ── Core ──────────────────────────────────────────────────────────────────
@@ -250,7 +250,7 @@ export interface GameState {
   farmBill: number;
   batteryBill: number;
   // ── Swarm ─────────────────────────────────────────────────────────────────
-  swarmStatus: number;
+  swarmStatus: SwarmStatus;
   swarmGifts: number;
   nextGift: number;
   giftPeriod: number;

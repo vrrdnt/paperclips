@@ -1,4 +1,4 @@
-import { ENGLISH, formatNumber, renderMessage, renderText, validateCatalog, matchLocale, type LocaleCatalog, type Translation } from './core';
+import { ENGLISH, formatExploration, formatNumber, formatScientific, formatShort, renderMessage, renderText, validateCatalog, matchLocale, type LocaleCatalog, type Translation } from './core';
 import type { LocalizedText, MessageKey, MessageValues } from './message';
 
 export const LOCALE_STORAGE_KEY = 'paperclips.locale';
@@ -39,6 +39,11 @@ export function setLocale(locale: string, persist = true): boolean {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = catalog.locale;
     document.documentElement.dir = catalog.direction;
+    document.title = tr('app.title');
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const appName = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    if (description) description.content = tr('app.description');
+    if (appName) appName.content = tr('gameHeader.paperclips');
   }
   if (persist) { try { localStorage.setItem(LOCALE_STORAGE_KEY, locale); } catch { /* In-memory preference still works. */ } }
   for (const listener of listeners) listener();
@@ -53,7 +58,24 @@ export function initializeLocale(): void {
 
 export const tr = (key: MessageKey, values?: MessageValues): string => renderMessage(key, values, catalogs.get(selected));
 export const translate = (text: LocalizedText): string => renderText(text, catalogs.get(selected));
+/** Match the displayed language even when the browser uses different case rules. */
+export const searchText = (text: string, locale: string): string => text.normalize('NFKC').toLocaleLowerCase(locale);
 export const localizedNumber = (number: number, decimals = 0): string =>
   formatNumber({ number, decimals, style: 'decimal' }, catalogs.get(selected));
 export const localizedCompact = (number: number): string =>
   formatNumber({ number, decimals: 1, style: 'compact' }, catalogs.get(selected));
+export const localizedExploration = (percent: number): string =>
+  formatExploration(percent, catalogs.get(selected));
+export const localizedScientific = (number: number): string =>
+  formatScientific(number, catalogs.get(selected));
+export const localizedShort = (number: number, decimals: 1 | 2 = 2): string =>
+  formatShort(number, catalogs.get(selected), decimals);
+
+/** Keep a partial supply distinct from a stopped or fully supplied line. */
+export function localizedUtilization(ratio: number, decimals: 0 | 1): string {
+  const scale = decimals === 1 ? 10 : 1;
+  const percent = 100 * ratio;
+  if (ratio > 0 && percent < 1 / scale) return tr('percent.under', { percent: localizedExploration(1 / scale) });
+  if (ratio < 1 && percent > 100 - 1 / scale) return tr('percent.over', { percent: localizedExploration(100 - 1 / scale) });
+  return localizedExploration(Math.round(percent * scale) / scale);
+}

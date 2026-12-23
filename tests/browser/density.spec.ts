@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -11,7 +12,7 @@ async function load(page: Page, density = 'auto', frozen = true) {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', save);
     if (!localStorage.getItem('paperclips.density')) localStorage.setItem('paperclips.density', density);
   }, { save: readFileSync('dev-saves/06-phase3-space.json', 'utf8'), density, frozen });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
 
@@ -34,12 +35,15 @@ test('keyboard selection persists, applies on first render, and preserves game a
   });
   await page.locator('[data-header-actions]').focus();
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  for (const name of ['Export save', 'Download backup', 'Import save', 'Changelog', 'Settings', 'Reset game']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
   const select = page.getByRole('combobox', { name: 'Interface density', exact: true });
   await expect(select).toBeFocused();
-  await page.keyboard.press('Space');
+  // Change the focused select directly. Native popup keyboards vary by browser.
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
   await expect(select).toHaveValue('compact');
   await expect(page.locator('#header-actions')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -99,7 +103,7 @@ test('blocked preference storage remains usable without disturbing game storage'
     Storage.prototype.getItem = function(key) { if (key === 'paperclips.density') throw new Error('blocked'); return get.call(this, key); };
     Storage.prototype.setItem = function(key, value) { if (key === 'paperclips.density') throw new Error('blocked'); set.call(this, key, value); };
   });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('html')).toHaveAttribute('data-density', 'auto');
   await choose(page, 'compact');
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');

@@ -6,6 +6,24 @@ the [README](README.md#afk-and-background-behavior) for current behavior.
 
 ## Unreleased
 
+### Fleet and language
+
+- Choose 简体中文 in **More actions → Language**. The Simplified Chinese edition adapts [CLOT-LIU’s translation](https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146) for 2.0, including the privacy page and offline play.
+- Universe explored keeps every leading zero. The flight display shows the fitted probe and its effective speed.
+- Work and Think keep moving after you release the slider. Each station runs at its assigned share of full speed.
+- Beg for More Wire disappears when the shortage ends. A stale offer cannot spend Trust.
+- Under **More actions → Settings**, hide graphics, reduce motion or increase contrast without changing your saved game.
+
+### Workshop 2.0
+
+- Inspect the reel, drive, press and belt. A first MegaClipper replaces the AutoClipper with a twin press.
+- Follow a batch of matter through the drone handoff, wire rollers and factory. Stocked stages can run while the others wait.
+- Read the same quantum dials on phone and desktop. Open a stock to see its fictional company, price history and your position.
+- Preview or download an available pre-update save before importing. Compare recoverable games after a conflict with another window.
+- Search the in-app changelog by topic, date or version. Each earlier version links to its own GitHub history.
+
+### Earlier changes
+
 - Kept strategic modeling payoff labels intact by sizing the label column to its text; unusually long translations can scroll within the matrix without clipping the panel.
 - Kept Work/Think as a slider for both drone and probe swarms on every device, with a subtle two-tone track, center mark, and emphasis on the favored side.
 - Added a Projects tab count, a green check for purchasable projects, and a pale dot for newly revealed projects. Opening Projects clears the new-project indicator.

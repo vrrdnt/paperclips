@@ -1,10 +1,9 @@
 import type { GameState } from '../state';
-import { A, activeArtifactMultiplier, effectiveProbeAttr } from '../artifacts';
+import { A, activeArtifactMultiplier } from '../artifacts';
+import { PROBE_BASE_COST, probeLevel } from '../probes';
+import { clipOutput, factoryDemand, type FactoryState } from '../production';
 
 // ── Constants (verbatim from main.js / globals.js) ────────────────────────
-const PROBE_BASE_COST   = Math.pow(10, 17);
-
-// probeCost
 // JavaScript rounds the original 48 nines to this exact runtime value.
 const PROBE_GROWTH_CAP  = 1e48;
 const PROBE_X_BASE_RATE = 1_750_000_000_000_000_000;
@@ -33,10 +32,19 @@ const FAC_SPAWN_COST    = 100_000_000;
 // factories cost 100M clips each
 const DRONE_SPAWN_COST  = 2_000_000;
 
+type Grid = Pick<GameState, 'spaceFlag' | 'farmLevel' | 'farmRate' | 'activeArtifacts' |
+  'harvesterLevel' | 'dronePowerRate' | 'wireDroneLevel' | 'factoryLevel' | 'factoryPowerRate' |
+  'batteryLevel' | 'batterySize' | 'storedPower' | 'powMod' | 'momentum'>;
+type Drones = Pick<GameState, 'droneBoost' | 'harvesterLevel' | 'wireDroneLevel' | 'powMod' |
+  'harvesterRate' | 'wireDroneRate' | 'sliderPos' | 'activeArtifacts' | 'availableMatter' |
+  'acquiredMatter' | 'wire' | 'mps' | 'wpps'>;
+type Exploration = Pick<GameState, 'probeCount' | 'probeSpeed' | 'probeNav' | 'activeArtifacts' |
+  'totalMatter' | 'foundMatter' | 'availableMatter' | 'colonized'>;
+
 // ── Power — updatePower() ─────────────────────────────────────────────────
 // Runs only in gap phase (humanFlag==0, spaceFlag==0).
 // updatePower() in original has `if (humanFlag==0 && spaceFlag==0)` guard.
-export function tickPower(s: GameState): void {
+export function tickPower(s: Grid): void {
   if (s.spaceFlag) return;
 
   const supply = s.farmLevel * s.farmRate * activeArtifactMultiplier(s, A.OSCILLONS_ANTI_SUN) / 100;
@@ -70,7 +78,7 @@ export function tickPower(s: GameState): void {
 }
 
 // ── Matter acquisition — acquireMatter() ─────────────────────────────────
-export function acquireMatter(s: GameState): void {
+export function acquireMatter(s: Drones): void {
   const dbsth = s.droneBoost > 1 ? s.droneBoost * Math.floor(s.harvesterLevel) : 1;
   let mtr = s.powMod * dbsth * Math.floor(s.harvesterLevel) *
     s.harvesterRate * activeArtifactMultiplier(s, A.EXOTHERMIC_DECOMPOSITION);
@@ -87,7 +95,7 @@ export function acquireMatter(s: GameState): void {
 
 // ── Wire drone processing — processMatter() ───────────────────────────────
 // Wire drones convert acquiredMatter → wire (same variable as original).
-export function processMatter(s: GameState): void {
+export function processMatter(s: Drones): void {
   if (s.acquiredMatter <= 0) {
     s.wpps = 0;
     return;
@@ -104,9 +112,9 @@ export function processMatter(s: GameState): void {
 
 // ── Universe exploration — exploreUniverse() ─────────────────────────────
 // Runs whenever probeCount >= 1 regardless of spaceFlag.
-export function exploreUniverse(s: GameState): void {
-  const probeSpeed = effectiveProbeAttr(s, s.probeSpeed, A.ABANDONED_HYPERBOLIC_SOLITON);
-  const probeNav = effectiveProbeAttr(s, s.probeNav, A.CADASTRAL_MAP);
+export function exploreUniverse(s: Exploration): void {
+  const probeSpeed = probeLevel(s, 'probeSpeed');
+  const probeNav = probeLevel(s, 'probeNav');
   const xRate = Math.floor(s.probeCount) * PROBE_X_BASE_RATE * probeSpeed * probeNav;
   const maxExplore = s.totalMatter - s.foundMatter;
   const actual = Math.min(xRate, maxExplore);
@@ -117,9 +125,52 @@ export function exploreUniverse(s: GameState): void {
   }
 }
 
+/** The grid and mill must agree immediately after a build or reboot,
+ * including the interval that drains the last of a battery. */
+export function projectedPower(s: Readonly<Grid>): number {
+  if (s.spaceFlag) return s.powMod;
+  const next = {
+    activeArtifacts: s.activeArtifacts, spaceFlag: s.spaceFlag,
+    harvesterLevel: s.harvesterLevel, wireDroneLevel: s.wireDroneLevel, factoryLevel: s.factoryLevel,
+    farmLevel: s.farmLevel, farmRate: s.farmRate, batteryLevel: s.batteryLevel, batterySize: s.batterySize,
+    dronePowerRate: s.dronePowerRate, factoryPowerRate: s.factoryPowerRate,
+    storedPower: s.storedPower, powMod: s.powMod, momentum: s.momentum,
+  };
+  tickPower(next);
+  return next.powMod;
+}
+
+/** Predict one production interval at the current settings. These steps
+ * write only numbers. They never draw randomness or change artifacts.
+ * Freshly explored matter and newly drawn wire are usable on the same tick. */
+export function productionForecast(s: Readonly<Grid & Drones & Exploration & FactoryState>) {
+  // Copy only the inputs to these steps. Spreading the entire display
+  // snapshot would also read 200 unrelated fields on every visible frame.
+  const next = {
+    activeArtifacts: s.activeArtifacts, sliderPos: s.sliderPos, powMod: projectedPower(s),
+    probeCount: s.probeCount, probeSpeed: s.probeSpeed, probeNav: s.probeNav,
+    totalMatter: s.totalMatter, foundMatter: s.foundMatter, colonized: 0,
+    availableMatter: s.availableMatter, acquiredMatter: s.acquiredMatter, wire: s.wire,
+    harvesterLevel: s.harvesterLevel, harvesterRate: s.harvesterRate, droneBoost: s.droneBoost,
+    wireDroneLevel: s.wireDroneLevel, wireDroneRate: s.wireDroneRate, mps: 0, wpps: 0,
+    factoryLevel: s.factoryLevel, factoryRate: s.factoryRate, factoryBoost: s.factoryBoost,
+  };
+  if (next.probeCount >= 1) exploreUniverse(next);
+  const available = next.availableMatter;
+  acquireMatter(next);
+  processMatter(next);
+  const requiredWire = next.factoryLevel > 0 ? factoryDemand(next) : 0;
+  return {
+    power: next.powMod, available, harvest: next.mps, winding: next.wpps,
+    wire: next.wire, requiredWire, clips: clipOutput(next.wire, requiredWire),
+  };
+}
+
+export type ProductionForecast = ReturnType<typeof productionForecast>;
+
 // ── Probe hazards — encounterHazards() ───────────────────────────────────
 export function encounterHazards(s: GameState): void {
-  const probeHaz = effectiveProbeAttr(s, s.probeHaz, A.GRAPHENE_SHELL);
+  const probeHaz = probeLevel(s, 'probeHaz');
   const boost = Math.pow(probeHaz, 1.6);
   let amount = s.probeCount * (PROBE_HAZ_RATE / (3 * boost + 1));
   if (s.projectFlags[129] === 1) amount *= 0.5;
@@ -181,7 +232,7 @@ export function spawnWireDrones(s: GameState): void {
 
 // ── Probe replication — spawnProbes() ────────────────────────────────────
 export function spawnProbes(s: GameState): void {
-  const probeRep = effectiveProbeAttr(s, s.probeRep, A.LABYRINTH_THREAD);
+  const probeRep = probeLevel(s, 'probeRep');
   let nextGen = s.probeCount * PROBE_REP_RATE * probeRep;
   if (s.probeCount >= PROBE_GROWTH_CAP) nextGen = 0;
 

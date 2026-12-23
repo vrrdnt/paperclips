@@ -25,6 +25,21 @@ function scenario(overrides: Partial<GameState>): GameState {
 }
 
 describe('mobile artifact lifecycle', () => {
+  it('counts each reachable cell once and keeps run triggers across save migration', () => {
+    const id = A.MARTINGALES_DEMON;
+    const state = restore(scenario({
+      completedMapCells: ['1:1', '01:01', ' 1:1 ', '1:2:3', '2:3', ' 10 : 09 ', '0:1', '10:11', '0x2:1'],
+      usedRunArtifactTriggers: [id, 'unknown', id],
+    }));
+    expect(state.completedMapCells).toEqual(['1:1', '2:3', '10:9']);
+    expect(state.usedRunArtifactTriggers).toEqual([id]);
+    warpToArtifactMapCell(state, 1, 2);
+    expect(state.resetFlag).not.toBe(1);
+    warpToArtifactMapCell(state, 10, 9);
+    expect(state).toMatchObject({ prestigeU: 9, prestigeS: 8, resetFlag: 1 });
+    expect(makeNextRun(state).usedRunArtifactTriggers).toEqual([]);
+  });
+
   it('unlocks the map after the first completion and retains the first artifact', () => {
     const state = makeInitialState(1);
     expect(artifactMapUnlocked(state)).toBe(false);

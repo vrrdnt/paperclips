@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { PanelVisibility } from './PanelVisibility';
 import { subscribeDensity } from '../../browser/density';
 
@@ -9,6 +9,14 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   holdDelayMs?: number;
   holdIntervalMs?: number;
   children: React.ReactNode;
+}
+
+interface Hold {
+  id: number;
+  // Keep the latest coordinates even under pointer capture.
+  track: (x: number, y: number) => boolean;
+  eligible: () => boolean;
+  dispose: () => void;
 }
 
 const DEFAULT_HOLD_DELAY_MS = 500;
@@ -40,167 +48,131 @@ export function Btn({
     className,
   ].filter(Boolean).join(' ');
 
-  const repeatDelayRef = useRef<number | null>(null);
-  const repeatIntervalRef = useRef<number | null>(null);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const holdStartedRef = useRef(false);
-  const canceledTapRef = useRef(false);
-  const pointerStartRef = useRef<{ id: number; x: number; y: number; type: string } | null>(null);
-  const suppressClickRef = useRef(false);
-  const internalClickRef = useRef(false);
+  const hold = useRef<Hold | null>(null);
+  const suppressClick = useRef(false);
+  const repeating = useRef(false);
   const canRepeat = holdRepeat && visible && !disabled && !!onClick;
-  const canRepeatRef = useRef(canRepeat);
-  const intervalMsRef = useRef(holdIntervalMs);
 
-  const clearRepeat = useCallback(() => {
-    if (repeatDelayRef.current !== null) {
-      window.clearTimeout(repeatDelayRef.current);
-      repeatDelayRef.current = null;
-    }
-    if (repeatIntervalRef.current !== null) {
-      window.clearInterval(repeatIntervalRef.current);
-      repeatIntervalRef.current = null;
-    }
+  const stop = useCallback((canceled: boolean) => {
+    const current = hold.current;
+    if (!current) return;
+    hold.current = null;
+    current.dispose();
+    if (canceled) suppressClick.current = true;
   }, []);
-
-  useEffect(() => clearRepeat, [clearRepeat]);
 
   useLayoutEffect(() => {
-    canRepeatRef.current = canRepeat;
-    intervalMsRef.current = holdIntervalMs;
-    if (!canRepeat) {
-      clearRepeat();
-      if (holdStartedRef.current || pointerStartRef.current) suppressClickRef.current = true;
-    }
-  }, [canRepeat, clearRepeat, holdIntervalMs]);
-
-  useEffect(() => {
-    if (!holdRepeat) return;
-    const cancel = () => {
-      clearRepeat();
-      if (pointerStartRef.current) suppressClickRef.current = true;
-      pointerStartRef.current = null;
-    };
-    const visibility = () => { if (document.visibilityState !== 'visible') cancel(); };
-    document.addEventListener('visibilitychange', visibility);
-    document.addEventListener('freeze', cancel);
-    window.addEventListener('pagehide', cancel);
-    // Resizing a held control must not leave purchases repeating under a moved target.
-    const unsubscribeDensity = subscribeDensity(cancel);
-    return () => {
-      unsubscribeDensity();
-      document.removeEventListener('visibilitychange', visibility);
-      document.removeEventListener('freeze', cancel);
-      window.removeEventListener('pagehide', cancel);
-    };
-  }, [clearRepeat, holdRepeat]);
-
-  const scheduleSuppressReset = useCallback(() => {
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 350);
-  }, []);
-
-  function finishPointer() {
-    clearRepeat();
-    pointerStartRef.current = null;
-    if (holdStartedRef.current || canceledTapRef.current) {
-      scheduleSuppressReset();
-    } else {
-      suppressClickRef.current = false;
-    }
-    holdStartedRef.current = false;
-    canceledTapRef.current = false;
-  }
-
-  function fireClick() {
-    if (!canRepeatRef.current || !buttonRef.current || document.visibilityState !== 'visible'
-      || buttonRef.current.closest('[inert]') || !buttonRef.current.getClientRects().length) {
-      clearRepeat();
-      return;
-    }
-    internalClickRef.current = true;
-    buttonRef.current.click();
-    internalClickRef.current = false;
-  }
+    if (!canRepeat) stop(true);
+    return () => stop(true);
+  }, [canRepeat, stop]);
 
   function handlePointerDown(e: React.PointerEvent<HTMLButtonElement>) {
     onPointerDown?.(e);
-    if (
-      e.defaultPrevented ||
-      !canRepeat ||
-      !e.isPrimary ||
-      e.button !== 0
-    ) {
-      return;
-    }
+    if (e.defaultPrevented || !e.isPrimary || e.button !== 0) return;
+    stop(true);
+    suppressClick.current = false;
+    if (!canRepeat) return;
 
-    holdStartedRef.current = false;
-    canceledTapRef.current = false;
-    suppressClickRef.current = false;
-    pointerStartRef.current = {
-      id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      type: e.pointerType,
-    };
+    const button = e.currentTarget;
     try {
-      e.currentTarget.setPointerCapture(e.pointerId);
+      button.setPointerCapture(e.pointerId);
     } catch {
-      // Some browsers skip pointer capture for synthetic or already-released pointers.
+      // Synthetic events and already released pointers may lack capture.
     }
 
-    clearRepeat();
-    const effectiveDelay = e.pointerType === 'touch' || e.pointerType === 'pen'
-      ? Math.max(holdDelayMs, 650)
-      : holdDelayMs;
-    repeatDelayRef.current = window.setTimeout(() => {
-      holdStartedRef.current = true;
-      suppressClickRef.current = true;
-      repeatIntervalRef.current = window.setInterval(fireClick, intervalMsRef.current);
-      fireClick();
-    }, effectiveDelay);
+    // Only a held button needs global cancellation listeners. Release them
+    // together if the page, panel or target moves beneath the pointer.
+    const controller = new AbortController();
+    const { signal } = controller;
+    const cancel = () => stop(true);
+    const origin = button.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    let x = startX;
+    let y = startY;
+    const hits = () => button.contains(document.elementFromPoint(x, y));
+    // Browser touch targeting can adjust an imprecise tap. Keep that
+    // allowance only if it was needed when the pointer first went down.
+    const direct = hits();
+    const track = (nextX: number, nextY: number) => {
+      x = nextX;
+      y = nextY;
+      if (touch) return Math.hypot(x - startX, y - startY) <= 10;
+      const rect = button.getBoundingClientRect();
+      return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+    };
+    const moved = () => {
+      const bounds = button.getBoundingClientRect();
+      return !bounds.width || !bounds.height ||
+        Math.hypot(bounds.x - origin.x, bounds.y - origin.y) > 10;
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') cancel();
+    }, { signal });
+    document.addEventListener('freeze', cancel, { signal });
+    // A queued scroll event can predate pointerdown. Cancel only if the
+    // button has actually shifted since the start of this press.
+    document.addEventListener('scroll', () => { if (moved()) cancel(); }, { signal, capture: true });
+    window.addEventListener('pagehide', cancel, { signal });
+    window.addEventListener('blur', cancel, { signal });
+    const unsubscribe = subscribeDensity(cancel);
+
+    // Layout can change between pointerdown and pointerup without a
+    // scroll or pointermove event. Check both the short tap and repeats.
+    const eligible = () => document.visibilityState === 'visible' && !button.disabled &&
+      !button.closest('[inert]') && !moved() && (!direct || hits()) &&
+      (!document.querySelector('dialog[open]') || !!button.closest('dialog[open]'));
+    const fire = () => {
+      if (!eligible()) {
+        cancel();
+        return;
+      }
+      suppressClick.current = true;
+      repeating.current = true;
+      try { button.click(); } finally { repeating.current = false; }
+    };
+    const delay = touch ? Math.max(holdDelayMs, 650) : holdDelayMs;
+    let interval: number | undefined;
+    const timer = window.setTimeout(() => {
+      interval = window.setInterval(fire, holdIntervalMs);
+      fire();
+    }, delay);
+    hold.current = {
+      id: e.pointerId, track, eligible,
+      dispose() {
+        window.clearTimeout(timer);
+        window.clearInterval(interval);
+        controller.abort();
+        unsubscribe();
+      },
+    };
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLButtonElement>) {
     onPointerUp?.(e);
-    finishPointer();
+    const current = hold.current;
+    if (current?.id !== e.pointerId) return;
+    stop(!current.track(e.clientX, e.clientY) || !current.eligible());
   }
 
-  function handlePointerCancel(e: React.PointerEvent<HTMLButtonElement>) {
-    onPointerCancel?.(e);
-    finishPointer();
-  }
-
-  function handleLostPointerCapture(e: React.PointerEvent<HTMLButtonElement>) {
-    onLostPointerCapture?.(e);
-    finishPointer();
-  }
-
-  function handlePointerLeave(e: React.PointerEvent<HTMLButtonElement>) {
-    onPointerLeave?.(e);
-    if (e.pointerType === 'mouse') {
-      finishPointer();
-    }
+  function cancelPointer(e: React.PointerEvent<HTMLButtonElement>) {
+    // Lost capture normally follows pointerup. Do not undo click suppression
+    // or cancel another finger's active press.
+    if (hold.current?.id === e.pointerId) stop(true);
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLButtonElement>) {
     onPointerMove?.(e);
-    const start = pointerStartRef.current;
-    if (!start || start.id !== e.pointerId || start.type === 'mouse') return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (Math.hypot(dx, dy) > 10) {
-      clearRepeat();
-      pointerStartRef.current = null;
-      canceledTapRef.current = true;
-      suppressClickRef.current = true;
-    }
+    const current = hold.current;
+    if (current?.id === e.pointerId && !current.track(e.clientX, e.clientY)) stop(true);
   }
 
   function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
-    if (suppressClickRef.current && !internalClickRef.current) {
-      suppressClickRef.current = false;
+    // The browser's release click belongs to the hold. Keyboard and assistive
+    // activations work independently and leave the pending release blocked.
+    if (suppressClick.current && !repeating.current && !(e.isTrusted && e.detail === 0)) {
+      suppressClick.current = false;
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -210,16 +182,15 @@ export function Btn({
 
   return (
     <button
-      ref={buttonRef}
       type="button"
       className={cls}
       disabled={disabled}
       onClick={handleClick}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onLostPointerCapture={handleLostPointerCapture}
-      onPointerLeave={handlePointerLeave}
+      onPointerCancel={e => { onPointerCancel?.(e); cancelPointer(e); }}
+      onLostPointerCapture={e => { onLostPointerCapture?.(e); cancelPointer(e); }}
+      onPointerLeave={e => { onPointerLeave?.(e); if (e.pointerType === 'mouse') cancelPointer(e); }}
       onPointerMove={handlePointerMove}
       {...rest}
     >

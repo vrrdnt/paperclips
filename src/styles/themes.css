@@ -1,40 +1,40 @@
-/* Presentation only. Graphite values retain the original rendered palette. */
+/* Shared instrument colors. Each theme supplies its own ink and stock. */
 :root {
-  --bg:        #2a2a2a;
-  --panel:     #333333;
-  --panel2:    #2e2e2e;
-  --border:    #484848;
-  --border2:   #565656;
-  --text:      #c8c8c8;
-  --text-dim:  #b0b0b0;
-  --text-muted:#aaaaaa;
-  --accent:    #b0b0b0;
-  --console-bg:#1a1a1a;
-  --btn-top:   #505050;
-  --btn-bot:   #363636;
-  --btn-hover: #5c5c5c;
-  --disabled-bg: #242424;
-  --disabled-text: #a6a6a6;
-  --disabled-border: #585858;
-  --danger:    #e08080;
-  --success:   #80c080;
-  --icon: #d0d0d0;
+  --bg:        #14181c;
+  --panel:     #20262c;
+  --panel2:    #1b2025;
+  --border:    #374149;
+  --border2:   #51606a;
+  --text:      #f0f1ed;
+  --text-dim:  #c1cbd1;
+  --text-muted:#a1adb6;
+  --accent:    #ffac69;
+  --console-bg:#101519;
+  --btn-top:   #354049;
+  --btn-bot:   #2b343c;
+  --btn-hover: #46535c;
+  --disabled-bg: #191e22;
+  --disabled-text: #98a5ac;
+  --disabled-border: #43505a;
+  --danger:    #ff9992;
+  --success:   #88dcaf;
+  --icon: var(--accent);
   --focus: #dceeff;
   --reveal-text: #eef7ff;
-  --btn-hover-bottom: #404040;
-  --btn-active-border: #686868;
-  --btn-active-top: #3a3a3a;
-  --btn-active-bottom: #505050;
-  --btn-primary-top: #585858;
+  --btn-hover-bottom: #394751;
+  --btn-active-border: #82929f;
+  --btn-active-top: #263039;
+  --btn-active-bottom: #374550;
+  --btn-primary-top: #41515c;
   --danger-text: #ffc3c3;
   --success-text: #b6e3b6;
   --saved-text: #b9e8b9;
-  --chart-bg: #222;
-  --input-bg: #111;
-  --chart-neutral: #d0cdc4;
-  --chart-positive: #63c66f;
-  --chart-negative: #d86660;
-  --slider-thumb: #b8b8b8;
+  --chart-bg: var(--console-bg);
+  --input-bg: #0e1215;
+  --chart-neutral: #a4b8c6;
+  --chart-positive: var(--success);
+  --chart-negative: var(--danger);
+  --slider-thumb: var(--accent);
   --swarm-work: #afc6b4;
   --swarm-think: #b1c4d8;
   --swarm-track-work: #829488;
@@ -43,31 +43,23 @@
   --swarm-thumb-border: #d6d6d6;
   --reveal-border: #7b8da0;
   --reveal-bright: #f4fbff;
-  --instrument-top: #191919;
-  --instrument-bottom: #0b0b0b;
+  --scope-ink: #d1dee4;
+  --scope-muted: #9dacb4;
   --meter-bg: #151515;
-  --stock-up: #70b870;
-  --stock-down: #b87070;
   --combat-bg: #252525;
-  --artifact-cell: #292929;
-  --artifact-completed: #424242;
-  --artifact-outline: #d8d8d8;
-  --artifact-current-text: #f0f0f0;
-  --artifact-empty: #272727;
-  --artifact-filled: #3f3f3f;
-  --selected-bg: #414141;
-  --selected-text: #e0e0e0;
+  --artifact-cell: var(--panel2);
+  --artifact-completed: var(--btn-top);
+  --selected-bg: #35414a;
+  --selected-text: var(--text);
   --purchasable-bg: #253a2a;
   --purchasable-text: #bfe9c5;
-  --button-text: #dedede;
-  --selected-border: #888;
-  --danger-menu: #e08080;
+  --selected-border: #89959c;
+  --danger-menu: var(--danger);
   --score-bg: #1c1c1c;
   --score-border: #2a2a2a;
   --score-text: #ccc;
-  --score-tie: #777;
-  --wave-bg: #0a0a0a;
-  --wave-border: #1a1a1a;
+  --wave-bg: var(--console-bg);
+  --wave-border: var(--border2);
   --ink-rgb: 255,255,255;
   --shadow-rgb: 0,0,0;
   --inset-rgb: 20,20,20;
@@ -78,29 +70,27 @@
   --success-rgb: 80,160,80;
   --saved-top-rgb: 80,130,80;
   --saved-bottom-rgb: 42,74,42;
-  --chart-label-rgb: 200,200,200;
-  --chart-shadow-rgb: 12,12,12;
   --slider-focus-rgb: 122,148,122;
   --positive-rgb: 99,198,111;
   --negative-rgb: 192,80,80;
-  --victory-rgb: 72,187,120;
-  --defeat-rgb: 245,101,101;
   --font-body: 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Consolas', monospace;
-  --font-code: monospace;
-  --font-heading: var(--font-body);
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+  --font-code: var(--font-mono);
+  --font-heading: var(--font-mono);
   --backdrop: #000b;
   --dev-backdrop: rgba(0,0,0,0.75);
   --dev-hover: #1a1a1a;
   --overlay-shadow: 0 8px 32px rgba(0,0,0,0.7);
   --heading-glow: none;
   --page-texture: none;
+  /* The contact plot reads opaque #rrggbb inks for its backing pixels. */
+  --escort: #75dfdd;
+  --raider: #ffac68;
   --probe: #ffffff;
   --drifter: #000000;
-  --drifter-backing: rgba(220,220,220,0.55);
+  --drifter-backing: #b1c0c9;
   --explosion: #ffffff;
-  --wave-guide: #1c1c1c;
-  --instrument-ink-rgb: 255,255,255;
+  --wave-guide: rgba(255,255,255,0.14);
 }
 
 :root:where([data-theme]:not([data-theme="graphite"])) {
@@ -130,26 +120,18 @@
   --reveal-border: var(--border2);
   --reveal-bright: var(--accent);
   --meter-bg: var(--console-bg);
-  --stock-up: var(--success);
-  --stock-down: var(--danger);
   --combat-bg: var(--console-bg);
-  --artifact-cell: var(--panel2);
-  --artifact-completed: var(--btn-top);
-  --artifact-outline: var(--accent);
-  --artifact-current-text: var(--text);
-  --artifact-empty: var(--console-bg);
-  --artifact-filled: var(--btn-top);
+  --escort: var(--probe);
+  --raider: var(--drifter);
   --selected-bg: var(--btn-top);
   --selected-text: var(--text);
   --purchasable-bg: color-mix(in srgb, var(--success) 12%, var(--panel));
   --purchasable-text: var(--success);
-  --button-text: var(--text);
   --selected-border: var(--accent);
   --danger-menu: var(--danger);
   --score-bg: var(--console-bg);
   --score-border: var(--border);
   --score-text: var(--text);
-  --score-tie: var(--text-muted);
   --ink-rgb: var(--theme-ink-rgb);
   --inset-rgb: var(--theme-inset-rgb);
   --well-rgb: var(--theme-inset-rgb);
@@ -158,13 +140,9 @@
   --reveal-rgb: var(--accent-rgb);
   --saved-top-rgb: var(--success-rgb);
   --saved-bottom-rgb: var(--success-rgb);
-  --chart-label-rgb: var(--theme-ink-rgb);
-  --chart-shadow-rgb: var(--theme-inset-rgb);
   --slider-focus-rgb: var(--accent-rgb);
   --positive-rgb: var(--success-rgb);
   --negative-rgb: var(--danger-rgb);
-  --victory-rgb: var(--success-rgb);
-  --defeat-rgb: var(--danger-rgb);
   --font-mono: 'IBM Plex Mono', 'Consolas', monospace;
   --font-code: var(--font-mono);
   --dev-backdrop: var(--backdrop);
@@ -172,10 +150,8 @@
   --disabled-bg: var(--console-bg);
   --disabled-text: var(--text-muted);
   --disabled-border: var(--border2);
-  --wave-border: var(--border2);
-  --wave-guide: rgba(255,255,255,0.12);
-  --instrument-top: var(--wave-bg);
-  --instrument-bottom: var(--wave-bg);
+  --scope-ink: var(--text);
+  --scope-muted: var(--text-muted);
 }
 
 :root[data-theme="paper"] {
@@ -192,6 +168,8 @@
   --backdrop: rgba(37,33,25,0.48);
   --page-texture: linear-gradient(110deg, rgba(255,255,255,0.25), transparent 55%);
   --wave-bg: #222821;
+  --scope-ink: #eee9df;
+  --scope-muted: #bcb8ad;
   --combat-bg: #e8e2d5; --probe: #244e6e; --drifter: #9b3335;
   --drifter-backing: #fbf8ef; --explosion: #765819;
 }
@@ -242,7 +220,7 @@
 
 /* Apply personality without overriding density, panel order, or numeric sizing. */
 body { background-image: var(--page-texture); }
-.section-title, .artifact-map-title, .game-dialog h2 { font-family: var(--font-heading); }
+.section-title, .game-dialog h2 { font-family: var(--font-heading); }
 :root[data-theme]:not([data-theme="graphite"]) .section-title {
   color: var(--accent);
   text-shadow: var(--heading-glow);
@@ -261,16 +239,3 @@ body { background-image: var(--page-texture); }
 }
 .header-preference select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .header-preference select { min-width: 0; }
-
-/* Quantum instruments retain dark wells so their distinct particle colors stay
-   legible, including in Paper. Their chrome follows the surrounding theme. */
-.qchip-tile {
-  --ink-rgb: var(--instrument-ink-rgb);
-  --success-rgb: 80,160,80;
-  --negative-rgb: 192,80,80;
-}
-
-:root[data-theme]:not([data-theme="graphite"]) .sparkline-axis-label {
-  color: var(--text-muted);
-  text-shadow: none;
-}

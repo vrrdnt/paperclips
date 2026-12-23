@@ -164,6 +164,31 @@ describe('bounded offline simulation', () => {
 });
 
 describe('offline lifecycle', () => {
+  it('records the last whole tick when pausing after a one-second callback', () => {
+    const { runtime, elapse, saved, now } = harness();
+    runtime.initialize();
+    const start = now();
+    elapse(9); runtime.step();
+    elapse(1000); runtime.pause();
+    expect(saved().savedAt).toBe(start + 1000);
+    expect(saved().state.ticks).toBe(100);
+    elapse(1001); runtime.resume();
+    expect(runtime.state.ticks).toBe(201);
+    expect(saved().savedAt).toBe(now());
+  });
+
+  it('switches to the offline policy only beyond the interval from the last callback', () => {
+    const { runtime, elapse, saved } = harness();
+    runtime.initialize();
+    elapse(9); runtime.step();
+    elapse(1000); runtime.step();
+    expect(runtime.state.ticks).toBe(100);
+    expect(runtime.state.readouts.some(line => renderText(line).includes('Autonomous cycle'))).toBe(false);
+    elapse(1001); runtime.step();
+    expect(saved().state.ticks).toBe(201);
+    expect(runtime.state.readouts.filter(line => renderText(line).includes('Autonomous cycle'))).toHaveLength(1);
+  });
+
   it.each([[0, 0], [220, 5], [221, 10], [222, 15]])('caps only closed time after a running browser session: project %i', (project, minutes) => {
     const state = project ? unlocked(project) : makeInitialState(1234);
     const { runtime, create, elapse } = harness(state);
@@ -255,6 +280,21 @@ describe('offline lifecycle', () => {
     const ticks = saved().state.ticks;
     const reloaded = create(); reloaded.initialize(); drain(reloaded);
     expect(reloaded.state.ticks).toBe(ticks);
+  });
+
+  it('retains the pause time when a suspended reconciliation receives another save event', () => {
+    let clock = 0;
+    const { runtime, create, saved, elapse } = harness(unlocked(), MONTH, () => clock += 2);
+    runtime.initialize();
+    expect(runtime.offlineProgress).not.toBeNull();
+    runtime.pause();
+    const partial = saved();
+    elapse(1500);
+    runtime.save();
+    expect(saved().savedAt).toBe(partial.savedAt);
+    const reopened = create();
+    reopened.initialize(); drain(reopened);
+    expect(reopened.state.ticks).toBe(partial.state.ticks + 150);
   });
 
   it('saves only earned progress if closed partway through reconciliation', () => {

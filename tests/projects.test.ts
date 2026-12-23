@@ -1,12 +1,51 @@
 import { renderText } from '../src/i18n/core';
 import { describe, expect, it } from 'vitest';
 import { makeInitialState } from '../src/game/state';
-import { getActiveProjects, purchaseProject, updateProjects, PROJECT_BY_ID } from '../src/game/projects';
+import { ALL_PROJECTS, getActiveProjects, purchaseProject, updateProjects, PROJECT_BY_ID } from '../src/game/projects';
 import { clipClick } from '../src/game/actions';
 import { tick } from '../src/game/loop';
 import { loadFixture } from './fixtures';
 
 describe('project transactions', () => {
+  it('indexes each catalog entry exactly once and keeps selection in discovery order', () => {
+    expect(PROJECT_BY_ID.size).toBe(ALL_PROJECTS.length);
+    for (const project of ALL_PROJECTS) {
+      expect(PROJECT_BY_ID.get(project.id)).toBe(project);
+    }
+    const state = makeInitialState();
+    state.wire = 0;
+    state.activeProjectIds = ALL_PROJECTS.map(project => project.id).reverse();
+    expect(getActiveProjects(state)).toEqual(ALL_PROJECTS);
+  });
+
+  it.each([
+    { wire: 1 }, { unsoldClips: 1 }, { funds: 20 }, { bankroll: 20 },
+    { wireCost: 5 }, { humanFlag: 0 },
+  ])('retires Beg for More Wire immediately when the shortage ends with %o', change => {
+    const state = Object.assign(makeInitialState(), { wire: 0, funds: 5, projectsFlag: 1, wireCost: 20 });
+    updateProjects(state);
+    expect(state.activeProjectIds).toContain(2);
+    Object.assign(state, change);
+    const before = structuredClone(state);
+    expect(getActiveProjects(state).some(p => p.id === 2)).toBe(false);
+    expect(purchaseProject(state, 2)).toBe(false);
+    expect(state).toEqual(before);
+    updateProjects(state);
+    expect(state.activeProjectIds).not.toContain(2);
+  });
+  it('offers a single emergency spool again when the wire runs out again', () => {
+    const state = Object.assign(makeInitialState(), { wire: 0, projectsFlag: 1, trust: 3 });
+    updateProjects(state);
+    expect(purchaseProject(state, 2)).toBe(true);
+    expect(state.activeProjectIds).not.toContain(2);
+    expect(purchaseProject(state, 2)).toBe(false);
+    expect(state.trust).toBe(2);
+    state.wire = 0;
+    updateProjects(state);
+    expect(state.activeProjectIds).toContain(2);
+    expect(purchaseProject(state, 2)).toBe(true);
+    expect(state.trust).toBe(1);
+  });
   it('charges once for a one-time project even with repeated clicks', () => {
     const state = Object.assign(makeInitialState(), { projectsFlag: 1, clipmakerLevel: 1, operations: 750, standardOps: 750 });
     expect(purchaseProject(state, 1)).toBe(true);

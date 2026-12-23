@@ -1,10 +1,10 @@
 import type { GameState } from './state';
-import { A, activeArtifactMultiplier } from './artifacts';
-import { produceClips } from './production';
+import { autoClipperOutput, factoryDemand, megaClipperOutput, produceClips } from './production';
+import { syncProbeDesign } from './probes';
 import { updateProjects } from './projects';
 import { tickTournament } from './tournament';
 import { tickOps, tickTrust, tickCreativity, tickQuantum } from './systems/computing';
-import { buyWire, tickWirePrice, tickSales, tickRevenue } from './systems/business';
+import { buyWire, demandAtPrice, marketingAtLevel, tickWirePrice, tickSales, tickRevenue } from './systems/business';
 import { tickPower, acquireMatter, processMatter, exploreUniverse, encounterHazards, spawnFactories, spawnHarvesters, spawnWireDrones, spawnProbes, drift } from './systems/space';
 import { tickCombat, tickBattles } from './systems/combat';
 import { tickSwarm } from './systems/swarm';
@@ -52,11 +52,7 @@ export function tick(s: GameState): void {
   }
 
   // Factory production — no spaceFlag gate; gated only on dismantle<4
-  if (s.factoryLevel > 0 && s.dismantle < 4) {
-    const fbst = s.factoryBoost > 1 ? s.factoryBoost * s.factoryLevel : 1;
-    const artifactBoost = activeArtifactMultiplier(s, A.QUARK_GLUON_HEART);
-    produceClips(s, s.powMod * fbst * Math.floor(s.factoryLevel) * s.factoryRate * artifactBoost);
-  }
+  if (s.factoryLevel > 0 && s.dismantle < 4) produceClips(s, factoryDemand(s));
 
   // Space probe functions — only when spaceFlag==1
   if (s.spaceFlag) {
@@ -73,8 +69,8 @@ export function tick(s: GameState): void {
 
   // Auto-clipper production — dismantle<4 (original has no humanFlag gate here)
   if (s.dismantle < 4) {
-    const clipperRate = s.clipperBoost * activeArtifactMultiplier(s, A.WURTZITE_FANG) * (s.clipmakerLevel / 100);
-    const megaRate = s.megaClipperBoost * activeArtifactMultiplier(s, A.LONSDALEITE_CLAW) * (s.megaClipperLevel * 5);
+    const clipperRate = autoClipperOutput(s);
+    const megaRate = megaClipperOutput(s);
     if (s.humanFlag) {
       // Track display rate in human phase
       s.clipmakerRate = (clipperRate + megaRate) * 100;
@@ -85,10 +81,8 @@ export function tick(s: GameState): void {
 
   // Demand curve — humanFlag only
   if (s.humanFlag) {
-    s.marketing = Math.pow(1.1, s.marketingLvl - 1);
-    let demand = (0.8 / s.margin) * s.marketing * s.marketingEffectiveness * s.demandBoost;
-    demand = demand + (demand / 10) * s.prestigeU;
-    s.demand = demand;
+    s.marketing = marketingAtLevel(s.marketingLvl);
+    s.demand = demandAtPrice(s, s.marketing);
   }
 
   // AutoClipper availability flag
@@ -130,9 +124,5 @@ export function tick(s: GameState): void {
   tickInvestmentReport(s);
 
   // Update probe trust cost whenever in space phase
-  if (s.spaceFlag) {
-    s.probeTrustCost = Math.floor(Math.pow(s.probeTrust + 1, 1.47) * 500);
-    s.probeTrustUsed = s.probeSpeed + s.probeNav + s.probeRep + s.probeHaz
-                     + s.probeFac + s.probeHarv + s.probeWire + s.probeCombat;
-  }
+  if (s.spaceFlag) syncProbeDesign(s);
 }

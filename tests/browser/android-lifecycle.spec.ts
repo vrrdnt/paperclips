@@ -1,3 +1,5 @@
+import { openGame } from './openGame';
+import { startClock } from './startClock';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -15,7 +17,7 @@ async function visibility(page: Page, value: 'hidden' | 'visible') {
   }, value);
 }
 async function load(page: Page, project: number, mode: 'twa' | 'pwa' | 'browser', initiallyHidden = false) {
-  await page.clock.install({ time: epoch }); await page.clock.pauseAt(epoch);
+  await startClock(page, epoch);
   const fixture = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
   if (project) fixture.projectFlags[project] = 1;
   await page.addInitScript(({ fixture, mode, initiallyHidden }) => {
@@ -33,7 +35,7 @@ async function load(page: Page, project: number, mode: 'twa' | 'pwa' | 'browser'
     localStorage.setItem('upc_v2', JSON.stringify({ format: 'paperclips', version: 1,
       savedAt: Date.now() - (initiallyHidden ? 120000 : 0), state: fixture }));
   }, { fixture, mode, initiallyHidden });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 
@@ -52,6 +54,64 @@ for (const [project, minutes] of [[0, 0], [220, 5], [221, 10], [222, 15]]) {
     expect((await state(page)).ticks).toBe(before.ticks + minutes * 6000);
     await page.clock.runFor(50);
     expect((await state(page)).ticks).toBe(before.ticks + minutes * 6000 + 5);
+  });
+}
+
+test('hide, freeze and pagehide keep the preceding Android checkpoint recoverable', async ({ page }) => {
+  await load(page, 0, 'twa');
+  await page.clock.runFor(2500);
+  const previous = await page.evaluate(() => localStorage.getItem('upc_v2'));
+  await page.clock.runFor(500);
+  await visibility(page, 'hidden');
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('freeze'));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  const [primary, backup] = await page.evaluate(() =>
+    [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  expect(JSON.parse(primary!).state.ticks).toBe(JSON.parse(previous!).state.ticks + 50);
+  expect(backup === previous).toBe(true);
+});
+
+for (const blocked of [false, true]) {
+  test(`an Android app switch saves once and retries a failed checkpoint (blocked: ${blocked})`, async ({ page }) => {
+    await load(page, 0, 'twa');
+    const start = await state(page);
+    await page.clock.runFor(500);
+    const result = await page.evaluate(async blocked => {
+      const path = '/src/game/runtime.ts';
+      const { game } = await import(path);
+      const stringify = JSON.stringify;
+      const write = Storage.prototype.setItem;
+      let attempts = 0;
+      try {
+        Object.defineProperty(JSON, 'stringify', { value(value: { format?: string }, ...args: unknown[]) {
+          if (value?.format === 'paperclips') attempts++;
+          return Reflect.apply(stringify, JSON, [value, ...args]);
+        } });
+        Storage.prototype.setItem = function(key, value) {
+          if (blocked && key === 'upc_v2') throw new Error('Unavailable');
+          write.call(this, key, value);
+        };
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        const warned = !!game.saveWarning;
+        Storage.prototype.setItem = write;
+        const beforeFreeze = attempts;
+        document.dispatchEvent(new Event('freeze'));
+        window.dispatchEvent(new Event('pagehide'));
+        window.dispatchEvent(new Event('beforeunload'));
+        const saved = JSON.parse(localStorage.getItem('upc_v2')!);
+        return { warned, recovered: !game.saveWarning, beforeFreeze, attempts, ticks: saved.state.ticks };
+      } finally {
+        JSON.stringify = stringify;
+        Storage.prototype.setItem = write;
+      }
+    }, blocked);
+    expect(result.warned).toBe(blocked);
+    expect(result.recovered).toBe(true);
+    expect(result.ticks).toBe(start.ticks + 50);
+    expect(result.attempts).toBe(blocked ? result.beforeFreeze + 1 : 1);
   });
 }
 

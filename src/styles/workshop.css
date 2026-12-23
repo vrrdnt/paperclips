@@ -1,0 +1,216 @@
+.workshop, .machine-figure, .workshop-art {
+  --cut: #0e151b;
+  --shade: #374552;
+  --metal: #8497a4;
+  --edge: #d8e1e3;
+  --copper: #edaf70;
+}
+.workshop, .machine-figure {
+  display: grid;
+  place-items: center;
+  position: relative;
+  background-color: var(--panel2);
+  background-image: radial-gradient(circle, var(--border2) .7px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.workshop { overflow: hidden; grid-column: 2 / -1; grid-row: 1; align-self: stretch; }
+.workshop::before {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border: 1px solid var(--border2);
+  mask: conic-gradient(at 18px 18px, transparent 0 75%, black 75%) 0 0 / 50% 50% no-repeat,
+    conic-gradient(at 18px calc(100% - 18px), transparent 0 50%, black 50% 75%, transparent 75%) 0 100% / 50% 50% no-repeat,
+    conic-gradient(at calc(100% - 18px) calc(100% - 18px), transparent 0 25%, black 25% 50%, transparent 50%) 100% 100% / 50% 50% no-repeat;
+}
+.workshop > svg { overflow: visible; display: block; width: 88%; max-width: 620px; }
+/* Paper's ink colors are meant for light paper. The press has dark steel
+   under the enamel, indicators and number plates in every theme. */
+:root[data-theme="paper"] :is(.workshop, .machine-figure, .workshop-detail) > svg,
+:root[data-theme="paper"] .workshop-art {
+  --accent: #83bce8;
+  --success: #92dda6;
+  --danger: #fb8d77;
+}
+@media (min-width: 768px) {
+  .app-body:has(> .workshop) .col-left { grid-row: 1; }
+  .app-body:has(> .workshop) .research-columns { display: none; }
+  .has-section-tabs .workshop { aspect-ratio: 1.4; }
+}
+@media (max-width: 767px) {
+  .workshop { background-size: 12px 12px; }
+  .workshop > svg { width: 100%; height: clamp(120px, 20dvh, 180px); }
+  .workshop::before { inset: 8px; }
+}
+@media (max-width: 767px) and (min-height: 480px) {
+  /* At the foot of Production, give the 640 × 405 drawing the full
+     width between the phone gutters. Leave room for the controls above. */
+  .has-section-tabs .workshop > svg { height: clamp(192px, 60vw, 252px); }
+}
+
+/* The magnifier occupies a registration mark. Its hit area covers the
+   drawing while its focus ring stays small enough for landscape phones. */
+.workshop > svg, .workshop-open { grid-area: 1 / 1; }
+.workshop-open {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  place-self: start end;
+  width: 48px;
+  height: 48px;
+  background: none;
+  border: none;
+  cursor: zoom-in;
+  color: var(--text-dim);
+  touch-action: manipulation;
+}
+.workshop-open::after { content: ''; position: absolute; inset: 0; }
+.workshop-open:hover, .workshop-open:focus-visible { color: var(--accent); }
+.workshop-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+
+/* The early two-column sheet gets its height from Production. Center the
+   lenses in its spare margins, aligned with the reel at x = 178 / 640.
+   Keep the right edge clear for clips falling from the belt. */
+@media (min-width: 768px) and (max-width: 999px) {
+  .app-body > .workshop { container-type: size; }
+}
+.workshop:has(.workshop-details) > svg { width: 97%; z-index: 1; pointer-events: none; }
+.workshop-details {
+  --lens: min(31cqw, 19cqh);
+  --center: calc(25cqh - 12cqw);
+  --line-start: calc(var(--center) + var(--lens) / 2 + 6px);
+  display: contents;
+}
+.workshop-details::before, .workshop-details::after {
+  content: '';
+  position: absolute;
+  left: 28.5%;
+  pointer-events: none;
+  color: var(--chart-neutral);
+  opacity: .6;
+}
+.workshop-details::before {
+  inset-block: var(--line-start);
+  border-left: 1px dashed;
+  mask: linear-gradient(black 50%, transparent 50% calc(50% + 22cqw), black 0);
+}
+.workshop-details::after {
+  top: 50%;
+  width: 21.5cqw;
+  height: 22cqw;
+  border-bottom: 1px dashed;
+  border-right: 1px dashed;
+}
+.workshop-detail {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  top: var(--center);
+  left: calc(28.5cqw - var(--lens) / 2);
+  right: 21%;
+  translate: 0 -50%;
+  gap: 4cqw;
+  cursor: zoom-in;
+  touch-action: manipulation;
+  border: 0;
+  background: none;
+  text-align: start;
+  font: inherit;
+  color: var(--text);
+}
+.workshop-detail:last-child { top: calc(100% - var(--center)); }
+.workshop-detail > svg {
+  width: var(--lens);
+  flex: none;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  outline-offset: 4px;
+  outline: 1px solid var(--border);
+}
+.workshop-detail:is(:hover, :focus-visible) > svg { outline-color: var(--accent); }
+.workshop-detail:focus-visible { outline: 2px solid var(--focus); outline-offset: 9px; }
+.detail-caption, .detail-caption > span { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.detail-caption > span > span {
+  font: 12px var(--font-mono);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.detail-caption strong { font: 600 14px var(--font-mono); }
+.detail-caption .detail-action {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--accent);
+}
+.detail-action svg { flex: none; }
+
+.machine-dialog.game-dialog {
+  width: min(940px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+}
+.machine-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.machine-views {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(2px, 1vw - 1px, 6px);
+  margin-bottom: 12px;
+}
+.machine-views .btn {
+  padding: 6px 0;
+  min-height: var(--density-control-size, 40px);
+  overflow-wrap: anywhere;
+}
+:root .machine-views .btn[aria-pressed="true"] { box-shadow: inset 0 -3px var(--accent); }
+.game-dialog .machine-interior:focus-visible { outline-offset: -3px; }
+.clip-maker .manual-press { margin-top: 8px; }
+.machine-dialog .dialog-close { flex-shrink: 0; }
+.machine-dialog .manual-press { margin-bottom: 10px; }
+.machine-notes .btn { min-height: var(--density-control-size, 44px); overflow-wrap: anywhere; }
+.machine-interior {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(250px, 1fr);
+  align-items: start;
+  grid-auto-rows: max-content;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border2) var(--panel2);
+}
+.machine-figure { overflow: hidden; }
+.machine-figure > svg { overflow: visible; display: block; width: 100%; aspect-ratio: 1.42; }
+.machine-notes { min-width: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.machine-notes p { margin-top: 10px; }
+.machine-readings { padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+.machine-notes .stat-label, .machine-notes .stat-value { font-size: inherit; }
+.machine-fittings { margin-top: 12px; }
+.machine-fittings > div { padding: 7px 0; border-top: 1px solid var(--border); }
+.machine-fittings dt { color: var(--accent); }
+.machine-fittings dd { color: var(--text-dim); }
+@media (max-width: 799px) {
+  .machine-interior { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .machine-figure > svg { aspect-ratio: 1.55; max-height: 36dvh; }
+}
+@media (max-height: 500px) and (min-width: 530px) {
+  .machine-interior { grid-template-columns: minmax(0, 1fr) minmax(198px, 1fr); gap: 10px; }
+  .machine-dialog .dialog-heading, .machine-views { margin-bottom: 6px; }
+}
+@media (min-width: 800px), (min-width: 530px) and (max-height: 500px) {
+  .machine-figure { position: sticky; top: 0; }
+  .machine-figure > svg { max-height: max(120px, calc(var(--dialog-height) - var(--dialog-top) - 155px)); }
+}
+@media (forced-colors: active) {
+  .machine-views .btn[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -5px; }
+}

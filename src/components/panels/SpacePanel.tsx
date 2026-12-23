@@ -1,53 +1,48 @@
-import { tr } from '../../i18n';
+import { useGraphics } from '../../browser/display';
+import { cruiseSpeed } from '../fleet/cruise';
+import { OrbitChart } from '../ui/OrbitChart';
+import { WireMill } from '../ui/WireMill';
+import type { ProductionForecast } from '../../game/systems/space';
+import { tr, localizedExploration, localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { Globe, Rocket, Cable } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
-import {
-  makeProbe, makeHarvester, makeWireDrone,
-  harvesterReboot, wireDroneReboot,
-} from '../../game/actions';
-import { localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
-import { A, effectiveProbeAttr } from '../../game/artifacts';
+import { makeProbe } from '../../game/actions';
+import { EquipmentControls } from './EquipmentControls';
+import { PROBE_BASE_COST, canLaunchProbe, probeLevel } from '../../game/probes';
 
 interface Props { snap: DisplaySnapshot; }
 
-function droneBulkCost(baseLevel: number, qty: number): number {
-  let total = 0;
-  const level = Math.floor(baseLevel);
-  for (let i = 0; i < qty; i++) total += Math.pow(level + 1 + i, 2.25) * 1_000_000;
-  return total;
-}
-
-export function WireProductionPanel({ snap: s }: Props) {
+export function WireProductionPanel({ snap: s, line }: Props & { line: ProductionForecast | null }) {
   useLocale();
   const hideSpaceExploration = s.dismantle >= 1 && s.endTimer1 >= 150;
   const hideWireProduction = s.dismantle >= 2;
   const showUniverse  = s.spaceFlag === 1 && !hideSpaceExploration;
   const showRecoveredWire = s.spaceFlag === 1 && hideWireProduction;
-  const showHarvesters= !s.humanFlag && s.harvesterFlag === 1 && !hideWireProduction;
-  const showWireDrones= !s.humanFlag && s.wireDroneFlag === 1 && !hideWireProduction;
-  const showInfra     = showHarvesters || showWireDrones;
-  const effectiveSpeed = effectiveProbeAttr(s, s.probeSpeed, A.ABANDONED_HYPERBOLIC_SOLITON);
-  const effectiveExploration = effectiveProbeAttr(s, s.probeNav, A.CADASTRAL_MAP);
+  const showHarvesters = s.harvesterFlag === 1;
+  const showWireDrones = s.wireDroneFlag === 1;
+  const showMill = showHarvesters && showWireDrones && s.wireProductionFlag === 1 && s.factoryFlag === 1;
+  if (!line && !showRecoveredWire) return null;
+  const effectiveSpeed = probeLevel(s, 'probeSpeed');
+  const effectiveExploration = probeLevel(s, 'probeNav');
   const explorationIdle = showUniverse && s.probeCount >= 1 && (effectiveSpeed <= 0 || effectiveExploration <= 0);
-  const matterPipelineIdle = showInfra
-    && showUniverse
-    && (s.harvesterLevel > 0 || s.wireDroneLevel > 0)
-    && s.mps <= 0
-    && s.wpps <= 0
-    && s.availableMatter <= 0
-    && s.acquiredMatter <= 0;
-
-  if (!showInfra && !showRecoveredWire) return null;
+  const drones = s.harvesterLevel >= 1 || s.wireDroneLevel >= 1;
+  const noMatter = line && showUniverse && line.available <= 0 && s.acquiredMatter <= 0;
+  const note = !line || !drones ? null
+    : noMatter ? tr(explorationIdle ? 'spacePanel.matterIdleAssignProbeTrustToSpeedAnd' : 'spacePanel.matterIdleNoExploredMatterAvailable')
+    : !showUniverse && line.power <= 0 ? tr('wireMill.power')
+    : s.swarmFlag && s.sliderPos === 200 ? tr('wireMill.thinking') : null;
 
   return (
     <>
       {/* Wire Production: matter + wire resources, then drone counts/controls */}
-      {showInfra && (
-        <SectionCard title={tr("spacePanel.wireProduction")} icon={<Cable size={14} />}>
+      {line && (
+        <SectionCard titleKey="spacePanel.wireProduction" icon={<Cable size={14} />}>
+          {(showMill || drones) && <WireMill snap={s} line={line} complete={showMill} />}
           {showHarvesters && (
             <>
               <div className="stat-row">
@@ -58,31 +53,27 @@ export function WireProductionPanel({ snap: s }: Props) {
                 <span className="stat-label">{tr("spacePanel.matterUnused")}</span>
                 <span className="stat-value">{spellf(s.acquiredMatter)}</span>
               </div>
-              <div className="stat-row">
+              {!showMill && <div className="stat-row">
                 <span className="stat-label">{tr("spacePanel.matterSec")}</span>
-                <span className="stat-value">{spellf(s.mps)}</span>
-              </div>
+                <span className="stat-value">{spellf(line.harvest)}</span>
+              </div>}
             </>
           )}
           {showWireDrones && (
             <>
               <div className="stat-row">
                 <span className="stat-label">{tr("businessPanel.wire")}</span>
-                <span className="stat-value">{spellf(s.nanoWire)}</span>
+                <span className="stat-value">{spellf(s.wire)}</span>
               </div>
-              {s.wireProductionFlag === 1 && (
+              {!showMill && s.wireProductionFlag === 1 && (
                 <div className="stat-row">
                   <span className="stat-label">{tr("spacePanel.wireSec")}</span>
-                  <span className="stat-value">{spellf(s.wpps)}</span>
+                  <span className="stat-value">{spellf(line.winding)}</span>
                 </div>
               )}
             </>
           )}
-          {matterPipelineIdle && (
-            <div className="idle-note">
-              {explorationIdle ? tr("spacePanel.matterIdleAssignProbeTrustToSpeedAnd") : tr("spacePanel.matterIdleNoExploredMatterAvailable")}
-            </div>
-          )}
+          {note && <div className="idle-note">{note}</div>}
 
           <hr className="divider" />
 
@@ -93,33 +84,7 @@ export function WireProductionPanel({ snap: s }: Props) {
                 <span className="stat-label">{showUniverse ? tr("spacePanel.harvesterProbes") : tr("spacePanel.harvesterDrones")}</span>
                 <span className="stat-value">{showUniverse ? spellf(s.harvesterLevel) : formatWithCommas(s.harvesterLevel)}</span>
               </div>
-              {!showUniverse && (
-                <div className="drone-build-controls">
-                  <Btn className="drone-build-primary" holdRepeat onClick={() => { game.act(makeHarvester); }}
-                    disabled={s.unusedClips < s.harvesterCost}>
-                    <span>{tr("powerPanel.build")}</span>
-                    <span className="drone-build-cost">({spellf(s.harvesterCost)})</span>
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeHarvester, 10); }}
-                    disabled={s.unusedClips < droneBulkCost(s.harvesterLevel, 10)}>
-                    ×10
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeHarvester, 100); }}
-                    disabled={s.unusedClips < droneBulkCost(s.harvesterLevel, 100)}>
-                    ×100
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeHarvester, 1000); }}
-                    disabled={s.unusedClips < droneBulkCost(s.harvesterLevel, 1000)}>
-                    ×1000
-                  </Btn>
-                  {s.harvesterLevel > 0 && (
-                    <div className="drone-disassemble-row">
-                      <Btn variant="danger" onClick={() => { game.act(harvesterReboot); }}
-                        title={tr("spacePanel.clips", { harvesterBill: spellf(s.harvesterBill) })}>{tr("businessPanel.disassembleAll")}</Btn>
-                    </div>
-                  )}
-                </div>
-              )}
+              {!showUniverse && <EquipmentControls kind="harvester" snap={s} />}
             </>
           )}
 
@@ -130,40 +95,14 @@ export function WireProductionPanel({ snap: s }: Props) {
                 <span className="stat-label">{showUniverse ? tr("spacePanel.wireProbes") : tr("spacePanel.wireDrones")}</span>
                 <span className="stat-value">{showUniverse ? spellf(s.wireDroneLevel) : formatWithCommas(s.wireDroneLevel)}</span>
               </div>
-              {!showUniverse && (
-                <div className="drone-build-controls">
-                  <Btn className="drone-build-primary" holdRepeat onClick={() => { game.act(makeWireDrone); }}
-                    disabled={s.unusedClips < s.wireDroneCost}>
-                    <span>{tr("powerPanel.build")}</span>
-                    <span className="drone-build-cost">({spellf(s.wireDroneCost)})</span>
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeWireDrone, 10); }}
-                    disabled={s.unusedClips < droneBulkCost(s.wireDroneLevel, 10)}>
-                    ×10
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeWireDrone, 100); }}
-                    disabled={s.unusedClips < droneBulkCost(s.wireDroneLevel, 100)}>
-                    ×100
-                  </Btn>
-                  <Btn className="drone-batch-btn" holdRepeat onClick={() => { game.act(makeWireDrone, 1000); }}
-                    disabled={s.unusedClips < droneBulkCost(s.wireDroneLevel, 1000)}>
-                    ×1000
-                  </Btn>
-                  {s.wireDroneLevel > 0 && (
-                    <div className="drone-disassemble-row">
-                      <Btn variant="danger" onClick={() => { game.act(wireDroneReboot); }}
-                        title={tr("spacePanel.clips2", { wireDroneBill: spellf(s.wireDroneBill) })}>{tr("businessPanel.disassembleAll")}</Btn>
-                    </div>
-                  )}
-                </div>
-              )}
+              {!showUniverse && <EquipmentControls kind="wireDrone" snap={s} />}
             </>
           )}
         </SectionCard>
       )}
 
       {showRecoveredWire && (
-        <SectionCard title={tr("businessPanel.wire")} icon={<Cable size={14} />}>
+        <SectionCard titleKey="businessPanel.wire" icon={<Cable size={14} />}>
           <div className="stat-row">
             <span className="stat-label">{tr("spacePanel.recoveredWire")}</span>
             <span className="stat-value">{formatWithCommas(s.wire)}</span>
@@ -177,97 +116,102 @@ export function WireProductionPanel({ snap: s }: Props) {
 
 export function SpaceExplorationPanel({ snap: s }: Props) {
   useLocale();
-  const showUniverse = s.spaceFlag === 1 && !(s.dismantle >= 1 && s.endTimer1 >= 150);
+  const graphics = useGraphics();
+  if (!s.spaceFlag || (s.dismantle >= 1 && s.endTimer1 >= 150)) return null;
   const universeProgress = Number.isFinite(s.colonized)
     ? Math.max(0, Math.min(100, s.colonized))
     : 0;
-  const effectiveSpeed = effectiveProbeAttr(s, s.probeSpeed, A.ABANDONED_HYPERBOLIC_SOLITON);
-  const effectiveExploration = effectiveProbeAttr(s, s.probeNav, A.CADASTRAL_MAP);
-  const explorationIdle = showUniverse && s.probeCount >= 1 && (effectiveSpeed <= 0 || effectiveExploration <= 0);
-  if (!showUniverse) return null;
-  return (<>
-      {/* Space Exploration: probe fleet — only after the Space Exploration project */}
-      {showUniverse && (
-        <SectionCard title={tr("spacePanel.spaceExploration")} icon={<Globe size={14} />}>
-          <div className="stat-row">
-            <span className="stat-label">{tr("spacePanel.universeExplored")}</span>
-            <span className="stat-value">{s.colonized.toFixed(12)}%</span>
-          </div>
-          <div
-            className="universe-progress"
-            role="progressbar"
-            aria-label={tr("spacePanel.universeExplored")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={universeProgress}
-            aria-valuetext={`${s.colonized.toFixed(12)}%`}
-          >
-            <div className="universe-progress-nebula" aria-hidden="true" />
-            <div className="universe-progress-stars" aria-hidden="true" />
-            <div className="universe-progress-galaxy galaxy-a" aria-hidden="true" />
-            <div className="universe-progress-galaxy galaxy-b" aria-hidden="true" />
-            <div className="universe-progress-planet planet-a" aria-hidden="true" />
-            <div className="universe-progress-planet planet-b" aria-hidden="true" />
-            <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
-            <div className="universe-progress-marker" style={{ left: `${universeProgress}%` }} />
-          </div>
-          {explorationIdle && (
-            <div className="idle-note">{tr("spacePanel.explorationIdleSpeedAndExplorationAreRequired")}</div>
-          )}
-
-          <div style={{ marginTop: 8 }}>
-            <Btn variant="primary" full holdRepeat
-              onClick={() => { game.act(makeProbe); }}
-              disabled={s.unusedClips <= Math.pow(10, 17)}>
-              <Rocket size={13} />{tr("spacePanel.launchProbe")}{spellf(Math.pow(10, 17))}{tr("spacePanel.clips3")}</Btn>
-          </div>
-
-          <hr className="divider" />
-
-          <div className="stat-row">
-            <span className="stat-label">{tr("spacePanel.launched")}</span>
-            <span className="stat-value">{spellf(s.probesLaunched)}</span>
-          </div>
-          <div className="stat-row">
-            <span className="stat-label">{tr("spacePanel.descendents")}</span>
-            <span className="stat-value">{spellf(s.probesBorn)}</span>
-          </div>
-          {s.probesLostHazards >= 1 && (
-            <div className="stat-row">
-              <span className="stat-label">{tr("spacePanel.lostToHazards")}</span>
-              <span className="stat-value">{spellf(s.probesLostHazards)}</span>
-            </div>
-          )}
-          {s.probesLostDrift >= 1 && (
-            <div className="stat-row">
-              <span className="stat-label">{tr("spacePanel.lostToValueDrift")}</span>
-              <span className="stat-value">{spellf(s.probesLostDrift)}</span>
-            </div>
-          )}
-          {s.probesLostCombat >= 1 && (
-            <div className="stat-row">
-              <span className="stat-label">{tr("spacePanel.lostToCombat")}</span>
-              <span className="stat-value">{spellf(s.probesLostCombat)}</span>
-            </div>
-          )}
-          <div className="stat-row">
-            <span className="stat-label">{tr("spacePanel.total")}</span>
-            <span className="stat-value">{spellf(s.probeCount)}</span>
-          </div>
-
-          {s.drifterCount >= 1 && (
-            <div className="stat-row">
-              <span className="stat-label">{tr("combatPanel.drifters")}</span>
-              <span className="stat-value">{spellf(s.drifterCount)}</span>
-            </div>
-          )}
-          {s.driftersKilled >= 1 && (
-            <div className="stat-row">
-              <span className="stat-label">{tr("spacePanel.driftersKilled")}</span>
-              <span className="stat-value">{spellf(s.driftersKilled)}</span>
-            </div>
-          )}
-        </SectionCard>
+  const effectiveSpeed = probeLevel(s, 'probeSpeed');
+  const effectiveExploration = probeLevel(s, 'probeNav');
+  const explorationIdle = s.probeCount >= 1 && (effectiveSpeed <= 0 || effectiveExploration <= 0);
+  const reading = localizedExploration(universeProgress);
+  const speed = cruiseSpeed(s.probeCount, effectiveSpeed, effectiveExploration, universeProgress);
+  const velocity = formatWithCommas(speed, !speed || speed >= 100 ? 0 : speed >= 1 ? 2 : 4);
+  return (
+    <SectionCard titleKey="spacePanel.spaceExploration" icon={<Globe size={14} />}>
+      <div className="stat-row">
+        <span className="stat-label">{tr("spacePanel.universeExplored")}</span>
+        <span className="stat-value" data-small-survey={universeProgress > 0 && universeProgress < .0001 ? true : undefined}>
+          {reading}
+        </span>
+      </div>
+      <div
+        className="universe-progress" data-complete={universeProgress === 100 || undefined}
+        role="progressbar"
+        aria-label={tr("spacePanel.universeExplored")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={universeProgress}
+        aria-valuetext={reading}
+      >
+        {graphics && <OrbitChart percent={universeProgress} speed={speed} snap={s} />}
+        <div className="universe-progress-track">
+          <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
+        </div>
+      </div>
+      <div className="stat-row cruise-speed" title={tr('spacePanel.speedHint')}>
+        <span className="stat-label">{tr('spacePanel.speed')}</span>
+        <span className="stat-value" role="group" aria-label={tr('spacePanel.lightSpeed', { velocity })}>
+          {velocity} <i aria-hidden="true">c</i>
+        </span>
+      </div>
+      {explorationIdle && (
+        <div className="idle-note">{tr("spacePanel.explorationIdleSpeedAndExplorationAreRequired")}</div>
       )}
-  </>);
+
+      <ActionGroup style={{ marginTop: 8 }} aria-label={tr('spacePanel.launched')} aria-description={spellf(s.probesLaunched)}>
+        <Btn variant="primary" full holdRepeat
+          onClick={() => { game.act(makeProbe); }}
+          disabled={!canLaunchProbe(s)}>
+          <Rocket size={13} /><span className="launch-label">{tr("spacePanel.launchProbe", { cost: spellf(PROBE_BASE_COST) })}</span>
+        </Btn>
+      </ActionGroup>
+
+      <hr className="divider" />
+
+      <div className="stat-row">
+        <span className="stat-label">{tr("spacePanel.launched")}</span>
+        <span className="stat-value">{spellf(s.probesLaunched)}</span>
+      </div>
+      <div className="stat-row">
+        <span className="stat-label">{tr("spacePanel.descendents")}</span>
+        <span className="stat-value">{spellf(s.probesBorn)}</span>
+      </div>
+      {s.probesLostHazards >= 1 && (
+        <div className="stat-row">
+          <span className="stat-label">{tr("spacePanel.lostToHazards")}</span>
+          <span className="stat-value">{spellf(s.probesLostHazards)}</span>
+        </div>
+      )}
+      {s.probesLostDrift >= 1 && (
+        <div className="stat-row">
+          <span className="stat-label">{tr("spacePanel.lostToValueDrift")}</span>
+          <span className="stat-value">{spellf(s.probesLostDrift)}</span>
+        </div>
+      )}
+      {s.probesLostCombat >= 1 && (
+        <div className="stat-row">
+          <span className="stat-label">{tr("spacePanel.lostToCombat")}</span>
+          <span className="stat-value">{spellf(s.probesLostCombat)}</span>
+        </div>
+      )}
+      <div className="stat-row">
+        <span className="stat-label">{tr("spacePanel.total")}</span>
+        <span className="stat-value">{spellf(s.probeCount)}</span>
+      </div>
+
+      {s.drifterCount >= 1 && (
+        <div className="stat-row">
+          <span className="stat-label">{tr("combatPanel.drifters")}</span>
+          <span className="stat-value">{spellf(s.drifterCount)}</span>
+        </div>
+      )}
+      {s.driftersKilled >= 1 && (
+        <div className="stat-row">
+          <span className="stat-label">{tr("spacePanel.driftersKilled")}</span>
+          <span className="stat-value">{spellf(s.driftersKilled)}</span>
+        </div>
+      )}
+    </SectionCard>
+  );
 }

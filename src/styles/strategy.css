@@ -1,0 +1,122 @@
+/* ── Tournament / strategy ──────────────────────────────────────── */
+.col.strategy-board {
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.strategy-intro { font-size: var(--mobile-label-size, 11px); }
+.strategy-queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-dim);
+  font-size: var(--mobile-label-size, 12px);
+}
+.strategy-queue .strat-select { flex: 1 1 135px; min-width: 0; }
+.row.strategy-actions { flex-wrap: nowrap; }
+.strategy-actions .btn { min-width: 0; }
+.strategy-actions .btn + .btn { flex: none; max-width: 40%; }
+.tournament-progress, .tournament-result {
+  margin-top: 2px;
+  font-size: var(--mobile-label-size, 12px);
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+.tournament-entry, .tournament-result strong { font-weight: 600; color: var(--text); }
+.tournament-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: space-between;
+}
+.tournament-result span { color: var(--accent); }
+/* A cut for each matchup. The round label carries the same information. */
+.tournament-ticks {
+  position: relative;
+  height: 6px;
+  margin: 5px 0;
+  background-color: var(--border2);
+}
+.tournament-ticks > div { height: 100%; background: var(--accent); }
+.tournament-ticks::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to right, transparent calc(100% - 1px), var(--panel) 0);
+  background-size: inherit;
+}
+.payoff-grid-scroll { max-width: 100%; overflow-x: auto; }
+.payoff-grid-scroll:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+.payoff-grid {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--mobile-label-size, 12px);
+}
+.payoff-grid th, .payoff-legend {
+  padding: 2px;
+  font-weight: 400;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  text-align: center;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.payoff-legend { text-transform: none; white-space: nowrap; color: var(--text-muted); }
+/* Let complete words determine the row-label width before sharing score space. */
+.payoff-grid tbody th { width: 1%; text-align: end; }
+.payoff-grid tbody td {
+  width: 50%;
+  padding: 6px 2px;
+  border: 1px solid var(--score-border);
+  border-radius: 2px;
+  background: var(--score-bg);
+  text-align: center;
+  font-size: 14px;
+  color: var(--score-text);
+}
+.payoff-pair { display: inline-flex; align-items: center; gap: 3px; }
+.payoff-pair strong { color: var(--text); }
+.payoff-divider { color: var(--text-muted); }
+.payoff-grid td[data-highlighted] {
+  border-color: var(--accent);
+  background: var(--btn-active-top);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .payoff-grid td { transition: background .04s; }
+}
+
+.tournament-standings {
+  list-style: none;
+  font-size: var(--mobile-label-size, 12px);
+  color: var(--text-dim);
+}
+.tournament-standings li {
+  display: grid;
+  /* Scores use a wider face than the labels. Leave space for "1,600". */
+  grid-template-columns: 1.5ch minmax(0, 1fr) minmax(0, 24%) 3.4em;
+  align-items: center;
+  column-gap: 6px;
+  padding: 3px 4px;
+  border-block-start: 1px solid var(--border);
+}
+.tournament-rank { color: var(--text-muted); }
+.tournament-name { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.tournament-rule { height: 4px; background: var(--panel2); }
+.tournament-rule > span { display: block; height: 100%; background: var(--chart-neutral); }
+.tournament-points { text-align: end; font-family: var(--font-mono); }
+.tournament-standings [data-played] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--panel2);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.tournament-mark {
+  color: var(--accent);
+  font-weight: 400;
+}
+[data-played] .tournament-rule { background: var(--border); }
+[data-played] .tournament-rule > span { background: var(--accent); }

@@ -1,3 +1,6 @@
+import { autonomousMinutes } from '../../src/game/autonomy';
+import { openGame } from './openGame';
+import { startClock } from './startClock';
 import { renderText } from '../../src/i18n/core';
 import type { LocalizedText } from '../../src/i18n/message';
 import { test, expect, type Page } from '@playwright/test';
@@ -20,13 +23,13 @@ async function visibility(page: Page, value: 'hidden' | 'visible') {
 for (const width of [320, 390, 1280]) {
   test(`Android app purchases autonomy and reports a capped return at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.clock.install({ time: epoch }); await page.clock.pauseAt(epoch);
+    await startClock(page, epoch);
     const state = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
     await page.addInitScript(state => {
       Object.defineProperty(document, 'referrer', { value: 'android-app://ps.papercli.app/' });
       if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(state));
     }, state);
-    await page.goto('/');
+    await openGame(page);
     if (width < 768) await page.getByRole('tab', { name: 'Projects', exact: true }).click();
     await page.getByRole('button', { name: /^Autonomous Routines / }).click();
     expect((await live(page)).projectFlags[220]).toBe(1);
@@ -45,14 +48,36 @@ for (const width of [320, 390, 1280]) {
     if (width < 768) await expect(page.getByRole('tab', { name: 'Projects', exact: true })).toHaveAttribute('aria-selected', 'true');
     if (width === 390) await expect(page).toHaveScreenshot('autonomous-return-390.png', { animations: 'disabled' });
     await page.getByRole('button', { name: 'More actions' }).click();
-    await expect(page.getByRole('note')).toHaveText('Open browser tabs continue running. Closed sessions and backgrounded Android apps get up to 5 minutes of offline automation. Unused time is discarded.');
+    expect(autonomousMinutes(after)).toBe(5);
+    const menu = page.getByRole('group', { name: 'More actions' });
+    const credits = menu.getByRole('note');
+    await expect(page.locator('footer')).toHaveCount(0);
+    await expect(menu.locator('.theme-setting + .header-credits')).toHaveCount(1);
+    await expect(credits).toContainText('Based on Universal Paperclips by Frank Lantz & NYU Game Center.');
+    await expect(credits).toContainText('non-commercial fan reskin');
+    await expect(menu).not.toContainText('Open browser tabs');
+    for (const [name, href] of [
+      ['Universal Paperclips', 'https://www.decisionproblem.com/paperclips/'],
+      ['vrrdnt/paperclips', 'https://github.com/vrrdnt/paperclips'],
+      ['Privacy Policy', '/privacy.html'],
+    ]) {
+      const link = credits.getByRole('link', { name });
+      await expect(link).toHaveAttribute('href', href);
+      if (href.startsWith('https:')) await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      await link.focus();
+      await expect(link).toBeInViewport();
+    }
+    expect(await menu.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Full history' }).click();
     await expect(page.getByRole('dialog')).toContainText('Autonomous cycle complete.');
     await page.keyboard.press('Escape');
     await page.reload();
-    expect((await live(page)).ticks).toBe(after.ticks);
-    expect((await live(page)).projectFlags[220]).toBe(1);
+    // The document can finish loading before React initializes the saved runtime.
+    await expect(page.locator('.app-body')).toBeVisible();
+    const restored = await live(page);
+    expect(restored.ticks).toBe(after.ticks);
+    expect(restored.projectFlags[220]).toBe(1);
   });
 }
 
@@ -69,7 +94,7 @@ test('a combat return yields between batches and protects controls until finishe
     localStorage.setItem('upc_v2', JSON.stringify({ format: 'paperclips', version: 1,
       savedAt: Date.now() - 30 * 86400000, state }));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('progressbar', { name: 'Reconciling autonomous activity' })).toBeVisible();
   await expect(page.locator('[inert]')).toHaveCount(1);
   await expect(page.locator('.autonomous-status')).toHaveScreenshot('autonomous-reconciliation-390.png', {
@@ -100,13 +125,14 @@ test('swarm and space upgrades appear in sequence and explain the new horizon', 
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(state));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: /^Persistent Directives / })).toHaveCount(0);
   await page.getByRole('button', { name: /^Distributed Scheduling / }).click();
   await page.getByRole('button', { name: /^Persistent Directives / }).click();
   const after = await live(page);
   expect(after.projectFlags[221]).toBe(1); expect(after.projectFlags[222]).toBe(1);
   expect(after.operations).toBe(50000); expect(after.yomi).toBe(0);
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await expect(page.getByRole('note')).toContainText('up to 15 minutes');
+  expect(autonomousMinutes(after)).toBe(15);
+  await page.getByRole('button', { name: 'Full history' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Execution horizon: 15 minutes.');
 });

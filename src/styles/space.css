@@ -1,0 +1,311 @@
+/* ── Terrestrial power grid ────────────────────────────────────── */
+.power-grid, .wire-mill, .drone-yard {
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--chart-bg);
+  color: var(--chart-neutral);
+}
+.power-grid svg, .drone-line {
+  display: block;
+  width: 100%;
+  background-image: radial-gradient(circle, var(--border) .6px, transparent .9px);
+  background-size: 12px 12px;
+  background-position: center;
+}
+.power-grid .stat-row { margin: 0 8px 3px; }
+.power-grid .stat-value { font-family: var(--font-mono); }
+
+.wire-open {
+  display: block; width: 100%; cursor: zoom-in; color: inherit; background: none;
+  padding: 0; border: 0; border-radius: 3px; touch-action: manipulation;
+}
+/* Leave the full touch target between the fixed bars on a rotated phone. */
+.wire-open .drone-line, .probe-inspect .probe-print {
+  max-height: max(96px, calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+.wire-open:is(:focus-visible, :hover) { outline: 1px solid var(--accent); outline-offset: -2px; }
+.wire-open:focus-visible { outline: 2px solid var(--focus); }
+/* On rotation, WebKit can size the drawing before accounting for the
+   vertical scrollbar. Reserve its width even when the whole dialog fits. */
+:is(.wire-inspection, .probe-inspector) .machine-interior {
+  overflow-y: scroll;
+  /* Put the track in the dialog padding. Overlay scrollbars then keep
+     the full drawing aligned with the controls. */
+  margin-inline-end: -6px;
+  padding-inline-end: 6px;
+  scrollbar-color: var(--border2) transparent;
+}
+:is(.wire-inspection, .probe-inspector) .machine-interior::-webkit-scrollbar-track { background: transparent; }
+.wire-view { min-width: 0; color: var(--chart-neutral); }
+.wire-view .drone-line {
+  max-height: 40dvh; border: 1px solid var(--border); background-color: var(--chart-bg);
+  border-radius: 4px; overflow: hidden;
+}
+.wire-view p { color: var(--text); font-size: 14px; margin: 10px 0 0; line-height: 1.45; }
+.wire-inspection h3 { color: var(--text-dim); font-size: 13px; font-weight: 500; margin: 10px 0 4px; }
+.wire-inspection h3:first-child { margin-top: 0; }
+.wire-inspection .stat-value, .factory-supply [role="meter"] {
+  margin: 0; font: 14px var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.factory-supply { padding-block: 8px; border-bottom: 1px solid var(--border2); }
+.factory-supply [role="meter"] { color: var(--accent); }
+.factory-supply[data-supplied="full"] [role="meter"] { color: var(--success); }
+.factory-scale {
+  position: relative; height: 7px; margin-block: 4px 6px; border-radius: 1px;
+  background: var(--chart-bg); overflow: hidden;
+}
+.factory-scale > div { height: 100%; background: var(--accent); }
+.factory-supply[data-supplied="full"] .factory-scale > div { background: var(--success); }
+.factory-scale::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(to right, transparent 0 calc(10% - 2px), var(--panel) calc(10% - 2px) 10%);
+}
+.factory-supply p { margin: 0; line-height: 1.35; }
+@media (max-height: 600px) {
+  .wire-inspection .machine-interior { gap: 8px; }
+  .wire-inspection .machine-readings { padding-bottom: 4px; }
+  .wire-inspection .stat-row { padding-block: 1px; }
+  .wire-inspection .factory-supply { padding-block: 5px; }
+  .wire-inspection h3 { margin: 6px 0 2px; }
+  .wire-view p { margin-top: 6px; }
+}
+.drone-line[data-line="orbit"] {
+  background-image: none;
+  --strand: #8cdaff;
+}
+.orbit-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--mobile-label-size, 12px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.orbit-counts > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; padding-inline: 4px; }
+.orbit-counts > div + div { border-inline-start: 1px solid var(--border); }
+.orbit-counts [data-selected] { color: var(--accent); }
+.orbit-counts b { font: 600 1.08em var(--font-mono); color: var(--text); }
+.drone-line[data-line="surface"] {
+  background-image: radial-gradient(circle, var(--border2) .65px, transparent .95px);
+  background-size: 14px 14px;
+}
+.drone-line {
+  --ore-glint: color-mix(in srgb, var(--accent) 55%, white);
+  --ore-shade: color-mix(in srgb, var(--accent) 64%, var(--cut));
+}
+.workshop-art {
+  background-color: var(--panel2);
+}
+.wire-mill dt b {
+  display: block;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 1px;
+}
+
+/* Keep the three readings under the machines that produce them. */
+.wire-mill dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 2px 0 5px;
+  color: var(--text-dim);
+  font-size: var(--mobile-label-size, 12px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wire-mill dl > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; padding: 0 3px; }
+.wire-mill dl > div + div { border-inline-start: 1px solid var(--border); }
+.wire-mill dd {
+  color: var(--text);
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.wire-mill [data-supplied="full"] dd { color: var(--success); }
+.wire-mill [data-supplied="partial"] dd { color: var(--accent); }
+
+/* ── Space / probe sliders ──────────────────────────────────────── */
+.probe-inspect, .probe-pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--chart-neutral);
+  background: var(--chart-bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  cursor: zoom-in;
+  touch-action: manipulation;
+}
+.probe-inspect { margin-bottom: 8px; }
+.probe-inspect:hover { border-color: var(--accent); }
+.probe-pick { cursor: pointer; }
+.probe-print, .flight-scene, .swarm-relay {
+  --craft-ink: var(--chart-bg);
+  --craft-shadow: var(--border2);
+  --craft-metal: var(--chart-neutral);
+  --craft-plate: var(--text);
+}
+.probe-print {
+  display: block;
+  width: 100%;
+  background-image: radial-gradient(circle, var(--border) .6px, transparent .9px);
+  background-size: 12px 12px;
+  background-position: center;
+}
+:root[data-theme="paper"] :is(.probe-print, .flight-scene, .swarm-relay) {
+  --craft-ink: #272d32;
+  --craft-shadow: #64757e;
+  --craft-metal: #acbac1;
+  --craft-plate: #fffdf6;
+}
+.probe-inspector .probe-grid { font-size: inherit; margin-block: 12px 6px; }
+.probe-inspector .probe-grid .btn { width: 44px; height: 44px; font-size: 20px; }
+.probe-inspector select {
+  color: var(--text);
+  background-color: var(--console-bg);
+  font: inherit;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+.probe-inspector [role="status"] { margin-top: 10px; border-top: 1px solid var(--border2); }
+@media (min-width: 800px), (min-width: 530px) and (max-height: 500px) {
+  .probe-pick { position: sticky; top: 0; }
+  .probe-pick .probe-print { max-height: max(120px, calc(var(--dialog-height) - var(--dialog-top) - 125px)); }
+}
+
+.probe-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(2ch, auto) auto auto;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+}
+.probe-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: inherit;
+  grid-template-columns: subgrid;
+  column-gap: inherit;
+  align-items: center;
+}
+
+.probe-label { color: var(--text-dim); overflow-wrap: anywhere; }
+.probe-label .progress-bar { margin: 3px 0 0; }
+.probe-val { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.probe-bonus { color: var(--success); }
+.probe-bonus + .probe-grid { margin-top: 6px; }
+/* Larger touch and comfort targets come from the shared button minimums. */
+.probe-grid .btn { width: 30px; height: 30px; padding: 0; font-size: 16px; }
+
+/* Reserve a full row before additional survey digits can move the trust
+   controls under a held pointer. */
+.stat-row > [data-small-survey] { flex-basis: 100%; }
+
+.universe-progress {
+  position: relative;
+  margin: 6px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  color: var(--text-dim);
+  background: var(--console-bg);
+}
+
+.universe-progress svg { width: 100%; display: block; }
+.launch-label { text-wrap: balance; }
+.universe-progress-track {
+  position: relative;
+  height: 6px;
+  background: var(--border);
+}
+.universe-progress-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to left, var(--console-bg) 0 1px, transparent 1px 10%);
+}
+.universe-progress-fill { height: 100%; background: var(--accent); }
+.universe-progress[data-complete] .universe-progress-fill { background: var(--success); }
+
+/* ── Fleet receiver and battle report ─────────────────────────── */
+.combat-canvas, .listening-post {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--combat-bg);
+}
+.listening-post { background: var(--console-bg); color: var(--chart-neutral); }
+.combat-display { position: relative; }
+.combat-glass {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  pointer-events: none;
+  color: var(--chart-neutral);
+}
+
+.battle-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text);
+}
+.battle-outcome { font-weight: 600; }
+.battle-outcome.victory { color: var(--success); }
+.battle-outcome.defeat { color: var(--danger); }
+.battle-report-grid {
+  display: grid;
+  /* Leave the keys and names together when a long value needs two lines. */
+  grid-template-columns: minmax(min(16ch, 50%), 1fr) minmax(0, max-content);
+  gap: 4px 8px;
+  align-items: baseline;
+  margin-top: 8px;
+}
+.battle-report-grid .stat-value { text-align: end; text-wrap: balance; }
+.battle-report-grid :is(.stat-label, .stat-value) { overflow-wrap: anywhere; }
+.battle-strength {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 5px;
+}
+.battle-strength span { background: var(--border); }
+.battle-strength i {
+  display: block;
+  height: 5px;
+  background: var(--escort);
+  mask-image: repeating-linear-gradient(90deg, black 0 calc(5% - 1px), transparent calc(5% - 1px) 5%);
+}
+.battle-strength span + span i { margin-inline-start: auto; background: var(--raider); }
+.ship-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 7px;
+  background: var(--escort);
+}
+.ship-key.probe {
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%,
+    60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+}
+.ship-key.drifter {
+  background: var(--raider);
+  transform: scale(.82) rotate(45deg);
+  box-shadow: inset 0 0 0 1px var(--drifter-backing);
+}

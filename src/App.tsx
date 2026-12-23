@@ -1,19 +1,29 @@
 import { tr } from './i18n';
 import { useLocale } from './i18n/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameRuntime } from './hooks/useGameRuntime';
 import { useGameStore } from './store/useGameStore';
 import { GameHeader } from './components/GameHeader';
 import { GameLayout } from './components/GameLayout';
+import { AutonomousOverlay } from './components/AutonomousOverlay';
 import { DevMenu } from './components/DevMenu';
 import { AdminMenu } from './components/AdminMenu';
 
 export default function App() {
   useLocale();
-  const { revision: gameRevision, offlineProgress } = useGameRuntime();
+  const { revision: gameRevision, reconciling } = useGameRuntime();
   const snap = useGameStore(st => st.snap);
   const [showHypnoTransition, setShowHypnoTransition] = useState(false);
   const previous = useRef({ revision: gameRevision, humanFlag: snap?.humanFlag });
+
+  // A replacement also removes the control that opened the old dialog.
+  // Restore a keyboard starting point without focusing anything on startup.
+  useLayoutEffect(() => {
+    if (previous.current.revision && previous.current.revision !== gameRevision &&
+        document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('[data-header-actions]')?.focus({ preventScroll: true });
+    }
+  }, [gameRevision]);
 
   useEffect(() => {
     const old = previous.current;
@@ -33,51 +43,22 @@ export default function App() {
 
   return (
     <>
-      <div {...(offlineProgress !== null ? { inert: '' } : {})}>
+      <div {...(reconciling ? { inert: '' } : {})}>
         {import.meta.env.DEV && <DevMenu />}
         {import.meta.env.DEV && <AdminMenu />}
         <GameHeader key={`header-${gameRevision}`} snap={snap} />
-        <GameLayout key={`layout-${gameRevision}`} snap={snap} />
+        <GameLayout key={`layout-${gameRevision}`} snap={snap} reconciling={reconciling} />
       </div>
-      {offlineProgress !== null && (
-        <div className="autonomous-overlay">
-          <div className="autonomous-status" role="status" aria-live="polite">
-            <strong>{tr("app.restoringCentralCoordination")}</strong>
-            <p>{tr("app.reconcilingAutonomousActivity")}</p>
-            <progress aria-label={tr("app.reconcilingAutonomousActivity2")} value={offlineProgress} max={1} />
-          </div>
-        </div>
-      )}
+      {reconciling && <AutonomousOverlay />}
 
-      {/* HypnoDrone phase transition overlay */}
       {showHypnoTransition && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 300,
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          pointerEvents: 'none',
-          animation: 'hypno-overlay 3.5s ease-in-out forwards',
-          background: 'rgba(0,0,0,0.88)',
-        }}>
-          {/* Initial white flash */}
-          <div style={{
-            position: 'absolute', inset: 0,
-            background: 'rgba(255,255,255,0.5)',
-            animation: 'hypno-flash 3.5s ease-out forwards',
-          }} />
-          <div style={{
-            position: 'relative', textAlign: 'center',
-            animation: 'hypno-text 3.5s ease-in-out forwards',
-          }}>
-            <div style={{
-              fontSize: 22, fontWeight: 700, letterSpacing: '0.12em',
-              color: '#e0e0e0', textTransform: 'uppercase', marginBottom: 10,
-            }}>{tr("app.hypnodronesReleased")}</div>
-            <div style={{ fontSize: 13, color: '#888', letterSpacing: '0.04em' }}>{tr("app.allResourcesNowAvailableForClipProduction")}</div>
+        <div className="phase-transition" role="status">
+          <div>
+            <strong>{tr('app.hypnodronesReleased')}</strong>
+            {tr('app.allResourcesNowAvailableForClipProduction')}
           </div>
         </div>
       )}
-
     </>
   );
 }

@@ -2,9 +2,18 @@
 
 Translations for the existing game live in `src/i18n/locales/`. English (`en.json`)
 is the source catalog and fallback. A contributor can add one JSON file without
-editing gameplay or React components. Only English ships at present; the Chinese
-translation in CLOT-LIU's fork has not been imported. Its author can contribute it
-through a pull request against this catalog structure.
+editing gameplay or React components.
+
+Simplified Chinese (`zh-Hans`, 简体中文) adapts
+[CLOT-LIU’s translation](https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146)
+and its four-digit number groups. The 2.0 catalog adds translations for newer
+features, including save recovery, accessibility settings and workshop views.
+Only the language preference changes when a player switches languages.
+The browser title and description follow the selection. Both privacy pages
+work offline and link to each other. When editing the policy, keep
+`public/privacy.html` and `public/privacy.zh-Hans.html` in sync.
+The [localized manifest names](https://www.w3.org/TR/appmanifest/)
+share the same launch URL and scope.
 
 ## Add a language
 
@@ -87,8 +96,9 @@ and `many`. The source phrase must have `{count}` and callers must supply a nume
 `count`. The language's `Intl.PluralRules` selects a form. English fallback text
 uses English plural rules even when the selected language has different rules.
 
-English numbers keep the game's existing notation and rounding. Other languages
-use native grouping and compact units, with scientific notation from `1e15` for
+English numbers keep the game's existing notation and rounding. Simplified Chinese
+uses groups of four digits from 万 through 大数 in the clip total and other compact
+readings. Other languages use native compact units, with scientific notation from `1e15` for
 compact displays to keep late-game values short. The game still stores ordinary
 numbers. Input values use the existing numeric syntax; do not translate their
 contents, save fields, project IDs, artifact IDs, strategy IDs, stock symbols, or
@@ -106,6 +116,12 @@ English wording. Project and artifact keys contain their existing IDs; other
 groups identify the panel or kind of log message. Search for a key in `src/` to
 find its context. When adding text, add English first, then call the typed helper;
 the locale check also verifies placeholders at static call sites.
+
+Pass project prices and spool quantities through `groupedValue()` so grouping
+and fractional separators follow the selected language when displayed.
+`numberValue()` uses a fixed decimal count. `compactValue()` abbreviates large
+numbers and carries a rounded 1,000 into the next English unit. The simulation
+always uses the underlying number.
 
 Log entries resolve when displayed, so retained history changes language with the
 interface. Saves still omit readouts; imports ignore transient readout payloads

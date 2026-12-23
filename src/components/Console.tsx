@@ -23,7 +23,12 @@ export const Console = memo(function Console({ readouts }: Props) {
   return (
     <>
       <Btn className="console-open" aria-label={tr("console.fullHistory")} aria-describedby={previewId} aria-haspopup="dialog" aria-expanded={expanded}
-        onClick={() => { followLatest.current = true; setExpanded(true); }}>
+        onClick={event => {
+          // A tap in WebKit can leave the body focused when the dialog opens.
+          event.currentTarget.focus({ preventScroll: true });
+          followLatest.current = true;
+          setExpanded(true);
+        }}>
           <span className="console-heading">
             <span className="console-title"><Terminal size={14} aria-hidden="true" />{tr("console.log")}</span>
             <span className="console-history-label">{tr("console.fullHistory2")}<ChevronRight size={14} aria-hidden="true" /></span>

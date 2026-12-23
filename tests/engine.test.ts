@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_FRAME_GAP_MS, GameEngine } from '../src/game/engine';
+import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine, TICK_MS } from '../src/game/engine';
 import { tick } from '../src/game/loop';
 import { makeInitialState } from '../src/game/state';
 import { fixtureNames, loadFixture } from './fixtures';
-import { runTourney } from '../src/game/tournament';
+import { canRunTourney, runTourney, tournamentMatch, STRATEGIES } from '../src/game/tournament';
 
 describe('visible AFK play uses the original simulation', () => {
   for (const name of fixtureNames) {
@@ -82,6 +82,19 @@ describe('elapsed time accounting', () => {
     expect(state.ticks).toBe(10);
   });
 
+  it.each([ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS])('measures a %i ms gap from the last callback', limit => {
+    for (const remainder of [1, 5, 9]) {
+      const engine = new GameEngine(makeInitialState(7), 0, () => 0);
+      expect(engine.advance(remainder)).toBe(0);
+      expect(engine.advance(remainder + limit, 12, limit)).toBe(limit / TICK_MS);
+      expect(engine.simulatedAt).toBe(limit);
+      expect(engine.advance(limit + TICK_MS)).toBe(1);
+      expect(engine.advance(limit + TICK_MS + remainder)).toBe(0);
+      expect(engine.advance(2 * limit + TICK_MS + remainder + 1, 12, limit)).toBe(0);
+      expect(engine.advance(2 * limit + 2 * TICK_MS + remainder + 1)).toBe(1);
+    }
+  });
+
   it('yields to the browser and drains only pending active frames', () => {
     const state = makeInitialState(1);
     let clock = 0;
@@ -119,6 +132,34 @@ describe('elapsed time accounting', () => {
 });
 
 describe('engine-owned tournaments', () => {
+  it('visits each opponent in the original order for every strategy pool size', () => {
+    for (let count = 1; count <= STRATEGIES.length; count++) {
+      const entrants = Array.from({ length: count }, (_, i) => i);
+      const rotated = [...entrants.slice(1), 0];
+      const matches = Array.from({ length: count * count }, (_, i) => tournamentMatch(i, count));
+      expect(matches).toEqual(entrants.flatMap(row =>
+        (row === 0 ? entrants : rotated).map(column => [row, column])));
+    }
+  });
+
+  it('quotes the exact entry cost and protects in-flight rewards from another entry', () => {
+    const state = makeInitialState(19);
+    state.strategyEngineFlag = 1;
+    state.standardOps = state.operations = state.newTourneyCost - 1;
+    expect(canRunTourney(state)).toBe(false);
+    state.standardOps = state.operations = state.newTourneyCost;
+    expect(canRunTourney(state)).toBe(true);
+    expect(runTourney(state, 'RANDOM')).toBe(true);
+    expect(state.operations).toBe(0);
+    state.standardOps = state.operations = state.newTourneyCost;
+    expect(canRunTourney(state)).toBe(false);
+    state.currentTournament!.ticksRemaining = 0;
+    expect(state.currentTournament!.pendingYomi).toBeGreaterThan(0);
+    expect(canRunTourney(state)).toBe(false);
+    expect(runTourney(state, 'RANDOM')).toBe(false);
+    expect(state.operations).toBe(state.newTourneyCost);
+  });
+
   it('awards yomi exactly once without a UI or animation callback', () => {
     const state = Object.assign(makeInitialState(12), { strategyEngineFlag: 1, operations: 1000, standardOps: 1000 });
     expect(runTourney(state, 'RANDOM')).toBe(true);

@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { game } from '../game/runtime';
 import { useGameStore } from '../store/useGameStore';
 import { isAndroidApp } from '../browser/platform';
 
 /** React owns only subscriptions; the runtime owns all gameplay and elapsed time. */
-export function useGameRuntime(): { revision: number; offlineProgress: number | null } {
-  const [revision, setRevision] = useState(0);
-  const [offlineProgress, setOfflineProgress] = useState<number | null>(null);
+export function useGameRuntime(): { revision: number; reconciling: boolean } {
+  const revision = useGameStore(state => state.revision);
+  const reconciling = useGameStore(state => state.offlineProgress !== null);
   useEffect(() => {
     const pauseWhenHidden = isAndroidApp();
     let frozen = false;
@@ -18,13 +18,8 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
     const publish = (replaced = false, sampleHistory = false) => {
       // Keep background simulation and saving independent of React rendering.
       if (!replaced && !visible()) return;
-      const store = useGameStore.getState();
-      if (replaced) {
-        store.resetHistories(game.state);
-        setRevision(value => value + 1);
-      }
-      store.setSnap(game.state, sampleHistory || replaced);
-      setOfflineProgress(game.offlineProgress);
+      const kind = replaced ? 'replace' : sampleHistory ? 'sample' : 'update';
+      useGameStore.getState().publish(game.state, kind, game.offlineProgress);
     };
     const queueWork = () => {
       if (queued || !canRun() || !game.hasPendingWork) return;
@@ -42,7 +37,11 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
     const unsubscribe = game.subscribe((_state, replaced) => { publish(replaced); queueWork(); });
     game.setBackgroundRunning(!pauseWhenHidden && !visible());
     game.initialize(canRun());
-    const save = () => { game.save(); };
+    const save = () => {
+      // pause() already saved the final interval. A frozen page can receive
+      // several more lifecycle events. Retry if that checkpoint failed.
+      if (canRun() || game.saveWarning) game.save();
+    };
     const sync = () => {
       if (canRun()) {
         game.setBackgroundRunning(!visible());
@@ -53,6 +52,7 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
       if (!visible()) save();
       publish();
     };
+    const storage = (event: StorageEvent) => game.checkForSaveConflict(event.key);
     const freeze = () => { frozen = true; sync(); };
     const thaw = () => { frozen = false; sync(); };
     const hide = () => { pageHidden = true; sync(); };
@@ -68,6 +68,7 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
     window.addEventListener('pagehide', hide);
     window.addEventListener('beforeunload', save);
     window.addEventListener('pageshow', show);
+    window.addEventListener('storage', storage);
     return () => {
       unsubscribe();
       window.clearInterval(simulationTimer);
@@ -80,8 +81,9 @@ export function useGameRuntime(): { revision: number; offlineProgress: number | 
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('beforeunload', save);
       window.removeEventListener('pageshow', show);
+      window.removeEventListener('storage', storage);
       game.pause();
     };
   }, []);
-  return { revision, offlineProgress };
+  return { revision, reconciling };
 }

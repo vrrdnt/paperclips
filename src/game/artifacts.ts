@@ -227,24 +227,28 @@ export function warpToCompletedCell(s: GameState, world: number, sim: number): b
 }
 
 export function normalizeArtifactState(s: GameState): void {
-  s.completedMapCells = unique((s.completedMapCells || []).filter(isValidMapKey));
+  s.completedMapCells = unique((s.completedMapCells || []).flatMap(canonicalCell));
   s.collectedArtifacts = uniqueKnownArtifacts(s.collectedArtifacts || []);
   s.activeArtifacts = uniqueKnownArtifacts(s.activeArtifacts || [])
     .filter(id => canUseArtifact(s, id))
     .slice(0, MAX_ACTIVE_ARTIFACTS);
   s.usedArtifactTriggers = uniqueKnownArtifacts(s.usedArtifactTriggers || []);
+  s.usedRunArtifactTriggers = uniqueKnownArtifacts(s.usedRunArtifactTriggers || []);
 }
 
 function uniqueKnownArtifacts(ids: string[]): ArtifactId[] {
   return unique(ids).filter((id): id is ArtifactId => ARTIFACT_BY_ID.has(id as ArtifactId));
 }
 
-function isValidMapKey(key: string): boolean {
-  const [worldRaw, simRaw] = key.split(':');
-  const world = Number(worldRaw);
-  const sim = Number(simRaw);
-  return Number.isInteger(world) && Number.isInteger(sim) &&
-    world >= 1 && world <= MAP_SIZE && sim >= 1 && sim <= MAP_SIZE;
+// Count the same keys that the map can visit. Older padded coordinates
+// describe one square, while a third coordinate is never a valid square.
+function canonicalCell(key: string): string[] {
+  const parts = /^\s*(\d+)\s*:\s*(\d+)\s*$/.exec(key);
+  if (!parts) return [];
+  const world = Number(parts[1]);
+  const sim = Number(parts[2]);
+  return world >= 1 && world <= MAP_SIZE && sim >= 1 && sim <= MAP_SIZE
+    ? [mapKey(world, sim)] : [];
 }
 
 function unique<T>(items: T[]): T[] {

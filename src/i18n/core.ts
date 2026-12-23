@@ -32,32 +32,94 @@ export function matchLocale(preferences: readonly string[], available: readonly 
   }
   return 'en';
 }
-const numbers = new Map<string, Intl.NumberFormat>();
 const plurals = new Map<string, Intl.PluralRules>();
 const placeholder = /\{([A-Za-z][A-Za-z0-9_]*)\}/g;
 
-function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = JSON.stringify([locale, options]);
-  let formatter = numbers.get(key);
-  if (!formatter) { formatter = new Intl.NumberFormat(locale, options); numbers.set(key, formatter); }
-  return formatter;
+// Bind a format once. Repeated readings only look up the active locale.
+function numberFormat(options: Intl.NumberFormatOptions) {
+  const formats = new Map<string, Intl.NumberFormat>();
+  return (n: number, locale: string) => {
+    let format = formats.get(locale);
+    if (!format) {
+      format = new Intl.NumberFormat(locale, options);
+      formats.set(locale, format);
+    }
+    return format.format(n);
+  };
+}
+
+const grouped = numberFormat({});
+const decimal = new Map<number, ReturnType<typeof numberFormat>>();
+const compact = numberFormat({ notation: 'compact', maximumFractionDigits: 1 });
+const largeCompact = numberFormat({ notation: 'scientific', maximumFractionDigits: 3 });
+
+// CLOT-LIU's Simplified Chinese scale groups digits in fours. Native compact
+// formatting stops adding units long before the game's later stages.
+const chineseUnits = [
+  '', '万', '亿', '兆', '京', '垓', '秭', '穰', '沟', '涧', '正', '载',
+  '极', '恒河沙', '阿僧祇', '那由他', '不可思议', '无量', '大数',
+];
+const chineseMantissa = numberFormat({ maximumFractionDigits: 1, useGrouping: false });
+
+function chineseCompact(n: number, locale: string): string {
+  const magnitude = Math.abs(n);
+  if (magnitude < 1e4) return grouped(Math.round(n), locale);
+  let group = Math.floor(Math.log10(magnitude) / 4);
+  if (magnitude / 10 ** (4 * group) >= 9999.95) group++;
+  if (group >= chineseUnits.length) return largeCompact(n, locale);
+  return chineseMantissa(n / 10 ** (4 * group), locale) + chineseUnits[group];
 }
 
 export function formatNumber(value: NumberValue, catalog: LocaleCatalog = ENGLISH): string {
   const n = Number.isFinite(value.number) ? value.number : 0;
+  const locale = catalog.numberLocale;
+  if (value.style === 'grouped') return grouped(n, locale);
   // Preserve the game's existing English notation, rounding and large-number display.
-  if (catalog.numberLocale === 'en-US') {
+  if (locale === 'en-US') {
     return value.style === 'compact' ? spellf(n) : formatWithCommas(n, value.decimals);
   }
   if (value.style === 'compact') {
+    if (catalog.locale === 'zh-Hans') return chineseCompact(n, locale);
     // CLDR compact units are finite. Do not expand late-game values into dozens of digits.
-    return numberFormat(catalog.numberLocale, Math.abs(n) >= 1e15
-      ? { notation: 'scientific', maximumFractionDigits: 3 }
-      : { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+    return Math.abs(n) >= 1e15 ? largeCompact(n, locale) : compact(n, locale);
   }
-  return numberFormat(catalog.numberLocale, {
-    minimumFractionDigits: value.decimals, maximumFractionDigits: value.decimals,
-  }).format(value.decimals ? n : Math.floor(n));
+  let format = decimal.get(value.decimals);
+  if (!format) {
+    format = numberFormat({ minimumFractionDigits: value.decimals, maximumFractionDigits: value.decimals });
+    decimal.set(value.decimals, format);
+  }
+  return format(value.decimals ? n : Math.floor(n), locale);
+}
+
+const percentOptions = { style: 'unit', unit: 'percent', maximumSignificantDigits: 11 } as const;
+const percentage = numberFormat(percentOptions);
+const nearCompletion = numberFormat({ ...percentOptions, maximumSignificantDigits: 17 });
+
+/** Already a percent. Significant digits preserve leading zeros and small survey gains. */
+export function formatExploration(percent: number, catalog: LocaleCatalog = ENGLISH): string {
+  if (percent > 99.9999 && percent < 100) return nearCompletion(percent, catalog.numberLocale);
+  return percentage(percent, catalog.numberLocale);
+}
+
+const scientific = numberFormat({ notation: 'scientific', minimumFractionDigits: 1, maximumFractionDigits: 3 });
+
+export function formatScientific(value: number, catalog: LocaleCatalog = ENGLISH): string {
+  return scientific(value, catalog.numberLocale);
+}
+
+const shortFormats = {
+  1: { compact, scientific: numberFormat({ notation: 'scientific', maximumFractionDigits: 1 }) },
+  2: {
+    compact: numberFormat({ notation: 'compact', maximumFractionDigits: 2 }),
+    scientific: numberFormat({ notation: 'scientific', maximumFractionDigits: 2 }),
+  },
+};
+
+/** Space-limited columns retain their full values in the accessible cell labels. */
+export function formatShort(value: number, catalog: LocaleCatalog = ENGLISH, decimals: 1 | 2 = 2): string {
+  const formats = shortFormats[decimals];
+  const format = Math.abs(value) >= 1e15 ? formats.scientific : formats.compact;
+  return format(value, catalog.numberLocale);
 }
 
 function valueText(value: MessageValue, catalog: LocaleCatalog): string {
@@ -72,10 +134,13 @@ export function renderMessage(key: MessageKey, values: MessageValues = {}, catal
   if (typeof translation !== 'string') {
     const pluralLocale = catalog.messages[key] == null ? ENGLISH.numberLocale : catalog.numberLocale;
     if (!plurals.has(pluralLocale)) plurals.set(pluralLocale, new Intl.PluralRules(pluralLocale));
-    const count = typeof values.count === 'number' ? values.count : 0;
+    const count = typeof values.count === 'number' ? values.count :
+      values.count && typeof values.count === 'object' && 'number' in values.count ? values.count.number : 0;
     translation = translation?.[plurals.get(pluralLocale)!.select(count)] ?? translation?.other;
   }
-  return (translation ?? String(key)).replace(placeholder, (token, name: string) =>
+  const text = translation ?? String(key);
+  if (!text.includes('{')) return text;
+  return text.replace(placeholder, (token, name: string) =>
     Object.prototype.hasOwnProperty.call(values, name) ? valueText(values[name], catalog) : token);
 }
 

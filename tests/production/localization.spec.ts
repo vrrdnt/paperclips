@@ -1,18 +1,40 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './installed';
 
-test('production excludes the pseudo locale and resolves English offline', async ({ page, context }) => {
+test('production excludes the pseudo locale and persists Simplified Chinese offline', async ({ page, origin }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('paperclips.locale', 'en-XA'));
-  await page.goto('/');
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('paperclips.locale')) localStorage.setItem('paperclips.locale', 'en-XA');
+  });
+  await page.goto(origin.root);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page).toHaveTitle('Universal Paperclips');
   await expect(page.getByRole('button', { name: 'Make Paperclip' })).toBeVisible();
   await page.getByRole('button', { name: 'More actions' }).click();
-  await expect(page.locator('.language-setting')).toHaveCount(0);
+  await expect(page.locator('.language-setting option')).toHaveText(['English', '简体中文']);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await context.setOffline(true);
+  await origin.disconnect();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Make Paperclip' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('combobox', { name: 'Choose language' }).selectOption('zh-Hans');
+  await expect(page).toHaveTitle('宇宙回形针');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', '回形针');
+  await expect(page.getByRole('button', { name: '制作回形针', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  await expect(page.getByRole('button', { name: '制作回形针', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '更多操作' }).click();
+  await page.getByRole('link', { name: '隐私政策' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  await expect(page.getByRole('heading', { name: '隐私政策' })).toBeVisible();
+  await expect(page.locator('main')).toContainText('更新前的存档');
+  await expect(page.locator('main')).toHaveCSS('max-width', '760px');
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+  await expect(page.locator('main')).toHaveCSS('max-width', '760px');
+  expect(await page.evaluate(() => localStorage.getItem('paperclips.locale'))).toBe('zh-Hans');
   expect(errors).toEqual([]);
 });

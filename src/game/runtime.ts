@@ -1,25 +1,27 @@
+import { upgradeBackup } from '../browser/upgradeBackup';
 import { G, makeInitialState, type GameState } from './state';
 import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine } from './engine';
-import { GamePersistence, makeNextRun, type SaveResult } from './persistence';
-import { importSave, exportSave } from './saveCodec';
+import { formatFailure, GamePersistence, makeNextRun, type SaveResult } from './persistence';
+import { encodeSaveRecord, importSave, exportSave } from './saveCodec';
+import { SaveFormatError } from './saveValidation';
 import { hydrateGameState } from './hydrate';
 import { updateProjects } from './projects';
 import { displayMessage } from './messages';
 import { AutonomousCycle } from './offline';
+import type { LocalizedText } from '../i18n/message';
 
 type Listener = (state: GameState, replaced: boolean) => void;
 
 /** Application boundary: all commands, replacements, clock accounting and saves. */
 export class GameRuntime {
-  private engine: GameEngine;
+  private readonly engine: GameEngine;
   private initialized = false;
   private paused = false;
   private backgroundRunning = false;
   private lastSavedAt = 0;
   private listeners = new Set<Listener>();
-  private lastSaveError = '';
+  private saveFailure: Extract<SaveResult, { ok: false }> | null = null;
   private pausedAt = 0;
-  private lastActiveAt = 0;
   private offlineCycle: AutonomousCycle | null = null;
 
   constructor(
@@ -36,11 +38,17 @@ export class GameRuntime {
     this.initialized = true;
     this.paused = !active;
     const loaded = this.persistence.load();
+    this.saveFailure = loaded.saveFailure ?? null;
+    // A legacy checkpoint can fall between worlds. The outgoing run's
+    // elapsed time and commands do not belong to the new one.
+    if (loaded.state.resetFlag === 1) {
+      this.replace(loaded.state, 'prestige', loaded.warningText ?? loaded.warning);
+      return;
+    }
     Object.assign(this.state, loaded.state);
     const now = this.now();
     this.engine.resetClock(now);
     this.lastSavedAt = now;
-    this.lastActiveAt = now;
     this.pausedAt = loaded.savedAt || now;
     updateProjects(this.state);
     if (active) this.beginAutonomousCycle(loaded.savedAt ? now - loaded.savedAt : 0);
@@ -71,31 +79,44 @@ export class GameRuntime {
 
   get hasPendingWork(): boolean { return this.offlineCycle !== null || this.engine.hasPendingTicks; }
 
+  get saveWarning() { return this.saveFailure?.detail ?? this.saveFailure?.error ?? null; }
+  get canExport() { return this.saveFailure?.canExport !== false; }
+  get hasProtectedSave() { return this.persistence.protectedRecord !== null; }
+
+  checkForSaveConflict(key: string | null): void {
+    const conflict = this.persistence.checkForConflict(key);
+    if (conflict) this.reportSaveError(conflict);
+  }
+
+  exportProtectedSave(): string | null {
+    const raw = this.persistence.protectedRecord;
+    return raw === null ? null : encodeSaveRecord(raw);
+  }
+
   step(): void {
     if (this.paused) return;
     if (this.offlineCycle) { this.advanceAutonomousCycle(); return; }
     const now = this.now();
-    if (now - this.lastActiveAt > this.frameGapMs) {
-      this.beginAutonomousCycle(now - Math.min(this.lastActiveAt, this.engine.simulatedAt));
+    if (this.engine.gapExceeded(now, this.frameGapMs)) {
+      this.beginAutonomousCycle(now - this.engine.simulatedAt);
       return;
     }
-    this.lastActiveAt = now;
     this.engine.advance(now, 12, this.frameGapMs);
     if (this.completeReset()) return;
-    if (now - this.lastSavedAt >= 2500) this.save();
+    // Rebase the checkpoint as well if the system clock moves backwards.
+    if (now < this.lastSavedAt || now - this.lastSavedAt >= 2500) this.save();
   }
 
   pause(): void {
     if (this.paused) return;
     const now = this.now();
-    if (!this.offlineCycle && now - this.lastActiveAt <= this.frameGapMs) {
+    if (!this.offlineCycle && !this.engine.gapExceeded(now, this.frameGapMs)) {
       this.engine.advance(now, 12, this.frameGapMs);
-      this.lastActiveAt = now;
     }
     this.paused = true;
     // Save the time represented by actual ticks, including when closing partway
     // through a throttled batch or after a suspension with no earlier event.
-    this.pausedAt = this.offlineCycle ? now : Math.min(this.lastActiveAt, this.engine.simulatedAt);
+    this.pausedAt = this.offlineCycle ? now : this.engine.simulatedAt;
     this.engine.resetClock(now);
     this.save();
     this.publish();
@@ -109,7 +130,7 @@ export class GameRuntime {
   }
 
   act<Args extends unknown[], Result>(action: (s: GameState, ...args: Args) => Result, ...args: Args): Result | undefined {
-    if (this.paused || this.offlineCycle) return;
+    if (this.paused || this.offlineCycle || this.completeReset()) return;
     this.step();
     if (this.hasPendingWork) return;
     const result = action(this.state, ...args);
@@ -119,15 +140,14 @@ export class GameRuntime {
     return result;
   }
 
-  save(): SaveResult {
+  save(intent: 'auto' | 'manual' = 'auto'): SaveResult {
     const reset = this.completeReset();
     if (reset) return reset;
     const now = this.now();
     // Saving while hidden must not erase the start of the absence. During a
     // reconciliation save only earned progress; a reload discards unfinished work.
-    const checkpoint = this.offlineCycle ? now : this.paused ? this.pausedAt
-      : Math.min(this.lastActiveAt, this.engine.simulatedAt);
-    const result = this.persistence.save(this.state, checkpoint);
+    const checkpoint = this.paused ? this.pausedAt : this.offlineCycle ? now : this.engine.simulatedAt;
+    const result = this.persistence.save(this.state, checkpoint, intent);
     this.lastSavedAt = now;
     this.reportSaveError(result);
     return result;
@@ -136,6 +156,16 @@ export class GameRuntime {
   export(): string {
     this.completeReset();
     return exportSave(this.state);
+  }
+
+  tryExport(): string | null {
+    try {
+      return this.export();
+    } catch (error) {
+      if (!(error instanceof SaveFormatError)) throw error;
+      this.reportSaveError(formatFailure(error));
+      return null;
+    }
   }
 
   import(encoded: string): SaveResult {
@@ -147,45 +177,52 @@ export class GameRuntime {
 
   resetAll(): SaveResult {
     const result = this.replace(makeInitialState());
-    if (result.ok) this.persistence.forgetLegacyPrestige();
+    if (result.ok) this.persistence.forgetPreviousRuns();
     return result;
   }
 
   private completeReset(): SaveResult | undefined {
     if (this.state.resetFlag !== 1) return;
-    // Finish prestige before publishing or saving, including page-hide saves.
-    const fresh = makeNextRun(this.state);
-    const result = this.replace(fresh);
-    if (!result.ok) {
-      this.install(fresh);
-      this.reportSaveError(result);
-    }
-    return result;
+    return this.replace(this.state, 'prestige');
   }
 
-  private replace(next: GameState): SaveResult {
+  private replace(candidate: GameState, reason: 'manual' | 'prestige' = 'manual', warning?: LocalizedText): SaveResult {
+    // Resolve prestige before the first write, even for an imported checkpoint.
+    // A failed import must leave the live game intact. Earned prestige stays playable.
+    const next = candidate.resetFlag === 1 ? makeNextRun(candidate) : candidate;
+    if (warning) displayMessage(next, warning);
     updateProjects(next);
-    const result = this.persistence.save(next, this.now(), true);
-    if (result.ok) this.install(next);
+    const checkpoint = this.now();
+    // Starting an earned run is automatic, including on first launch.
+    // Only a deliberate import or reset may replace a protected record.
+    const result = this.persistence.save(next, checkpoint, reason === 'manual' ? 'replace' : 'auto');
+    if (result.ok || reason === 'prestige') this.install(next, checkpoint);
+    if (!result.ok) this.reportSaveError(result);
     return result;
   }
 
-  private install(next: GameState): void {
+  private install(next: GameState, checkpoint: number): void {
     Object.assign(this.state, next);
-    const now = this.now();
-    this.engine.resetClock(now);
-    this.lastSavedAt = now;
-    this.lastActiveAt = now;
-    this.pausedAt = now;
+    // Synchronous storage can take several milliseconds. Using a new timestamp
+    // here would rotate the backup again on an immediate visibility save.
+    this.engine.resetClock(checkpoint);
+    this.lastSavedAt = checkpoint;
+    this.pausedAt = checkpoint;
     this.offlineCycle = null;
-    this.lastSaveError = '';
+    this.saveFailure = null;
     this.publish(true);
   }
 
   private reportSaveError(result: SaveResult): void {
-    if (result.ok) { this.lastSaveError = ''; return; }
-    if (result.error === this.lastSaveError) return;
-    this.lastSaveError = result.error;
+    if (result.ok) {
+      if (this.saveFailure) {
+        this.saveFailure = null;
+        this.publish();
+      }
+      return;
+    }
+    if (result.error === this.saveFailure?.error) return;
+    this.saveFailure = result;
     displayMessage(this.state, result.detail ?? result.error);
     this.publish();
   }
@@ -195,7 +232,6 @@ export class GameRuntime {
   private beginAutonomousCycle(elapsedMs: number): void {
     const cycle = new AutonomousCycle(this.state, elapsedMs, this.budgetClock);
     this.engine.resetClock(this.now());
-    this.lastActiveAt = this.now();
     if (cycle.totalTicks === 0) return;
     this.offlineCycle = cycle;
     this.advanceAutonomousCycle();
@@ -208,12 +244,11 @@ export class GameRuntime {
       cycle.report();
       this.offlineCycle = null;
       updateProjects(this.state);
-      this.lastActiveAt = this.now();
-      this.engine.resetClock(this.lastActiveAt);
+      this.engine.resetClock(this.now());
       this.save();
     }
     this.publish();
   }
 }
 
-export const game = new GameRuntime(G);
+export const game = new GameRuntime(G, new GamePersistence(undefined, upgradeBackup));

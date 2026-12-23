@@ -1,0 +1,88 @@
+.game-dialog.display-settings { width: min(420px, calc(100% - 20px)); overflow-y: auto; }
+.display-settings .dialog-heading h2 { display: flex; align-items: center; gap: 9px; }
+.display-settings .dialog-heading svg { flex: none; }
+.display-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 15px 5px;
+  cursor: pointer;
+  border-top: 1px solid var(--border);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.display-option input { width: 20px; height: 20px; margin: 1px; accent-color: var(--accent); }
+.display-option strong { display: block; margin-bottom: 3px; font-size: 16px; }
+.display-option span span, .display-settings p { color: var(--text-dim); font-size: 14px; }
+.display-settings p { margin: 0; padding: 12px 5px 2px; border-top: 1px solid var(--border); }
+:root[data-high-contrast][data-theme] {
+  --text-dim: var(--text);
+  --text-muted: var(--text);
+  --border: color-mix(in srgb, var(--text) 62%, var(--panel));
+  --border2: color-mix(in srgb, var(--text) 80%, var(--panel));
+}
+:root[data-high-contrast] :focus-visible { outline: 3px solid var(--text) !important; outline-offset: -3px; }
+:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+[data-no-graphics] :is(.machine-readout svg, .power-grid svg, .stock-illustration, .stock-plot, .sparkline) { display: none; }
+[data-no-graphics] :is(.machine-readout, .stock-overview, .probe-inspector .machine-interior) { grid-template-columns: minmax(0, 1fr); }
+[data-no-graphics] .wire-open, [data-no-graphics] .probe-inspect {
+  min-height: 44px;
+  padding: 8px;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+[data-no-graphics] .universe-progress { padding-block: 4px; }
+.flight-scene { overflow: hidden; color: var(--chart-neutral); }
+@keyframes travel { to { transform: translateX(var(--travel)); } }
+.flight-strip { animation: travel linear infinite paused; }
+.flight-scene[data-moving="true"]:not([data-away]) .flight-strip { animation-play-state: running; }
+.cruise-speed i { font: italic 1.08em Georgia, serif; }
+.clip-mass {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-block: 3px;
+  line-height: max(18px, 1.25em);
+  color: var(--text-dim);
+  font-size: var(--mobile-label-size, 12px);
+  overflow-wrap: anywhere;
+}
+.clip-weight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  max-width: 100%;
+  text-align: end;
+  gap: 2px 8px;
+  color: var(--text-muted);
+}
+.clip-weight strong { color: var(--text); font-family: var(--font-mono); }
+.active-effects {
+  margin: 8px 0 0;
+  background: var(--chart-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.active-effects summary {
+  cursor: pointer;
+  padding: 11px 9px;
+  font-size: var(--mobile-label-size, 13px);
+  color: var(--text);
+  line-height: 1.4;
+}
+.active-effects summary::marker { color: var(--accent); }
+.active-effects summary span { float: right; color: var(--accent); font-family: var(--font-mono); }
+.active-effects dl { margin: 0 9px; }
+.active-effects dl div { padding-block: 8px; border-top: 1px solid var(--border); }
+.active-effects dt { color: var(--text); font-size: var(--mobile-label-size, 13px); font-weight: 600; }
+.active-effects dd { color: var(--text-dim); margin: 3px 0 0; line-height: 1.4; font-size: var(--mobile-label-size, 12px); }

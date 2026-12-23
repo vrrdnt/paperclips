@@ -2,9 +2,16 @@ import { numberValue, message } from '../i18n/message';
 // Player commands mutate only the supplied GameState. No browser or storage I/O.
 import { GameState } from './state';
 import { displayMessage } from './messages';
-import { buyWire as autoBuyWire } from './systems/business';
-import { produceClips } from './production';
-import { creativitySpeedForProcessors } from './systems/computing';
+import { buyWire as autoBuyWire, marketingAtLevel, MIN_CLIP_PRICE } from './systems/business';
+import { transferQuote } from './systems/investments';
+import { clampSwarmFocus, swarmStatus } from './systems/swarm';
+import {
+  CLIPPER_PAYOUT_CHANCE, clipperPayout, clipperPrice, EXTRA_MEGA_CLIPPERS, MEGA_BONUS_CHANCE,
+  megaClipperPrice, produceClips,
+} from './production';
+import { nextEquipmentPrice } from './equipment';
+import { PROBE_BASE_COST, canLaunchProbe, probeTrustCost, probeUsed, type ProbeAttr } from './probes';
+import { creativitySpeedForProcessors, quantumPulse } from './systems/computing';
 import { random } from './random';
 import {
   A,
@@ -17,9 +24,10 @@ import {
   markArtifactTriggerUsed,
   warpToCompletedCell,
 } from './artifacts';
+export { probeUsed } from './probes';
 export { runTourney } from './tournament';
 
-export const MIN_CLIP_PRICE = 0.01;
+export { MIN_CLIP_PRICE };
 export const PRICE_SLIDER_MAX = 3.00;
 
 // ── Clips ─────────────────────────────────────────────────────────────────
@@ -43,9 +51,9 @@ export function makeClipper(s: GameState): void {
   s.funds -= s.clipperCost;
   s.clipmakerLevel++;
   s.clipmakerLevel2++;
-  s.clipperCost = Math.pow(1.1, s.clipmakerLevel) + 5;
-  if (hasActiveArtifact(s, A.SATOSHIS_PYRAMID) && random(s) < 0.05) {
-    const payout = s.clipmakerLevel * 1000;
+  s.clipperCost = clipperPrice(s.clipmakerLevel);
+  if (hasActiveArtifact(s, A.SATOSHIS_PYRAMID) && random(s) < CLIPPER_PAYOUT_CHANCE) {
+    const payout = clipperPayout(s.clipmakerLevel);
     s.funds += payout;
     displayMessage(s, message("log.satoshiSPyramidGenerated", { payout: numberValue(payout, 0) }));
   }
@@ -55,11 +63,11 @@ export function makeMegaClipper(s: GameState): void {
   if (s.funds < s.megaClipperCost) return;
   s.funds -= s.megaClipperCost;
   s.megaClipperLevel++;
-  if (hasActiveArtifact(s, A.HEX_MEGA_LOYALTY) && random(s) < 0.06) {
-    s.megaClipperLevel += 6;
+  if (hasActiveArtifact(s, A.HEX_MEGA_LOYALTY) && random(s) < MEGA_BONUS_CHANCE) {
+    s.megaClipperLevel += EXTRA_MEGA_CLIPPERS;
     displayMessage(s, message("log.hexDimensionalMegaclipperLoyaltyChipAdded6Megaclippers"));
   }
-  s.megaClipperCost = Math.pow(1.07, s.megaClipperLevel) * 1000;
+  s.megaClipperCost = megaClipperPrice(s.megaClipperLevel);
 }
 
 // ── Marketing ─────────────────────────────────────────────────────────────
@@ -73,8 +81,9 @@ export function raisePrice(s: GameState): void {
 }
 
 export function setPrice(s: GameState, price: number): void {
-  const next = Math.max(MIN_CLIP_PRICE, price);
-  s.margin = Math.round(next * 100) / 100;
+  const cents = Math.round(price * 100);
+  if (!Number.isFinite(cents)) return;
+  s.margin = Math.max(MIN_CLIP_PRICE, cents / 100);
 }
 
 export function buyAds(s: GameState): void {
@@ -82,7 +91,7 @@ export function buyAds(s: GameState): void {
   if (s.funds < cost) return;
   s.funds -= cost;
   s.marketingLvl++;
-  s.marketing = Math.pow(1.1, s.marketingLvl - 1);
+  s.marketing = marketingAtLevel(s.marketingLvl);
   s.adCost = Math.floor(s.adCost * 2);
   displayMessage(s, message("log.marketingLevelIncreasedTo", { marketingLvl: s.marketingLvl }));
 }
@@ -153,47 +162,39 @@ export function qComp(s: GameState): void {
     displayMessage(s, message("log.needPhotonicChips"));
     return;
   }
-  let q = 0;
-  for (let i = 0; i < 10; i++) q += s.qChips[i];
-  let qq = Math.ceil(q * 360);
-  if (qq < 0 && hasActiveArtifact(s, A.EVERETTS_MIRROR)) qq = Math.abs(qq);
-  if (hasActiveArtifact(s, A.RECURSIVE_ARTHUR_MERLIN)) qq *= 6;
-  const buffer = s.memory * 1000 - s.standardOps;
-  const damper = s.tempOps / 100 + 5;
-  if (qq > buffer) {
-    s.tempOps += Math.ceil(qq / damper) - buffer;
-    s.standardOps += buffer;
+  const pulse = quantumPulse(s);
+  s.standardOps = pulse.standardOps;
+  s.tempOps = pulse.tempOps;
+  s.operations = pulse.operations;
+  if (pulse.limited) {
     s.opFade = 0.01;
     s.opFadeTimer = 0;
-  } else {
-    s.standardOps += qq;
   }
-  s.operations = Math.floor(s.standardOps + s.tempOps);
 }
 
 // ── Investments ───────────────────────────────────────────────────────────
 export function investDeposit(s: GameState): void {
-  const funds = Math.floor(s.funds);
-  let amount = funds;
-  if (hasActiveArtifact(s, A.MARTINGALES_DEMON) && runArtifactTriggerUnused(s, A.MARTINGALES_DEMON)) {
-    amount *= 2;
-    markRunArtifactTriggerUsed(s, A.MARTINGALES_DEMON);
+  const { principal, credit, bonus } = transferQuote(s, 'deposit');
+  // A zero-dollar transfer must not consume the first deposit bonus.
+  if (principal <= 0) return;
+  if (bonus) {
+    s.usedRunArtifactTriggers.push(bonus);
     displayMessage(s, message("log.martingaleSDemonDoubledYourFirstDeposit"));
   }
-  s.ledger -= funds;
-  s.bankroll += amount;
+  s.ledger -= principal;
+  s.bankroll += credit;
   s.funds = 0;
 }
 
 export function investWithdraw(s: GameState): void {
-  let amount = s.bankroll;
-  if (hasActiveArtifact(s, A.MUNGERS_REGRET) && runArtifactTriggerUnused(s, A.MUNGERS_REGRET)) {
-    amount *= 2;
-    markRunArtifactTriggerUsed(s, A.MUNGERS_REGRET);
+  const { principal, credit, bonus } = transferQuote(s, 'withdraw');
+  if (principal <= 0) return;
+  if (bonus) {
+    s.usedRunArtifactTriggers.push(bonus);
     displayMessage(s, message("log.mungerSRegretDoubledYourFirstWithdrawal"));
   }
-  s.ledger += amount;
-  s.funds += amount;
+  s.ledger += credit;
+  s.funds += credit;
   s.bankroll = 0;
 }
 
@@ -213,9 +214,8 @@ export function toggleAutoTourney(s: GameState): void {
 
 // ── Space phase ───────────────────────────────────────────────────────────
 export function makeProbe(s: GameState): void {
-  const cost = Math.pow(10, 17);
-  if (s.unusedClips < cost) return;
-  s.unusedClips -= cost;
+  if (!canLaunchProbe(s)) return;
+  s.unusedClips -= PROBE_BASE_COST;
   s.probeCount++;
   s.probesLaunched++;
 }
@@ -242,7 +242,7 @@ export function makeHarvester(s: GameState, qty = 1): void {
     s.unusedClips -= s.harvesterCost;
     s.harvesterBill += s.harvesterCost;
     s.harvesterLevel++;
-    s.harvesterCost = Math.pow(s.harvesterLevel + 1, 2.25) * 1_000_000;
+    s.harvesterCost = nextEquipmentPrice.harvester(s.harvesterLevel);
   }
 }
 
@@ -252,7 +252,7 @@ export function makeWireDrone(s: GameState, qty = 1): void {
     s.unusedClips -= s.wireDroneCost;
     s.wireDroneBill += s.wireDroneCost;
     s.wireDroneLevel++;
-    s.wireDroneCost = Math.pow(s.wireDroneLevel + 1, 2.25) * 1_000_000;
+    s.wireDroneCost = nextEquipmentPrice.wireDrone(s.wireDroneLevel);
   }
 }
 
@@ -262,7 +262,7 @@ export function makeFarm(s: GameState, qty = 1): void {
     s.unusedClips -= s.farmCost;
     s.farmBill += s.farmCost;
     s.farmLevel++;
-    s.farmCost = Math.pow(s.farmLevel + 1, 2.78) * 100_000_000;
+    s.farmCost = nextEquipmentPrice.farm(s.farmLevel);
   }
 }
 
@@ -272,32 +272,25 @@ export function makeBattery(s: GameState, qty = 1): void {
     s.unusedClips -= s.batteryCost;
     s.batteryBill += s.batteryCost;
     s.batteryLevel++;
-    s.batteryCost = Math.pow(s.batteryLevel + 1, 2.54) * 10_000_000;
+    s.batteryCost = nextEquipmentPrice.battery(s.batteryLevel);
   }
 }
 
 // ── Probe design ──────────────────────────────────────────────────────────
-type ProbeAttr = 'probeSpeed' | 'probeNav' | 'probeRep' | 'probeHaz' | 'probeFac' | 'probeHarv' | 'probeWire' | 'probeCombat';
-
 export function raiseProbeAttr(s: GameState, attr: ProbeAttr): void {
   if (attr === 'probeCombat' && s.projectFlags[131] !== 1) return;
   const used = probeUsed(s);
   if (s.probeTrust - used < 1) return;
-  (s[attr] as number)++;
+  s[attr]++;
 }
 
 export function lowerProbeAttr(s: GameState, attr: ProbeAttr): void {
-  if ((s[attr] as number) < 1) return;
-  (s[attr] as number)--;
-}
-
-export function probeUsed(s: GameState): number {
-  return s.probeSpeed + s.probeNav + s.probeRep + s.probeHaz +
-    s.probeFac + s.probeHarv + s.probeWire + s.probeCombat;
+  if (s[attr] < 1) return;
+  s[attr]--;
 }
 
 export function increaseProbeTrust(s: GameState): void {
-  const cost = Math.floor(Math.pow(s.probeTrust + 1, 1.47) * 500);
+  const cost = probeTrustCost(s.probeTrust);
   if (s.yomi < cost || s.probeTrust >= s.maxTrust) return;
   s.yomi -= cost;
   s.probeTrust++;
@@ -311,7 +304,7 @@ export function increaseMaxTrust(s: GameState): void {
 }
 
 export function setSlider(s: GameState, val: number): void {
-  s.sliderPos = Math.max(0, Math.min(200, val));
+  if (Number.isFinite(val)) s.sliderPos = clampSwarmFocus(val);
 }
 
 // Artifact controls
@@ -356,14 +349,6 @@ function coerceArtifactId(id: string): ArtifactId | null {
   return ARTIFACT_BY_ID.has(id as ArtifactId) ? (id as ArtifactId) : null;
 }
 
-function runArtifactTriggerUnused(s: GameState, id: ArtifactId): boolean {
-  return !s.usedRunArtifactTriggers.includes(id);
-}
-
-function markRunArtifactTriggerUsed(s: GameState, id: ArtifactId): void {
-  if (!s.usedRunArtifactTriggers.includes(id)) s.usedRunArtifactTriggers.push(id);
-}
-
 // ── Disassemble (reboot) ──────────────────────────────────────────────────
 export function factoryReboot(s: GameState): void {
   s.unusedClips += s.factoryBill;
@@ -403,7 +388,7 @@ export function batteryReboot(s: GameState): void {
 
 // ── Swarm ─────────────────────────────────────────────────────────────────
 export function entertainSwarm(s: GameState): void {
-  if (s.creativity < s.entertainCost) return;
+  if (swarmStatus(s) !== 3 || s.creativity < s.entertainCost) return;
   s.creativity -= s.entertainCost;
   s.entertainCost += 10000;
   s.boredomLevel = 0;
@@ -413,7 +398,7 @@ export function entertainSwarm(s: GameState): void {
 }
 
 export function synchSwarm(s: GameState): void {
-  if (s.yomi < s.synchCost) return;
+  if (swarmStatus(s) !== 5 || s.yomi < s.synchCost) return;
   s.yomi -= s.synchCost;
   s.disorgFlag = 0;
   s.disorgCounter = 0;

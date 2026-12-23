@@ -1,25 +1,29 @@
-import { tr } from '../../i18n';
+import { localizedCompact as spellf, localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
+import { useGraphics } from '../../browser/display';
 import { Shield } from 'lucide-react';
+import { memo } from 'react';
 import { SectionCard } from '../ui/SectionCard';
 import { CombatCanvas } from './CombatCanvas';
-import { DisplaySnapshot } from '../../store/useGameStore';
-import { localizedCompact as spellf } from '../../i18n';
+import { ListeningPost } from '../ui/ListeningPost';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import type { DisplaySnapshot } from '../../store/useGameStore';
 
-interface Props { snap: DisplaySnapshot; }
+interface Props {
+  report: DisplaySnapshot['battleReport'];
+  hasDrifters: boolean;
+  showDisplay: boolean;
+}
 
-function originalBattleScale(s: DisplaySnapshot): number {
-  let scale = s.drifterCount >= s.probeCount ? s.probeCount / 100 : s.drifterCount / 100;
-  if (scale < 1) scale = 1;
-  return scale;
+function remaining(now: number, initial: number) {
+  return initial > 0 ? Math.max(0, Math.min(100, now / initial * 100)) + '%' : '0%';
 }
 
 function ratioNumber(n: number): string {
   if (!Number.isFinite(n)) return '0';
   if (n >= 1000) return spellf(n);
-  if (n >= 100) return Math.round(n).toLocaleString();
-  if (n >= 10) return n.toFixed(1);
-  return n.toFixed(2);
+  if (n >= 100) return localizedNumber(Math.round(n));
+  return localizedNumber(n, n >= 10 ? 1 : 2);
 }
 
 function battleRatio(clips: number, drifters: number): string {
@@ -30,91 +34,45 @@ function battleRatio(clips: number, drifters: number): string {
   return `1:${ratioNumber(drifters / clips)}`;
 }
 
-function visibleBattle(s: DisplaySnapshot) {
-  for (let i = s.battles.length - 1; i >= 0; i--) {
-    if (!s.battles[i].over) return s.battles[i];
-  }
-  return s.battles[s.battles.length - 1];
-}
-
-function battleEndTimer(s: DisplaySnapshot): number {
-  return s.projectFlags[121] === 1 ? 200 : 100;
-}
-
-type VisibleBattle = NonNullable<ReturnType<typeof visibleBattle>>;
-type BattleShips = VisibleBattle['probeShips'];
-
-function visibleShipCount(ships: BattleShips): number {
-  return ships.reduce((total, ship) => total + (ship.alive || ship.framesDead < 10 ? 1 : 0), 0);
-}
-
-function displayedCombatants(
-  ships: BattleShips,
-  remaining: number,
-  initial: number,
-  scale: number,
-): number {
-  const safeRemaining = Math.max(0, remaining);
-  const visibleShips = visibleShipCount(ships);
-  if (visibleShips === 0) return safeRemaining;
-
-  const visualRemaining = visibleShips * Math.max(1, scale);
-  const cap = initial > 0 ? initial : visualRemaining;
-  return Math.max(safeRemaining, Math.min(cap, visualRemaining));
-}
-
-export function CombatPanel({ snap: s }: Props) {
+export const CombatPanel = memo(function CombatPanel({ report: active, hasDrifters, showDisplay }: Props) {
   useLocale();
-  if (!s.battleFlag) return null;
-  if (s.dismantle >= 1 && s.endTimer1 >= 190) return null;
-
-  const active = visibleBattle(s);
-  const showCanvas = !(s.dismantle >= 1 && s.endTimer1 >= 175);
-  const visibleResult = active?.result && active.endDelay < battleEndTimer(s) ? active.result : null;
-  const battleName = active?.name || s.battleName || tr('combat.drifterAttack');
-  const battleScale = active?.scale || s.battleScale || originalBattleScale(s);
-  const initialClips = active?.initialClipProbes ?? active?.clipProbes ?? 0;
-  const initialDrifters = active?.initialDrifterProbes ?? active?.drifterProbes ?? 0;
-  const displayProbes = active
-    ? displayedCombatants(active.probeShips, active.clipProbes, initialClips, battleScale)
-    : 0;
-  const displayDrifters = active
-    ? displayedCombatants(active.drifterShips, active.drifterProbes, initialDrifters, battleScale)
-    : 0;
-  const honorDelta = active?.honor ?? 0;
-  const honorSign = honorDelta >= 0 ? '+' : '-';
+  const graphics = useGraphics();
+  const reduced = useReducedMotion();
+  const battleName = active?.name || tr('combat.drifterAttack');
+  const idle = hasDrifters ? tr('combatPanel.awaitingDrifterAttack') : tr('combatPanel.noActiveBattle');
 
   return (
-    <SectionCard title={tr("combatPanel.combat")} icon={<Shield size={14} />}>
-      <div className="battle-heading">
-        <span>{active ? battleName : tr("combatPanel.awaitingDrifterAttack")}</span>
-        {visibleResult && (
-          <span className={`battle-outcome-pill ${visibleResult}`}>
-            {visibleResult === 'victory' ? tr("combatPanel.victory") : tr("combatPanel.defeat")}
+    <SectionCard titleKey="combatPanel.combat" icon={<Shield size={14} />}>
+      <div className="battle-heading" role="status" aria-atomic="true">
+        <span>{active ? battleName : idle}</span>
+        {active?.result && (
+          <span className={`battle-outcome ${active.result}`}>
+            {active.result === 'victory' ? tr('combatPanel.victory2') : tr('combatPanel.defeat2')}
+            {active.honor !== null && <> · {tr('combatPanel.honor', {
+              honorSign: active.honor >= 0 ? '+' : '-', value2: spellf(Math.abs(active.honor)),
+            })}</>}
           </span>
         )}
       </div>
-      {showCanvas && <CombatCanvas />}
-      {visibleResult && (
-        <div className={`battle-outcome-row ${visibleResult}`}>
-          <span>{visibleResult === 'victory' ? tr("combatPanel.victory2") : tr("combatPanel.defeat2")}</span>
-          <span>{tr("combatPanel.honor", { honorSign: honorSign, value2: spellf(Math.abs(honorDelta)) })}</span>
-        </div>
-      )}
-      {active ? (
-        <div className="battle-report-grid">
-          <span className="stat-label">{tr("combatPanel.probes")}</span>
-          <span className="stat-value">{spellf(displayProbes)}</span>
-          <span className="stat-label">{tr("combatPanel.drifters")}</span>
-          <span className="stat-value">{spellf(displayDrifters)}</span>
-          <span className="stat-label">{tr("combatPanel.ratio")}</span>
-          <span className="stat-value">{battleRatio(initialClips, initialDrifters)}</span>
-          <span className="stat-label">{tr("combatPanel.scale")}</span>
-          <span className="stat-value">{tr("combatPanel.1Dot", { battleScale: spellf(battleScale) })}</span>
-        </div>
-      ) : (
-        <div className="battle-idle">{tr("combatPanel.noActiveBattle")}</div>
+      {graphics && showDisplay && (active && !reduced ? <CombatCanvas /> : <ListeningPost />)}
+      {active && (
+        <>
+          {graphics && <div className="battle-strength" aria-hidden="true" title={tr('combatPanel.strength')}>
+            <span><i style={{ width: remaining(active.probes, active.initialProbes) }} /></span>
+            <span><i style={{ width: remaining(active.drifters, active.initialDrifters) }} /></span>
+          </div>}
+          <dl className="battle-report-grid">
+            <dt className="stat-label"><span className="ship-key probe" aria-hidden="true" />{tr('combatPanel.probes')}</dt>
+            <dd className="stat-value">{spellf(active.probes)}</dd>
+            <dt className="stat-label"><span className="ship-key drifter" aria-hidden="true" />{tr('combatPanel.drifters')}</dt>
+            <dd className="stat-value">{spellf(active.drifters)}</dd>
+            <dt className="stat-label">{tr('combatPanel.ratio')}</dt>
+            <dd className="stat-value">{battleRatio(active.initialProbes, active.initialDrifters)}</dd>
+            <dt className="stat-label">{tr('combatPanel.loss')}</dt>
+            <dd className="stat-value">{tr('combatPanel.upTo', { battleScale: spellf(active.scale) })}</dd>
+          </dl>
+        </>
       )}
     </SectionCard>
   );
-}
+});

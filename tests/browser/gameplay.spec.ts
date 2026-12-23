@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -9,7 +10,7 @@ async function loadStage(page: Page, name: string, overrides: Record<string, unk
     localStorage.setItem('upc_v2', JSON.stringify(save));
     localStorage.setItem('upc_v2_saved_at', String(Date.now()));
   }, state);
-  await page.goto('/');
+  await openGame(page);
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
 }
 
@@ -22,7 +23,9 @@ async function liveState(page: Page) {
 }
 
 test('development shortcuts open the stage loader and a fresh local state editor', async ({ page }) => {
-  await page.goto('/');
+  const origins = new Set<string>();
+  page.on('request', request => origins.add(new URL(request.url()).origin));
+  await openGame(page);
   const makeClip = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await expect(makeClip).toBeVisible();
   await page.keyboard.type('paperclips');
@@ -37,6 +40,8 @@ test('development shortcuts open the stage loader and a fresh local state editor
   await makeClip.click();
   await page.keyboard.type('admin');
   await expect(clips).toHaveValue('26');
+  expect([...origins]).toEqual([new URL(page.url()).origin]);
+  await expect(page.locator('script[src*="vercel-scripts"], script[src*="/_vercel/insights/"]')).toHaveCount(0);
 });
 
 test('artifact controls preserve one-use bonuses when toggled and saved', async ({ page }) => {
@@ -69,7 +74,7 @@ test('the final mobile world shows Reject and no prestige exit', async ({ page }
 });
 
 test('manual production updates immediately and survives an actual reload', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
   expect((await liveState(page)).clips).toBe(1);
   await page.getByRole('button', { name: 'Save game', exact: true }).click();
@@ -117,6 +122,7 @@ test('legacy save import replaces the stage and resets the displayed strategy', 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.locator('.strat-select:not(.investment-risk-select)')).toHaveValue('B100');
   expect((await liveState(page)).clips).toBe(oldSave.clips);
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeFocused();
 });
 
 test('final wire is clickable and the final credits become reachable', async ({ page }) => {

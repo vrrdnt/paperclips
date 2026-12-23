@@ -1,3 +1,4 @@
+import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GameState } from '../../src/game/state';
@@ -18,7 +19,7 @@ async function load(page: Page, theme = 'graphite', file = '06-phase3-space.json
     });
     observer.observe(document, { childList: true, subtree: true });
   }, { save: readFileSync(`dev-saves/${file}`, 'utf8'), theme });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
 
@@ -46,9 +47,7 @@ test('keyboard switching retains game, mounted panels, selected tab, and first-r
   const select = page.getByRole('combobox', { name: 'Theme', exact: true });
   for (let i = 0; i < 10 && !await select.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
   await expect(select).toBeFocused();
-  await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
   await expect(select).toHaveValue('paper');
   await expect(page.locator('#header-actions')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -91,7 +90,7 @@ test('imports, resets, and prestige preserve themes and exports omit them', asyn
 });
 
 test('missing, unknown, or blocked preferences fall back and switching still works', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   await load(page, 'not-a-theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
@@ -104,6 +103,20 @@ test('missing, unknown, or blocked preferences fall back and switching still wor
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   await choose(page, 'phosphor');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'phosphor');
+});
+
+test('every select keeps a visible dropdown indicator, including in forced colors', async ({ page }) => {
+  await load(page, 'paper', '03-phase1-late.json');
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  const selects = page.locator('select:visible');
+  await expect(selects).toHaveCount(5);
+  const missing = () => selects.evaluateAll(nodes => nodes.filter(el => {
+    const style = getComputedStyle(el);
+    return style.appearance === 'none' && style.backgroundImage === 'none';
+  }).map(el => el.outerHTML));
+  expect(await missing()).toEqual([]);
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(await missing()).toEqual([]);
 });
 
 test('the combat canvas recolors live without remounting or changing battles', async ({ page }) => {
@@ -134,6 +147,20 @@ test('the combat canvas recolors live without remounting or changing battles', a
     return [[...ctx.getImageData(40, 40, 1, 1).data], [...ctx.getImageData(160, 40, 1, 1).data]];
   });
   expect(ships).toEqual([[36, 78, 110, 255], [155, 51, 53, 255]]);
+  for (const theme of THEMES) {
+    await choose(page, theme);
+    const sample = await canvas.evaluate((el: HTMLCanvasElement) => {
+      const style = getComputedStyle(document.documentElement);
+      const inks = ['combat-bg', 'probe', 'drifter', 'drifter-backing', 'explosion']
+        .map(key => style.getPropertyValue('--' + key).trim().toLowerCase());
+      const ctx = el.getContext('2d')!;
+      const pixel = (x: number, y: number) => '#' + Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3))
+        .map(value => value.toString(16).padStart(2, '0')).join('');
+      return { inks, plotted: [pixel(0, 0), pixel(40, 40), pixel(160, 40), pixel(164, 40)] };
+    });
+    for (const ink of sample.inks) expect(ink, theme).toMatch(/^#[0-9a-f]{6}$/);
+    expect(sample.plotted, theme).toEqual(sample.inks.slice(0, 4));
+  }
   await expect(page.locator('[data-canvas-witness="retained"]')).toHaveCount(1);
   expect(await saveState(page)).toBe(original);
 });

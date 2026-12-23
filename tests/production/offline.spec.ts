@@ -1,18 +1,92 @@
-import { test, expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test, type Origin } from './installed';
 import { readFileSync } from 'node:fs';
 import { ARTIFACTS } from '../../src/game/artifacts';
+import { makeInitialState } from '../../src/game/state';
+import { serializeSave, SAVE_VERSION } from '../../src/game/saveCodec';
 
-test('the built offline app exposes the entire artifact collection inside the phone viewport', async ({ page, context }) => {
+async function offlineGame(page: Page, origin: Origin, primary: string, backup: string) {
+  await page.addInitScript(() => {
+    Date.now = () => 1789200000000;
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+  });
+  const { root } = origin;
+  await page.goto(root);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  // Seed both records while the game is closed, with no live tab writing
+  // a final beforeunload checkpoint over the test data.
+  await page.goto(root + 'privacy.html');
+  await page.evaluate(({ primary, backup }) => {
+    localStorage.setItem('upc_v2', primary);
+    localStorage.setItem('upc_v2_backup', backup);
+  }, { primary, backup });
+  await origin.disconnect();
+  await page.goto(root);
+}
+
+test('the installed app can recover a backup offline without promoting an unusable primary', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const state = { ...makeInitialState(7), clips: 42, ticks: 139 };
+  const backup = serializeSave(state, 1789200000000);
+  const damaged = JSON.stringify({ ...state, clips: 999, marketingLvl: 10000 });
+  await offlineGame(page, origin, damaged, backup);
+  const count = page.locator('.header-clip-number');
+  const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  await expect(count).toHaveText('42');
+  expect(await records()).toEqual([damaged, backup]);
+  await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
+  await page.getByRole('button', { name: 'Save game', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Game saved', exact: true })).toBeVisible();
+  const [primary, previous] = await records();
+  expect(previous).toBe(backup);
+  expect(JSON.parse(primary!).state).toMatchObject({ clips: 43, ticks: 139, marketingLvl: 1 });
+  await page.reload();
+  await expect(count).toHaveText('43');
+  expect(await records()).toEqual([primary, backup]);
+});
+
+test('an older offline app keeps a newer save intact and can download its exact original', async ({ page, origin }) => {
+  const original = JSON.stringify({ format: 'paperclips', version: SAVE_VERSION + 1,
+    savedAt: 1789200000000, state: { clips: 15637, newField: '保存 📎' } });
+  const backup = serializeSave({ ...makeInitialState(7), clips: 174 }, 1789200000000);
+  await page.setViewportSize({ width: 320, height: 650 });
+  await offlineGame(page, origin, original, backup);
+  const warning = page.getByRole('alert').filter({ hasText: 'Saving paused' });
+  const count = page.locator('.header-clip-number');
+  await expect(warning).toContainText('previous backup');
+  await expect(count).toHaveText('174');
+  const download = warning.getByRole('button', { name: 'Download original save' });
+  await expect(download).toBeInViewport();
+  // A classic scrollbar can take part of the 320px viewport. Require
+  // the warning and the rest of the page to fit the actual content area.
+  expect(await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))).toEqual({ viewport: 320, overflow: 0 });
+  await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
+  await expect(count).toHaveText('175');
+  const ready = page.waitForEvent('download');
+  await download.click();
+  const file = await ready;
+  expect(Buffer.from(readFileSync(await file.path(), 'utf8'), 'base64').toString('utf8')).toBe(original);
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await expect(count).toHaveText('174');
+  expect(await page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]))
+    .toEqual([original, backup]);
+});
+
+test('the built offline app exposes the entire artifact collection inside the phone viewport', async ({ page, origin }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   const state = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
   state.collectedArtifacts = ARTIFACTS.map(artifact => artifact.id);
   await page.addInitScript(state => {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(state));
   }, state);
-  await page.goto('/');
+  await page.goto(origin.root);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.locator('.header-save-btn').click();
-  await context.setOffline(true);
+  await origin.disconnect();
   await page.reload();
   await page.getByRole('button', { name: 'Artifact map', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Artifact map' });
@@ -64,7 +138,7 @@ test('the built browser keeps running through twenty minutes of throttled backgr
   expect(errors).toEqual([]);
 });
 
-test('the built PWA reconciles a month once, capped by its purchased project', async ({ page, context }) => {
+test('the built PWA reconciles a month once, capped by its purchased project', async ({ page, origin }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const state = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
@@ -75,14 +149,14 @@ test('the built PWA reconciles a month once, capped by its purchased project', a
       format: 'paperclips', version: 1, savedAt: Date.now() - 30 * 86400000, state,
     }));
   }, state);
-  await page.goto('/');
+  await page.goto(origin.root);
   await expect(page.getByText('Central coordination restored.', { exact: true })).toBeVisible();
   const returned = await page.evaluate(() => JSON.parse(localStorage.getItem('upc_v2')!));
   expect(returned.state.ticks).toBe(state.ticks + 30000);
   expect(returned.state.clips).toBeGreaterThan(state.clips);
   expect(returned.savedAt).toBe(1789776000000);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await context.setOffline(true);
+  await origin.disconnect();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
   await page.locator('.header-save-btn').click();
@@ -90,10 +164,10 @@ test('the built PWA reconciles a month once, capped by its purchased project', a
   expect(errors).toEqual([]);
 });
 
-test('the offline cache leaves query strings out of stored navigation URLs', async ({ page, context }) => {
-  await page.goto('/');
+test('the offline cache leaves query strings out of stored navigation URLs', async ({ page, origin }) => {
+  await page.goto(origin.root);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.goto('/?source=example');
+  await page.goto(origin.root + '?source=example');
   await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
   const urls = await page.evaluate(async () => {
     const cacheNames = (await caches.keys()).filter(name => name.startsWith('paperclips-pwa-'));
@@ -102,22 +176,28 @@ test('the offline cache leaves query strings out of stored navigation URLs', asy
   });
   expect(urls).toContain(new URL('/', page.url()).href);
   expect(urls.some(url => new URL(url).search)).toBe(false);
-  await context.setOffline(true);
+  await origin.disconnect();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Make Paperclip', exact: true })).toBeVisible();
 });
 
-test('the built app retains progress and reloads without a network', async ({ page, context }) => {
+test('the built app retains progress and reloads without a network', async ({ page, origin }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/');
+  await page.goto(origin.root);
   const makeClip = page.getByRole('button', { name: 'Make Paperclip', exact: true });
   await makeClip.click();
   await page.getByRole('button', { name: 'Save game', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Game saved', exact: true })).toBeVisible();
   // Activation follows successful app-shell precaching, including built JS/CSS.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await context.setOffline(true);
+  // The worker only handles navigation to the root with a query. A
+  // plain fetch to this URL must lose its connection before the reload.
+  const connected = () => page.evaluate(() =>
+    fetch('/?connection-check', { cache: 'no-store' }).then(() => true, () => false));
+  expect(await connected()).toBe(true);
+  await origin.disconnect();
+  expect(await connected()).toBe(false);
   await page.reload();
   await expect(makeClip).toBeVisible();
   await expect(page.locator('.header-clip-number')).toHaveText('1');
@@ -170,25 +250,26 @@ test('the built Android app view retires old catch-up debt and pauses background
   expect(errors).toEqual([]);
 });
 
-test('the built mobile PWA keeps sections and log usable offline', async ({ page, context }) => {
+test('the built mobile PWA keeps sections and log usable offline', async ({ page, origin }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   const fixture = readFileSync('dev-saves/06-phase3-space.json', 'utf8');
   await page.addInitScript(save => {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', save);
   }, fixture);
-  await page.goto('/');
+  await page.goto(origin.root);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.getByRole('tab', { name: 'Fleet' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Fleet' })).toBeVisible();
   await page.getByRole('button', { name: 'Full history' }).click();
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Log history' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Full history' })).toBeFocused();
   await expect(page.getByRole('tab', { name: 'Fleet' })).toHaveAttribute('aria-selected', 'true');
   await page.locator('.header-save-btn').click();
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('upc_v2')!));
   expect(save.state).not.toHaveProperty('selectedSection');
   expect(save.state).not.toHaveProperty('logExpanded');
-  await context.setOffline(true);
+  await origin.disconnect();
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Production' })).toHaveAttribute('aria-selected', 'true');
   // Loading the actual face offline catches a missing font in the app-shell cache.
@@ -205,13 +286,13 @@ test('the built mobile PWA keeps sections and log usable offline', async ({ page
 });
 
 
-test('all five themes switch and persist in the built offline app', async ({ page, context }) => {
+test('all five themes switch and persist in the built offline app', async ({ page, origin }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto('/');
+  await page.goto(origin.root);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.locator('[data-header-actions]').click();
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('phosphor');
-  await context.setOffline(true);
+  await origin.disconnect();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'phosphor');
   expect(await page.evaluate(async () => {

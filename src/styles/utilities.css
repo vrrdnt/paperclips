@@ -1,0 +1,93 @@
+/* ── Swarm status badge ─────────────────────────────────────────── */
+.swarm-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  margin-bottom: 6px;
+}
+
+/* ── Dividers ───────────────────────────────────────────────────── */
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--density-divider-margin, 8px 0);
+}
+
+/* ── Misc ───────────────────────────────────────────────────────── */
+.muted { color: var(--text-muted); }
+.dim { color: var(--text-dim); }
+.mono { font-family: var(--font-mono); }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 4px; }
+.spacer { flex: 1; }
+.text-right { text-align: right; }
+
+/* ── Prestige / end-game ────────────────────────────────────────── */
+.prestige-banner {
+  text-align: center;
+  padding: 16px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* ── Mobile input improvements ──────────────────────────────────── */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  background: var(--panel2);
+  border-radius: 3px;
+  outline: none;
+  touch-action: pan-y;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--border2);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--border2);
+  cursor: pointer;
+}
+
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: conic-gradient(from -45deg at bottom, var(--text-dim) 90deg, transparent 90deg);
+  background-size: 10px 5px;
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-inline-end: 28px !important;
+  min-height: 40px;
+}
+:root[dir="rtl"] select { background-position: left 10px center; }
+@media (forced-colors: active) {
+  select { appearance: auto; background-image: none; }
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }

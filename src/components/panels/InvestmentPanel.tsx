@@ -1,120 +1,120 @@
-import { tr } from '../../i18n';
-import { useLocale } from '../../i18n/react';
+import { memo } from 'react';
 import { BarChart2 } from 'lucide-react';
+import { localizedNumber, localizedShort, tr } from '../../i18n';
+import { useLocale } from '../../i18n/react';
+import { useKeyboardRecovery } from '../../hooks/useKeyboardRecovery';
+import { game } from '../../game/runtime';
+import type { Stock } from '../../game/state';
+import { investDeposit, investWithdraw, investUpgrade } from '../../game/actions';
+import { holdingsValue, transferQuote } from '../../game/systems/investments';
+import type { DisplaySnapshot } from '../../store/useGameStore';
 import { SectionCard } from '../ui/SectionCard';
 import { Sparkline } from '../ui/Sparkline';
+import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
-import { DisplaySnapshot, useGameStore } from '../../store/useGameStore';
-import { game } from '../../game/runtime';
-import { investDeposit, investWithdraw, investUpgrade } from '../../game/actions';
-import { localizedNumber as formatWithCommas } from '../../i18n';
+import { HoldingsTable, Profit } from './HoldingsTable';
 
-interface Props { snap: DisplaySnapshot; }
+interface Props {
+  snap: DisplaySnapshot;
+  portfolioHistory: number[];
+  onInspect: (stock: Stock) => void;
+}
 
-const RISK_OPTIONS = [
-  { value: 'low', label: 'investment.risk.low' as const },
-  { value: 'med', label: 'investment.risk.med' as const },
-  { value: 'hi', label: 'investment.risk.hi' as const },
-] as const;
+const RISK_OPTIONS = ['low', 'med', 'hi'] as const;
 
-export function InvestmentPanel({ snap: s }: Props) {
+const Portfolio = memo(function Portfolio({
+  stocks, bankroll, history,
+}: Pick<DisplaySnapshot, 'stocks' | 'bankroll'> & { history: number[] }) {
   useLocale();
-  const h = useGameStore(st => st.histories);
-  if (!s.investmentEngineFlag || !s.humanFlag) return null;
-
-  const invested = s.stocks.reduce((a, st) => a + st.val, 0);
-  const portfolio = s.bankroll + invested;
-  const totalPnl = s.stocks.reduce((a, st) => a + st.profit, 0);
-  const pnlColor = totalPnl >= 0 ? 'var(--success)' : 'var(--danger)';
-
-  return (
-    <SectionCard title={tr("investmentPanel.investments")} icon={<BarChart2 size={14} />}>
-      {/* Portfolio total */}
+  const invested = holdingsValue(stocks);
+  const profit = stocks.reduce((sum, stock) => sum + stock.profit, 0);
+  return <>
+    <div className="stat-row">
+      <span className="stat-label">{tr('investmentPanel.portfolio')}</span>
+      <span className="stat-value-lg">${localizedNumber(bankroll + invested, 2)}</span>
+    </div>
+    {history.length > 0 && <Sparkline data={history} metric="portfolio" />}
+    <hr className="divider" />
+    <div className="stat-row" id="investment-cash">
+      <span className="stat-label">{tr('investmentPanel.cash')}</span>
+      <span className="stat-value">${localizedNumber(bankroll, 2)}</span>
+    </div>
+    {stocks.length > 0 && <>
       <div className="stat-row">
-        <span className="stat-label">{tr("investmentPanel.portfolio")}</span>
-        <span className="stat-value-lg">${formatWithCommas(portfolio, 2)}</span>
+        <span className="stat-label">{tr('investmentPanel.invested')}</span>
+        <span className="stat-value">${localizedNumber(invested, 2)}</span>
       </div>
-      {h.portfolio.length >= 2 && (
-        <div style={{ marginTop: 4, marginBottom: 4 }}>
-          <Sparkline data={h.portfolio} height={38} valuePrefix="$" />
-        </div>
-      )}
-
-      <hr className="divider" />
-
       <div className="stat-row">
-        <span className="stat-label">{tr("investmentPanel.cash")}</span>
-        <span className="stat-value">${formatWithCommas(s.bankroll, 2)}</span>
+        <span className="stat-label">{tr('investmentPanel.pAmpL')}</span>
+        <span className="stat-value"><Profit value={profit} /></span>
       </div>
-      {invested > 0 && (
-        <div className="stat-row">
-          <span className="stat-label">{tr("investmentPanel.invested")}</span>
-          <span className="stat-value">${formatWithCommas(invested, 2)}</span>
-        </div>
-      )}
-      {totalPnl !== 0 && (
-        <div className="stat-row">
-          <span className="stat-label">{tr("investmentPanel.pAmpL")}</span>
-          <span className="stat-value" style={{ color: pnlColor }}>
-            {totalPnl >= 0 ? "+" : "−"}${formatWithCommas(Math.abs(totalPnl), 2)}
-          </span>
-        </div>
-      )}
+    </>}
+    <hr className="divider" />
+  </>;
+});
 
-      <hr className="divider" />
+const EngineControls = memo(function EngineControls({
+  investLevel, investUpgradeCost, investRisk, canUpgrade,
+}: Pick<DisplaySnapshot, 'investLevel' | 'investUpgradeCost' | 'investRisk'> & { canUpgrade: boolean }) {
+  useLocale();
+  const level = tr('investmentPanel.engineLevel', { investLevel });
+  return <>
+    <ActionGroup className="stat-row investment-engine" aria-label={level}>
+      <span className="stat-label">{level}</span>
+      <Btn holdRepeat onClick={() => { game.act(investUpgrade); }} disabled={!canUpgrade}>
+        {tr('investmentPanel.upgradeYomi', { investUpgradeCost: localizedNumber(investUpgradeCost) })}
+      </Btn>
+    </ActionGroup>
+    <div className="stat-row">
+      <label className="stat-label" htmlFor="investment-risk">{tr('investmentPanel.risk')}</label>
+      <select id="investment-risk" className="strat-select investment-risk-select" value={investRisk}
+        onChange={event => {
+          const risk = event.currentTarget.value as typeof investRisk;
+          game.act(state => { state.investRisk = risk; });
+        }}>
+        {RISK_OPTIONS.map(risk => <option key={risk} value={risk}>{tr(`investment.risk.${risk}`)}</option>)}
+      </select>
+    </div>
+  </>;
+});
 
-      {/* Engine level + upgrade */}
-      <div className="stat-row" style={{ alignItems: 'center' }}>
-        <span className="stat-label">{tr("investmentPanel.engineLevel", { investLevel: s.investLevel })}</span>
-        <Btn
-          holdRepeat
-          onClick={() => { game.act(investUpgrade); }}
-          disabled={s.yomi < s.investUpgradeCost}
-          style={{ fontSize: 'var(--mobile-label-size, 10px)', padding: '3px 8px' }}
-        >{tr("investmentPanel.upgradeYomi", { investUpgradeCost: formatWithCommas(s.investUpgradeCost) })}</Btn>
-      </div>
+const Transfer = memo(function Transfer({ kind, credit, bonus }: ReturnType<typeof transferQuote> & {
+  kind: 'deposit' | 'withdraw';
+}) {
+  useLocale();
+  const label = tr(kind === 'deposit' ? 'investmentPanel.depositAll' : 'investmentPanel.withdraw');
+  const amount = '$' + localizedNumber(credit, 2);
+  const abbreviated = amount.length > 14;
+  const description = [bonus && `${kind}-bonus`, `${kind}-credit`, 'transfer-rule'].filter(Boolean).join(' ');
+  return <Btn disabled={credit <= 0} aria-label={label} aria-describedby={description} title={abbreviated ? amount : undefined}
+    onClick={() => {
+      game.act(kind === 'deposit' ? investDeposit : investWithdraw);
+      game.save();
+    }}>
+    <span>{label}{bonus && <strong id={`${kind}-bonus`}> ×2</strong>}</span>
+    <span id={`${kind}-credit`} hidden={abbreviated}>{amount}</span>
+    {abbreviated && <span aria-hidden="true">${localizedShort(credit)}</span>}
+  </Btn>;
+});
 
-      {/* Risk level */}
-      <div className="stat-row" style={{ alignItems: 'center', marginTop: 6 }}>
-        <label className="stat-label" htmlFor="investment-risk">{tr("investmentPanel.risk")}</label>
-        <select
-          id="investment-risk"
-          className="strat-select investment-risk-select"
-          value={s.investRisk}
-          onChange={e => { game.act(state => { state.investRisk = e.target.value as typeof s.investRisk; }); }}
-        >
-          {RISK_OPTIONS.map(option => (
-            <option key={option.value} value={option.value}>{tr(option.label)}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Deposit / Withdraw */}
-      <div className="row" style={{ marginTop: 6 }}>
-        <Btn style={{ flex: 1 }} onClick={() => { game.act(investDeposit); game.save(); }} disabled={s.funds <= 0}>{tr("investmentPanel.depositAll")}</Btn>
-        <Btn style={{ flex: 1 }} onClick={() => { game.act(investWithdraw); game.save(); }} disabled={s.bankroll <= 0}>{tr("investmentPanel.withdraw")}</Btn>
-      </div>
-
-      {/* Compact stock list */}
-      {s.stocks.length > 0 && (
-        <>
-          <hr className="divider" />
-          {s.stocks.map(st => {
-            const up = st.price >= (st.prevPrice ?? st.price);
-            const profitColor = st.profit >= 0 ? 'var(--success)' : 'var(--danger)';
-            return (
-              <div key={st.symbol} className="stat-row" style={{ padding: '2px 0' }}>
-                <span style={{ fontFamily: 'var(--font-code)', fontSize: 'var(--mobile-label-size, 11px)', color: 'var(--text-dim)' }}>
-                  {st.symbol}{"\u00a0"}<span style={{ color: up ? 'var(--success)' : 'var(--danger)', fontSize: 'var(--mobile-label-size, 9px)' }}>{up ? "▲" : "▼"}</span>{"\u00a0$"}{formatWithCommas(st.price, 2)}
-                </span>
-                <span style={{ fontSize: 'var(--mobile-label-size, 10px)', color: profitColor, fontVariantNumeric: 'tabular-nums' }}>
-                  {st.profit >= 0 ? "+" : "−"}${formatWithCommas(Math.abs(st.profit), 2)}
-                </span>
-              </div>
-            );
-          })}
-        </>
-      )}
-    </SectionCard>
-  );
+export function InvestmentPanel({ snap: s, portfolioHistory, onInspect }: Props) {
+  useLocale();
+  // The engine always sells the oldest holding first. Keep keyboard
+  // navigation in the table if it sells the row that had focus.
+  const recovery = useKeyboardRecovery((_, group) => () => {
+    (group.querySelector<HTMLButtonElement>('.stock-open') ?? document.getElementById('investment-risk'))?.focus();
+  });
+  return <SectionCard className="investment-panel" titleKey="investmentPanel.investments" icon={<BarChart2 size={14} />}>
+    <Portfolio stocks={s.stocks} bankroll={s.bankroll} history={portfolioHistory} />
+    <EngineControls investLevel={s.investLevel} investUpgradeCost={s.investUpgradeCost}
+      investRisk={s.investRisk} canUpgrade={s.yomi >= s.investUpgradeCost} />
+    <ActionGroup className="investment-transfers" aria-label={tr('investmentPanel.investments')} aria-describedby="investment-cash">
+      <Transfer kind="deposit" {...transferQuote(s, 'deposit')} />
+      <Transfer kind="withdraw" {...transferQuote(s, 'withdraw')} />
+    </ActionGroup>
+    <div {...recovery}>
+      <p id="transfer-rule" className="transfer-rule">{tr('investmentPanel.transferRule')}</p>
+      <HoldingsTable stocks={s.stocks} onInspect={onInspect} />
+    </div>
+  </SectionCard>;
 }

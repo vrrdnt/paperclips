@@ -1,10 +1,10 @@
 import { random } from '../random';
 import { MAX_SHIPS_PER_SIDE, type GameState, type Battle, type Ship } from '../state';
-import { A, effectiveProbeAttr } from '../artifacts';
+import { probeLevel } from '../probes';
 
 // ── Combat ────────────────────────────────────────────────────────────────
-const BATTLE_W = 310;
-const BATTLE_H = 150;
+export const BATTLE_W = 310;
+export const BATTLE_H = 150;
 const BATTLE_GRID_W = 31;
 const BATTLE_GRID_H = 15;
 const BATTLE_INV_GRID_W = 1 / (BATTLE_W / BATTLE_GRID_W);
@@ -37,12 +37,16 @@ const BATTLE_NAMES = [
   'Zaragoza',
 ];
 
-type BattleGrid = Ship[][][];
+// An empty border gives every ship a full 3 × 3 neighborhood, including
+// corner cells. Only the counts need clearing between frames.
+const STRIDE = BATTLE_GRID_W + 2;
+const GRID_SIZE = STRIDE * (BATTLE_GRID_H + 2);
 
 interface BattleCache {
   ships: Ship[];
-  grid: BattleGrid;
-  occupiedCells: Ship[][];
+  cells: Ship[][];
+  sizes: Uint16Array;
+  probes: Uint16Array;
 }
 
 // Ships keep their identity throughout a battle. Reuse the spatial buckets and
@@ -61,9 +65,9 @@ function battleCache(b: Battle): BattleCache {
   }
   cache = {
     ships,
-    grid: Array.from({ length: BATTLE_GRID_H }, () =>
-      Array.from({ length: BATTLE_GRID_W }, () => [] as Ship[])),
-    occupiedCells: [],
+    cells: Array.from({ length: GRID_SIZE }, () => []),
+    sizes: new Uint16Array(GRID_SIZE),
+    probes: new Uint16Array(GRID_SIZE),
   };
   battleCaches.set(b, cache);
   return cache;
@@ -178,19 +182,17 @@ function stepBattles(s: GameState): void {
   const b = normalizeBattleQueue(s);
   if (!b) return;
 
-  battleCache(b);
+  const grid = battleCache(b);
   s.battleName = b.name;
   s.battleScale = b.scale || b.unitSize;
 
+  const centroid = updateBattleGrid(grid);
+  moveBattleShips(grid, centroid);
   if (b.over) {
-    const grid = updateBattleGrid(b);
-    moveBattleShips(b, grid);
     b.endDelay++;
     return;
   }
 
-  const grid = updateBattleGrid(b);
-  moveBattleShips(b, grid);
   doBattleCombat(s, b, grid);
 
   if (checkForBattleEnd(s, b)) {
@@ -200,33 +202,43 @@ function stepBattles(s: GameState): void {
   }
 }
 
-function normalizeBattleQueue(s: GameState): Battle | undefined {
-  if (s.battles.length <= 1) return s.battles[0];
-
-  let selected: Battle | undefined;
+// Legacy saves can include multiple reports. The last live battle takes
+// precedence, followed by the most recent result and its moving survivors.
+export function visibleBattle(s: Pick<GameState, 'battles'>): Battle | undefined {
   for (let i = s.battles.length - 1; i >= 0; i--) {
-    if (!s.battles[i].over) {
-      selected = s.battles[i];
-      break;
-    }
+    if (!s.battles[i].over) return s.battles[i];
   }
-  selected = selected ?? s.battles[s.battles.length - 1];
+  return s.battles[s.battles.length - 1];
+}
+
+export function normalizeBattleQueue(s: GameState): Battle | undefined {
+  if (s.battles.length <= 1) return s.battles[0];
+  const selected = visibleBattle(s);
   s.battles = selected ? [selected] : [];
   return selected;
 }
 
-function normalizeBattleRuntime(b: Battle): void {
+// Use one migration before the first report and on the first simulation step.
+// Early saves stored a scale and ship rosters, but no participant totals.
+export function normalizeBattleRuntime(b: Battle, savedScale = 1): void {
   b.id = Number.isFinite(b.id) ? b.id : 0;
   b.name = b.name || (b.id ? `Drifter Attack ${b.id}` : 'Drifter Attack');
-  b.scale = Number.isFinite(b.scale) ? b.scale : b.unitSize;
-  b.unitSize = Number.isFinite(b.unitSize) ? b.unitSize : Math.max(1, b.scale || 1);
-  b.clipProbes = Number.isFinite(b.clipProbes) ? b.clipProbes : b.probeShips.length * b.unitSize;
-  b.drifterProbes = Number.isFinite(b.drifterProbes) ? b.drifterProbes : b.drifterShips.length * b.unitSize;
-  b.initialClipProbes = Number.isFinite(b.initialClipProbes) ? b.initialClipProbes : b.clipProbes;
-  b.initialDrifterProbes = Number.isFinite(b.initialDrifterProbes) ? b.initialDrifterProbes : b.drifterProbes;
+  if (!Number.isFinite(b.scale)) b.scale = b.unitSize > 0 ? b.unitSize : Math.max(1, savedScale);
+  b.unitSize = Number.isFinite(b.unitSize) ? Math.max(0, b.unitSize) : Math.max(1, b.scale);
+  const savedProbes = Number.isFinite(b.clipProbes);
+  const savedDrifters = Number.isFinite(b.drifterProbes);
+  b.clipProbes = savedProbes ? Math.max(0, b.clipProbes) : countAlive(b.probeShips) * b.unitSize;
+  b.drifterProbes = savedDrifters ? Math.max(0, b.drifterProbes) : countAlive(b.drifterShips) * b.unitSize;
+  b.initialClipProbes = Number.isFinite(b.initialClipProbes) ? Math.max(0, b.initialClipProbes)
+    : savedProbes ? b.clipProbes : b.probeShips.length * b.unitSize;
+  b.initialDrifterProbes = Number.isFinite(b.initialDrifterProbes) ? Math.max(0, b.initialDrifterProbes)
+    : savedDrifters ? b.drifterProbes : b.drifterShips.length * b.unitSize;
   b.territory = Number.isFinite(b.territory) ? b.territory : 0;
   b.leftShips = Number.isFinite(b.leftShips) ? b.leftShips : b.probeShips.length;
   b.rightShips = Number.isFinite(b.rightShips) ? b.rightShips : b.drifterShips.length;
+  b.timer ??= 0;
+  b.over ??= false;
+  b.result ??= null;
   b.battleClock = b.battleClock || 0;
   b.masterClock = b.masterClock || 0;
   b.endDelay = b.endDelay || 0;
@@ -242,26 +254,33 @@ function normalizeShipRuntime(sh: Ship): void {
   sh.framesDead = sh.framesDead || 0;
 }
 
-function updateBattleGrid(b: Battle): BattleGrid {
-  const { grid, occupiedCells, ships } = battleCache(b);
-  for (const cell of occupiedCells) cell.length = 0;
-  occupiedCells.length = 0;
-
+function updateBattleGrid({ ships, cells, sizes, probes }: BattleCache) {
+  sizes.fill(0);
+  probes.fill(0);
+  let x = 0;
+  let y = 0;
+  let alive = 0;
   for (const p of ships) {
     if (!p.alive) continue;
     p.gx = clamp(Math.floor(p.x * BATTLE_INV_GRID_W), 0, BATTLE_GRID_W - 1);
     p.gy = clamp(Math.floor(p.y * BATTLE_INV_GRID_H), 0, BATTLE_GRID_H - 1);
-    const cell = grid[p.gy][p.gx];
-    if (cell.length === 0) occupiedCells.push(cell);
-    cell.push(p);
+    const cell = (p.gy + 1) * STRIDE + p.gx + 1;
+    cells[cell][sizes[cell]++] = p;
+    if (p.side === 'probe') probes[cell]++;
+    x += p.x;
+    y += p.y;
+    alive++;
   }
 
-  return grid;
+  if (!alive) return { x: BATTLE_W / 2, y: BATTLE_H / 2 };
+  return {
+    x: (x / alive) * 0.8 + (BATTLE_W / 2) * 0.2,
+    y: (y / alive) * 0.8 + (BATTLE_H / 2) * 0.2,
+  };
 }
 
-function moveBattleShips(b: Battle, grid: BattleGrid): void {
-  const centroid = findBattleCentroid(b);
-  for (const p of allBattleShips(b)) {
+function moveBattleShips(grid: BattleCache, centroid: { x: number; y: number }): void {
+  for (const p of grid.ships) {
     if (!p.alive) {
       if (p.framesDead < 10) p.framesDead++;
       continue;
@@ -270,42 +289,32 @@ function moveBattleShips(b: Battle, grid: BattleGrid): void {
   }
 }
 
-function findBattleCentroid(b: Battle): { x: number; y: number } {
-  let x = 0;
-  let y = 0;
-  let shipsAlive = 0;
-  for (const p of allBattleShips(b)) {
-    if (!p.alive) continue;
-    x += p.x;
-    y += p.y;
-    shipsAlive++;
-  }
-  if (shipsAlive === 0) return { x: BATTLE_W / 2, y: BATTLE_H / 2 };
-  x /= shipsAlive;
-  y /= shipsAlive;
-  return {
-    x: x * 0.8 + (BATTLE_W / 2) * 0.2,
-    y: y * 0.8 + (BATTLE_H / 2) * 0.2,
-  };
-}
-
 function moveSingleBattleShip(
   p: Ship,
   centroid: { x: number; y: number },
-  grid: BattleGrid,
+  grid: BattleCache,
 ): void {
   p.vx += (centroid.x - p.x) * 0.001;
   p.vy += (centroid.y - p.y) * 0.001;
 
-  let teammatesConsidered = 0;
-  for (let row = Math.max(p.gy - 1, 0); row < Math.min(p.gy + 2, BATTLE_GRID_H); row++) {
-    for (let col = Math.max(p.gx - 1, 0); col < Math.min(p.gx + 2, BATTLE_GRID_W); col++) {
-      if (grid[row][col].length < 2) continue;
-      for (const other of grid[row][col]) {
-        if (!other.alive) continue;
+  let teammatesLeft = 3;
+  // Cells contain only live ships from the start of this frame. Movement
+  // reads their updated positions in order, then combat resolves casualties.
+  const first = p.gy * STRIDE + p.gx;
+  for (let row = first; row <= first + 2 * STRIDE; row += STRIDE) {
+    for (let index = row; index < row + 3; index++) {
+      const size = grid.sizes[index];
+      if (size < 2) continue;
+      const cell = grid.cells[index];
+      // Only the first three allies affect this ship. Never skip an enemy,
+      // including in mixed cells after the ally limit has been reached.
+      const onlyAllies = grid.probes[index] === (p.side === 'probe' ? size : 0);
+      const limit = onlyAllies ? Math.min(size, teammatesLeft) : size;
+      for (let i = 0; i < limit; i++) {
+        const other = cell[i];
         if (other.side === p.side) {
-          teammatesConsidered++;
-          if (teammatesConsidered > 3) continue;
+          if (teammatesLeft === 0) continue;
+          teammatesLeft--;
           p.vx += other.vx * 0.01;
           p.vy += other.vy * 0.01;
           p.vx -= (other.x - p.x) * 0.1;
@@ -342,41 +351,33 @@ function moveSingleBattleShip(
   }
 }
 
-function doBattleCombat(s: GameState, b: Battle, grid: BattleGrid): void {
-  const probeCombat = effectiveProbeAttr(s, s.probeCombat, A.BATTLE_BEACON);
-  const probeSpeed = effectiveProbeAttr(s, s.probeSpeed, A.ABANDONED_HYPERBOLIC_SOLITON);
+function doBattleCombat(s: GameState, b: Battle, grid: BattleCache): void {
+  const probeCombat = probeLevel(s, 'probeCombat');
+  const probeSpeed = probeLevel(s, 'probeSpeed');
   const pX = probeCombat * PROBE_COMBAT_BASE_RATE;
   const dX = DRIFTER_COMBAT;
   const ooda = s.projectFlags[120] === 1 ? probeSpeed * 0.2 : 0;
 
-  for (let row = 0; row < BATTLE_GRID_H; row++) {
-    for (let col = 0; col < BATTLE_GRID_W; col++) {
-      const ships = grid[row][col];
-      if (ships.length < 2) continue;
-
-      let numLeftTeam = 0;
-      let numRightTeam = 0;
-      for (const p of ships) {
-        if (!p.alive) continue;
-        if (p.side === 'probe') numLeftTeam++;
-        else numRightTeam++;
+  // Preserve row-major roll order even when only a few cells are occupied.
+  for (let index = STRIDE + 1; index < GRID_SIZE - STRIDE - 1; index++) {
+    const size = grid.sizes[index];
+    const numLeftTeam = grid.probes[index];
+    if (!numLeftTeam || numLeftTeam === size) continue;
+    const numRightTeam = size - numLeftTeam;
+    const ships = grid.cells[index];
+    for (let i = 0; i < size; i++) {
+      const p = ships[i];
+      let diceRoll: number;
+      let threshold = BATTLE_DEATH_THRESHOLD;
+      if (p.side === 'probe') {
+        diceRoll = random(s) * dX * ((numRightTeam / numLeftTeam) * 0.5);
+        threshold += ooda;
+      } else {
+        diceRoll = ((random(s) * pX) + (probeCombat * 0.1)) *
+          ((numLeftTeam / numRightTeam) * 0.5);
       }
-      if (numLeftTeam === 0 || numRightTeam === 0) continue;
 
-      for (const p of ships) {
-        if (!p.alive) continue;
-        let diceRoll: number;
-        let threshold = BATTLE_DEATH_THRESHOLD;
-        if (p.side === 'probe') {
-          diceRoll = random(s) * dX * ((numRightTeam / numLeftTeam) * 0.5);
-          threshold += ooda;
-        } else {
-          diceRoll = ((random(s) * pX) + (probeCombat * 0.1)) *
-            ((numLeftTeam / numRightTeam) * 0.5);
-        }
-
-        if (diceRoll > threshold) killBattleShip(s, b, p);
-      }
+      if (diceRoll > threshold) killBattleShip(s, b, p);
     }
   }
 }
@@ -440,12 +441,8 @@ function applyBattleHonor(s: GameState, b: Battle): void {
   b.honorApplied = true;
 }
 
-function battleEndTimer(s: GameState): number {
+export function battleEndTimer(s: Pick<GameState, 'projectFlags'>): number {
   return s.projectFlags[121] === 1 ? 200 : 100;
-}
-
-function allBattleShips(b: Battle): Ship[] {
-  return battleCache(b).ships;
 }
 
 function countAlive(ships: Ship[]): number {

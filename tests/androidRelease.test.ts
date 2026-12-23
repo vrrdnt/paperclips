@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { androidRelease } from '../scripts/androidRelease';
 
 describe('Android release identity', () => {
+  it('keeps the wrapper launch colors in sync with the web manifest', () => {
+    const web = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
+    const android = JSON.parse(readFileSync('android/twa-manifest.json', 'utf8'));
+    const gradle = readFileSync('android/app/build.gradle', 'utf8');
+    for (const [key, color] of [['themeColor', web.theme_color], ['backgroundColor', web.background_color]]) {
+      expect(android[key].toLowerCase()).toBe(color.toLowerCase());
+      expect(gradle).toMatch(new RegExp(`${key}:\\s*['"]${color}['"]`, 'i'));
+    }
+  });
+
   it('keeps the Android code separate from the web version', () => {
     expect(androidRelease('android-v4', '2.3.23', 3)).toEqual({ versionCode: 4, versionName: '2.3.23' });
     expect(androidRelease('android-v2100000000', '2.3.23', 3).versionCode).toBe(2100000000);
