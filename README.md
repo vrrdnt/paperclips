@@ -38,6 +38,24 @@ first three clips fill the belt. The fourth pushes one over the end. Powered
 machines show a sample of production at high speeds. With reduced motion
 enabled the equipment stays still while inventory and upgrades keep updating.
 
+### On a phone
+
+The machine starts above **Make Paperclip**. Once tabs unlock, scroll to the
+bottom of **Production**, below the clipper purchases. Tap the drawing to
+inspect it or make clips without scrolling back up.
+
+| Production | Computing |
+| --- | --- |
+| ![Twin press below the AutoClipper and MegaClipper buttons](tests/browser/appearance.spec.ts-snapshots/phone-production-375-win32.png) | ![Two active qubits on the same signed meters as the desktop](tests/browser/appearance.spec.ts-snapshots/phone-computing-375-win32.png) |
+
+On **Computing**, each active qubit has a needle. Left of center subtracts
+from the total and right of center adds to it. With reduced motion enabled,
+signed numbers replace the needles.
+
+The Android app opens the live site. A branch preview has its own save.
+Use **Download backup** on the original site before trying **Import save**
+in a preview.
+
 ## Using the app
 
 - Phones below 768 CSS px show one unlocked section at a time: Production,

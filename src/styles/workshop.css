@@ -43,7 +43,9 @@
   .workshop::before { inset: 8px; }
 }
 @media (max-width: 767px) and (min-height: 480px) {
-  .has-section-tabs .workshop > svg { height: clamp(156px, 51vw, 220px); }
+  /* At the foot of Production, give the 640 × 405 drawing the full
+     width between the phone gutters. Leave room for the controls above. */
+  .has-section-tabs .workshop > svg { height: clamp(192px, 60vw, 252px); }
 }
 
 /* The magnifier occupies a registration mark. Its hit area covers the
@@ -170,7 +172,6 @@
 :root .machine-views .btn[aria-pressed="true"] { box-shadow: inset 0 -3px var(--accent); }
 .game-dialog .machine-interior:focus-visible { outline-offset: -3px; }
 .clip-maker .manual-press { margin-top: 8px; }
-.manual-press:focus-visible, .wire-orders:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .machine-dialog .dialog-close { flex-shrink: 0; }
 .machine-dialog .manual-press { margin-bottom: 10px; }
 .machine-notes .btn { min-height: var(--density-control-size, 44px); overflow-wrap: anywhere; }

@@ -123,8 +123,8 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
         {!hasTabs && workshop}
         <div className="col-left">
           {businessPanel}
-          {hasTabs && mobile && active === 'Production' && workshop}
           {postHuman ? explorationPanel : panel('Production', <ManufacturingPanel snap={s} />, 'manufacturing')}
+          {hasTabs && mobile && active === 'Production' && workshop}
         </div>
         <div className="research-columns">
           <div className="col-center">

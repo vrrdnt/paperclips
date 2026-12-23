@@ -123,6 +123,30 @@ for (const [width, theme] of [[390, 'graphite'], [1280, 'paper']] as const) {
 
 test.describe('touch section views', () => {
   test.use({ hasTouch: true, isMobile: true });
+  for (const section of ['Production', 'Computing']) {
+    test(`bottom of the phone ${section} tab with two active qubits`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 720 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const save = JSON.parse(readFileSync('dev-saves/02-phase1-strategy.json', 'utf8'));
+      await page.addInitScript(state => {
+        Date.now = () => 1789200000000;
+        window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+        localStorage.setItem('upc_v2', JSON.stringify(state));
+      }, {
+        ...save, clips: 55700000, trust: 28, nextTrust: 75025000, processors: 8, memory: 20, creativity: 5032,
+        nextQchip: 2, qChips: [-.25, .619, ...Array(8).fill(0)], wire: 10200,
+      });
+      await openGame(page);
+      await page.getByRole('tab', { name: section, exact: true }).tap();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, document.body.scrollHeight);
+      });
+      await expect(page.locator(section === 'Production' ? '.workshop' : '.quantum-instrument')).toBeInViewport({ ratio: 1 });
+      await expect(page).toHaveScreenshot(`phone-${section.toLowerCase()}-375.png`, { animations: 'disabled' });
+    });
+  }
+
   for (const [file, section, width] of [
     ['03-phase1-late.json', 'Strategy', 390],
     ['05-phase2-swarm.json', 'Production', 390],

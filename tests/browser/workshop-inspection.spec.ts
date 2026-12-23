@@ -122,6 +122,38 @@ test('the tablet lens picks up the purchased motor and restores focus after rota
   await expect(opener).toBeInViewport({ ratio: 1 });
 });
 
+test.describe('phone production', () => {
+  test.use({ hasTouch: true, reducedMotion: 'no-preference' });
+
+  for (const [width, height] of [[320, 568], [375, 720], [700, 320]]) {
+    test(`the live machine sits below both purchases and returns with the tab at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const dialog = await load(page, { ...twin, nextQchip: 2, qChips: [-.25, .619, ...Array(8).fill(0)] });
+      const machine = page.locator('.workshop');
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const inPlace = () => machine.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        return box.top > bounds('.manufacturing-panel').bottom &&
+          box.top >= bounds('.app-header').bottom && box.bottom <= bounds('.section-tabs').top;
+      });
+      await expect.poll(inPlace).toBe(true);
+      await page.getByRole('tab', { name: 'Computing' }).tap();
+      await expect(machine).toHaveCount(0);
+      await expect(page.locator('.quantum-channel svg')).toHaveCount(10);
+      await expect(page.locator('.quantum-trace circle')).toHaveCount(2);
+      await expect(page.getByRole('button', { name: 'Quantum Compute' })).toHaveAccessibleDescription(/\+133 ops/);
+      await page.getByRole('tab', { name: 'Production' }).tap();
+      await expect.poll(inPlace).toBe(true);
+      await machine.tap();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('.workshop-gantry')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close' }).tap();
+      await expect.poll(inPlace).toBe(true);
+    });
+  }
+});
+
 test('an open inspection follows the press across rotation and returns to Production', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 710 });
   const dialog = await load(page, twin);
