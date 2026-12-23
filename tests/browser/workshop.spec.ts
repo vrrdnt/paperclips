@@ -2,6 +2,7 @@ import { openGame } from './openGame';
 import { openPausedWorkshop } from './openPausedWorkshop';
 import { expect, test } from '@playwright/test';
 import { THEMES } from '../../src/browser/theme';
+import { gearFor } from '../../src/components/workshop/machine';
 import { makeInitialState } from '../../src/game/state';
 import { buyWire, clipClick, makeClipper, makeMegaClipper } from '../../src/game/actions';
 import { purchaseProject } from '../../src/game/projects';
@@ -19,6 +20,23 @@ test.describe('machine close-ups', () => {
       if (view === 'Wire') await expect(dialog.locator('.workshop-wire')).toHaveAttribute('stroke-dasharray', '14 100');
       else await expect(dialog.locator('.workshop-drop')).toHaveCount(1);
       await expect(dialog.locator('.machine-figure')).toHaveScreenshot(`detail-${view.toLowerCase()}.png`, { scale: 'device' });
+    });
+  }
+});
+
+test.describe('twin press stroke', () => {
+  test.use({ deviceScaleFactor: 1.5, viewport: { width: 1280, height: 880 }, reducedMotion: 'no-preference' });
+  for (const [position, angle] of [['open', 0], ['closed', 45]] as const) {
+    test(`the hydraulic heads are ${position} inside the frame`, async ({ page }) => {
+      const state = { ...makeInitialState(17), wire: 14375, wireSupply: 15750,
+        clipmakerLevel: 85, megaClipperLevel: 34, clipperBoost: 7.5, megaClipperBoost: 2.75,
+        projectFlags: { 7: 1, 8: 1, 9: 1, 10: 1, 16: 1, 22: 1, 23: 1, 24: 1, 25: 1, 1001: 1 } };
+      const { pitch } = gearFor(state);
+      await openPausedWorkshop(page, { ...state, clips: 900 * pitch + Math.ceil(pitch * angle / 360) });
+      await page.locator('.workshop').click();
+      const dialog = page.locator('.machine-dialog');
+      await dialog.getByRole('button', { name: 'Press', exact: true }).click();
+      await expect(dialog.locator('.machine-figure')).toHaveScreenshot(`press-${position}.png`, { scale: 'device' });
     });
   }
 });

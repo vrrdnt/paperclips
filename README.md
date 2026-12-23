@@ -41,6 +41,17 @@ first three clips fill the belt. The fourth pushes one over the end. Powered
 machines show a sample of production at high speeds. With reduced motion
 enabled the equipment stays still while inventory and upgrades keep updating.
 
+### Inside the MegaClipper
+
+Tap the machine and select **Press**. The two cylinders sit behind the
+striped beam. Follow each one down to the paperclip-shaped groove in its
+die, then out to the matching lane on the belt. The hydraulic upgrade
+connects the caps on the roof to a shared pump with two orange hoses.
+
+| Press raised | Dies closed |
+| --- | --- |
+| ![Two punches raised above the grooves in the bed](tests/browser/workshop.spec.ts-snapshots/press-open-win32.png) | ![Both rods extended and the punches touching the bed](tests/browser/workshop.spec.ts-snapshots/press-closed-win32.png) |
+
 ### On a phone
 
 The machine starts above **Make Paperclip**. Once tabs unlock, scroll to the

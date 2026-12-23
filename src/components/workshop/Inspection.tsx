@@ -44,11 +44,11 @@ const Fittings = memo(function Fittings({ view, flags, arm, twin }: FittingsProp
   </dl>;
 });
 
-function description(view: View, s: DisplaySnapshot) {
+function description(view: View, s: DisplaySnapshot, megaStage: number) {
   if (view === 'belt') return tr(s.clipmakerLevel || s.megaClipperLevel ? 'workshop.output' : 'workshop.indexing');
   if (view === 'wire') return tr('workshop.feed');
   if (view === 'press') {
-    if (s.megaClipperLevel) return tr('workshop.ram');
+    if (s.megaClipperLevel) return tr(megaStage >= 2 ? 'workshop.hydraulic' : 'workshop.ram');
     return tr(s.megaClipperFlag ? 'workshop.mount' : 'workshop.single');
   }
   if (s.megaClipperLevel) return tr(view === 'drive' ? 'workshop.rollers' : 'workshop.twin');
@@ -104,6 +104,7 @@ export function Inspection({ snap, gear, initialView, onClose }: Props) {
   const [view, setView] = useState(initialView);
   const interior = useRef<HTMLDivElement>(null);
   const title = tr('workshop.title');
+  const drawing = machine(snap, reduced, gear);
   return <Dialog title={title} onClose={onClose} className="machine-dialog">
     <div className="dialog-heading">
       <h2>{title}</h2>
@@ -119,7 +120,7 @@ export function Inspection({ snap, gear, initialView, onClose }: Props) {
     </div>
     <div ref={interior} className="machine-interior" tabIndex={0} role="region" aria-label={tr(`workshop.${view}`)}>
       <div className="machine-figure">
-        <MachineDrawing focus={view} moving={!reduced} {...machine(snap, reduced, gear)} />
+        <MachineDrawing focus={view} moving={!reduced} {...drawing} />
       </div>
       <div className="machine-notes">
         <MakePaperclip available={snap.wire >= 1} />
@@ -130,7 +131,7 @@ export function Inspection({ snap, gear, initialView, onClose }: Props) {
         {snap.wire < 1 && <p className="market-warning" role="status">
           {tr(view === 'wire' ? 'workshop.noWire' : 'workshop.empty')}
         </p>}
-        <p>{description(view, snap)}</p>
+        <p>{description(view, snap, drawing.megaStage)}</p>
         <Fittings view={view} flags={snap.projectFlags} arm={snap.wireBuyerStatus} twin={snap.megaClipperLevel > 0} />
       </div>
     </div>

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { gearFor } from '../../src/components/workshop/machine';
+import { makeInitialState } from '../../src/game/state';
 import { openPausedWorkshop } from './openPausedWorkshop';
 
 async function make(page: Page, amount: number) {
@@ -171,6 +173,46 @@ test('a saved MegaClipper feeds one strand through opposite rolls and stamps bot
   await page.getByRole('button', { name: /^Buy wire / }).click();
   await expect(strand).toHaveCount(1);
   expect(await pose()).toEqual(idle);
+});
+
+test('both punches land flush on their dies and cast a tighter shadow as they descend', async ({ page }) => {
+  const state = { ...makeInitialState(17), clipmakerLevel: 85, megaClipperLevel: 34,
+    clipperBoost: 7.5, megaClipperBoost: 2.75, wire: 1e6, wireSupply: 1e6 };
+  const { pitch } = gearFor(state);
+  await openPausedWorkshop(page, { ...state, clips: pitch });
+  const pose = () => page.locator('.workshop').evaluate(el => {
+    const seats = el.querySelectorAll<SVGRectElement>('.workshop-seat rect');
+    const gaps = Array.from(el.querySelectorAll<SVGRectElement>('.workshop-shoe rect'), (shoe, i) => {
+      // In the bed's coordinate system the conveyor slopes down by .92.
+      // The foot is inset from the front edge, even when fully closed.
+      const foot = new DOMPoint(0, shoe.height.baseVal.value).matrixTransform(shoe.getCTM()!)
+        .matrixTransform(seats[i].getCTM()!.inverse());
+      return { inset: -foot.x, lift: .92 * foot.x - foot.y };
+    });
+    return { gaps, shadow: Number(el.querySelector('.workshop-contact')!.getAttribute('opacity')) };
+  });
+  const open = await pose();
+  const stroke = Math.ceil(pitch / 8);
+  await make(page, stroke);
+  await page.clock.runFor(64);
+  const halfway = await pose();
+  await page.clock.runFor(224);
+  const closed = await pose();
+  for (const sample of [open, halfway, closed]) {
+    expect(sample.gaps).toHaveLength(2);
+    for (const { inset } of sample.gaps) expect(inset).toBeCloseTo(4);
+  }
+  for (const lane of [0, 1]) {
+    expect(open.gaps[lane].lift).toBeCloseTo(25);
+    expect(halfway.gaps[lane].lift).toBeGreaterThan(9);
+    expect(halfway.gaps[lane].lift).toBeLessThan(16);
+    expect(closed.gaps[lane].lift).toBeCloseTo(0);
+  }
+  expect(halfway.shadow).toBeGreaterThan(open.shadow);
+  expect(halfway.shadow).toBeLessThan(closed.shadow);
+  await make(page, stroke);
+  await page.clock.runFor(288);
+  expect(await pose()).toEqual(open);
 });
 
 test('twin presses discharge two distinct clips and reduced motion clears both immediately', async ({ page }) => {

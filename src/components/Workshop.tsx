@@ -94,7 +94,7 @@ const MachineBody = memo(function MachineBody({ view }: { view: DrawingProps }) 
     {auto > 0 && <Counter count={auto} />}
     {twin && <Counter count={mega} mega />}
     {twin ? <MegaClipper feed={feed} stage={view.megaStage} drive={view.autoStage}
-      diagrams={view.diagrams} supplied={supplied} /> : <g className="workshop-single">
+      diagrams={view.diagrams} /> : <g className="workshop-single">
       {feed}
       <Press supplied={supplied} />
       <path d="M272 200l9 4v16l-9 -4Z" fill="var(--shade)" />
@@ -115,7 +115,7 @@ export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
   return <svg aria-hidden="true" viewBox={crops[view.focus ?? 'whole']} stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
     <g id={view.detailId}>
       <MachineBody view={view} />
-      {twin && <MegaTools stage={view.megaStage} drive={view.autoStage} angle={belt.shaft} />}
+      {twin && <MegaTools stage={view.megaStage} drive={view.autoStage} supplied={view.supplied} angle={belt.shaft} />}
     </g>
     {showBelt && <Conveyor clips={view.clips} twin={twin} belt={belt} />}
   </svg>;

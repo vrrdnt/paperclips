@@ -154,6 +154,16 @@ test.describe('phone production', () => {
   }
 });
 
+for (const [boost, label] of [[1, 'Each cap on the roof'], [1.75, 'Two hoses run from the pump']] as const) {
+  test(`the Press notes describe the installed roof fittings at ${boost}×`, async ({ page }) => {
+    const dialog = await load(page, { ...makeInitialState(11), clips: 6, megaClipperLevel: 1, megaClipperBoost: boost });
+    await page.locator('.workshop').click();
+    await dialog.getByRole('button', { name: 'Press', exact: true }).click();
+    await expect(dialog.locator('.workshop-hydraulics')).toHaveCount(boost === 1 ? 0 : 1);
+    await expect(dialog.locator('.machine-notes')).toContainText(label);
+  });
+}
+
 test('an open inspection follows the press across rotation and returns to Production', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 710 });
   const dialog = await load(page, twin);
