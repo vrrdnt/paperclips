@@ -100,7 +100,11 @@ out. Each stage runs only with a whole machine and positive projected
 output. The drawing can show a single working stage using a reserve.
 The trays indicate whether there is stock. The readings below the drawing
 use the actual rates. Reserve changes use harvesting minus winding and
-winding minus clip output, all in units per second.
+winding minus clip output, all in units per second. The inspection
+distinguishes projected factory output from the main counter's last measured
+second. Its demand gauge explains whether the press is waiting for the first
+unit, short of wire, drawing from storage or receiving enough from the drones.
+Choosing a step scrolls the new drawing into view.
 
 `DroneLine` interpolates the existing display samples only for a visible
 live view. The small drawing targets 30 frames per second and the enlarged

@@ -168,6 +168,39 @@ test('the drawing routes stored matter and wire independently of idle or missing
   await expect(diagram.locator('[data-cargo="wire"]')).toHaveCount(0);
 });
 
+test('a factory can be short of wire, supplied directly, or draw from the reserve', async ({ page }) => {
+  await start(page, 390, { ...ground, clipRate: 5678 });
+  await expect(page.locator('.clip-maker .stat-row').filter({ hasText: 'Clips/sec' }).locator('.stat-value'))
+    .toHaveText('5.7 thousand');
+  await page.locator('.wire-open').click();
+  const dialog = page.getByRole('dialog', { name: 'Wire Production' });
+  const meter = dialog.getByRole('meter', { name: 'Factory wire demand met' });
+  const supply = dialog.locator('.factory-supply');
+  const clipRate = dialog.locator('.stat-row').filter({ hasText: 'Clips pressed/sec' });
+  await expect(dialog.getByRole('heading', { name: 'Projected rates at current settings' })).toBeVisible();
+  await expect(clipRate.locator('dd')).toHaveText('800');
+  await expect(meter).toHaveText('80%');
+  await expect(meter).toHaveAttribute('aria-valuetext', /Enough wire for 800 of 1K clips per second/);
+  await expect(supply).toContainText('200 more wire/sec');
+  await change(page, { wire: 2 });
+  await expect(meter).toHaveText('100%');
+  await expect(supply).toContainText('Stored wire supplies 200 wire/sec.');
+  await change(page, { wire: 0, wireDroneRate: 10 });
+  await expect(meter).toHaveText('100%');
+  await expect(supply).toContainText('every delivery as it arrives');
+  await change(page, { factoryRate: 8 });
+  await expect(supply).toContainText('Extra wire goes into storage.');
+  await change(page, { sliderPos: 200, wire: .5 });
+  await expect(meter).toHaveText('0%');
+  await expect(supply).toContainText('at least 1 wire');
+  await change(page, { farmLevel: 0 });
+  await expect(meter).toHaveCount(0);
+  await expect(supply).toContainText('No power');
+  await change(page, { farmLevel: 1, factoryLevel: 0 });
+  await expect(meter).toHaveCount(0);
+  await expect(supply).toContainText('No factories');
+});
+
 async function saveText(page: Page) {
   return page.evaluate(async () => {
     const runtime = '/src/game/runtime.ts';
@@ -289,6 +322,41 @@ test('a compact line skips excess frames and only the active view animates', asy
 
 test.describe('the drone line on a phone', () => {
   test.use({ deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('the last digit and percent sign stay clear of the scrollbar between steps', async ({ page }) => {
+    await start(page, 320, JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')));
+    await page.locator('.wire-open').tap();
+    const dialog = page.locator('.wire-inspection');
+    const interior = dialog.locator('.machine-interior');
+    for (const [width, height] of [[360, 740], [390, 844], [700, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const step of ['Live', 'Wind', 'Press']) {
+        await dialog.getByRole('button', { name: step, exact: true }).tap();
+        await expect.poll(() => interior.evaluate(el => {
+          const right = el.getBoundingClientRect().left + el.clientWidth;
+          const labels = el.querySelectorAll('dd, [role="meter"]');
+          return el.scrollWidth === el.clientWidth && labels.length === 6 &&
+            [...labels].every(label => label.getBoundingClientRect().right <= right + .5);
+        })).toBe(true);
+      }
+    }
+  });
+
+  test('changing a step brings the drawing back after scrolling down to the rates', async ({ page }) => {
+    await start(page, 375, ground);
+    await page.setViewportSize({ width: 375, height: 440 });
+    await page.locator('.wire-open').tap();
+    const dialog = page.locator('.wire-inspection');
+    const interior = dialog.locator('.machine-interior');
+    for (const step of ['Load', 'Wind', 'Press', 'Pass', 'Live']) {
+      await interior.evaluate(el => el.scrollTop = el.scrollHeight);
+      expect(await interior.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      await dialog.getByRole('button', { name: step, exact: true }).tap();
+      await expect(dialog.getByRole('region', { name: step, exact: true })).toBeVisible();
+      await expect.poll(() => interior.evaluate(el => el.scrollTop)).toBe(0);
+      await expect(dialog.getByRole('img')).toBeInViewport({ ratio: .99 });
+    }
+  });
 
   test('a touch close-up stays on its factory line through rotation', async ({ page }) => {
     await start(page, 390, JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')));

@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { localizedCompact, localizedScientific, localizedShort, localizedUtilization, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
@@ -23,25 +23,53 @@ function Output({ stage, label, rate }: { stage: string; label: string; rate: nu
 
 type MillReadings = Pick<ProductionForecast, 'requiredWire' | 'clips' | 'harvest' | 'winding'> & { powered: boolean };
 
-function Supply({ flow }: { flow: MillReadings }) {
-  if (flow.requiredWire <= 0) {
-    return <div>
-      <dt><b>{tr('wireMill.factory')}</b><span>{flow.powered ? tr('wireMill.noFactories') : tr('wireMill.noPower')}</span></dt>
-      <dd>—</dd>
-    </div>;
-  }
-  const ratio = flow.clips / flow.requiredWire;
-  const filled = flow.clips === flow.requiredWire;
+function demandMeter(clips: number, requiredWire: number, powered: boolean) {
+  if (requiredWire <= 0) return { idle: tr(powered ? 'wireMill.noFactories' : 'wireMill.noPower') };
+  const ratio = clips / requiredWire;
   const reading = localizedUtilization(ratio, 1);
   const detail = tr('wireMill.capacity', {
-    supplied: reading, output: rateText(flow.clips * 100), capacity: rateText(flow.requiredWire * 100),
+    supplied: reading, output: rateText(clips * 100), capacity: rateText(requiredWire * 100),
   });
-  return <div title={detail} data-supplied={filled ? 'full' : flow.clips > 0 ? 'partial' : 'none'}>
-    <dt><b>{tr('wireMill.factory')}</b><span>{tr('wireMill.demandMet')}</span></dt>
-    <dd>
-      <span role="meter" aria-label={tr('wireMill.demand')} aria-valuenow={100 * ratio} aria-valuemin={0}
-        aria-valuemax={100} aria-valuetext={detail}>{reading}</span>
-    </dd>
+  const meter = <span role="meter" aria-label={tr('wireMill.demand')} aria-valuenow={100 * ratio}
+    aria-valuemin={0} aria-valuemax={100} aria-valuetext={detail}>{reading}</span>;
+  return { ratio, detail, meter, state: clips === requiredWire ? 'full' : clips > 0 ? 'partial' : 'none' };
+}
+
+function Supply({ flow }: { flow: MillReadings }) {
+  const demand = demandMeter(flow.clips, flow.requiredWire, flow.powered);
+  return <div title={demand.detail} data-supplied={demand.state}>
+    <dt><b>{tr('wireMill.factory')}</b><span>{demand.idle ?? tr('wireMill.demandMet')}</span></dt>
+    <dd>{demand.meter ?? '—'}</dd>
+  </div>;
+}
+
+// The press can use the whole delivery without putting a single unit in
+// storage. State the shortfall separately from the change in stored wire.
+function supplyNote(line: ProductionForecast) {
+  if (line.wire > 0 && line.wire < 1) return tr('wireMill.minimum');
+  if (line.clips < line.requiredWire) {
+    return tr('wireMill.shortfall', { rate: rateText((line.requiredWire - line.clips) * 100) });
+  }
+  const used = line.clips * 100;
+  if (line.winding < used) return tr('wireMill.drawdown', { rate: rateText(used - line.winding) });
+  return tr(line.winding === used ? 'wireMill.direct' : 'wireMill.surplus');
+}
+
+function FactorySupply({ line }: { line: ProductionForecast }) {
+  const demand = demandMeter(line.clips, line.requiredWire, line.power > 0);
+  if (demand.ratio === undefined) return <div className="stat-row factory-supply">
+    <span className="stat-label">{tr('wireMill.factory')}</span>
+    <span className="stat-value">{demand.idle}</span>
+  </div>;
+  return <div className="factory-supply" data-supplied={demand.state}>
+    <div className="stat-row">
+      <span className="stat-label">{tr('wireMill.demand')}</span>
+      {demand.meter}
+    </div>
+    <div className="factory-scale" aria-hidden="true">
+      <div style={{ width: `${demand.ratio * 100}%` }} />
+    </div>
+    <p>{supplyNote(line)}</p>
   </div>;
 }
 
@@ -73,6 +101,7 @@ function Inspection({ route, line, ticks, onClose }: {
   route: Route; line: ProductionForecast; ticks: number; onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>('live');
+  const interior = useRef<HTMLDivElement>(null);
   const output = line.clips * 100;
   return <Dialog className="machine-dialog wire-inspection" title={tr('spacePanel.wireProduction')} onClose={onClose}>
     <div className="dialog-heading">
@@ -80,21 +109,26 @@ function Inspection({ route, line, ticks, onClose }: {
       <Btn className="dialog-close" onClick={onClose} aria-label={tr('console.close')}><X size={16} aria-hidden="true" /></Btn>
     </div>
     <div className="machine-views" role="group" aria-label={tr('wireMill.views')}>
-      {steps.map(view => <Btn key={view} onClick={() => setStep(view)} aria-pressed={step === view}>
+      {steps.map(view => <Btn key={view} aria-pressed={step === view} onClick={() => {
+        setStep(view);
+        interior.current?.scrollTo(0, 0);
+      }}>
         {tr(`wireMill.${view}`)}
       </Btn>)}
     </div>
-    <div className="machine-interior" tabIndex={0}>
+    <div ref={interior} className="machine-interior" tabIndex={0} role="region" aria-label={tr(`wireMill.${step}`)}>
       <div className="wire-view">
         <DroneLine {...route} ticks={step === 'live' ? ticks : HANDOFF} step={step} />
         <p role="status">{description(route, step)}</p>
       </div>
       <div className="machine-notes">
+        <h3>{tr('wireMill.projected')}</h3>
         <dl className="machine-readings">
           <Rate label={tr('spacePanel.matterSec')} rate={line.harvest} />
           <Rate label={tr('spacePanel.wireSec')} rate={line.winding} />
-          <Rate label={tr('businessPanel.clipsSec')} rate={output} />
+          <Rate label={tr('wireMill.factoryRate')} rate={output} />
         </dl>
+        <FactorySupply line={line} />
         <h3>{tr('wireMill.reserve')}</h3>
         <dl>
           <Rate label={tr('wireMill.inStock')} rate={line.harvest - line.winding} net />
