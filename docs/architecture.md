@@ -48,9 +48,10 @@ position to keep trust controls beside exploration. On narrower screens
 they follow exploration. CSS moves the panels without remounting them.
 
 `useSectionNavigation` keeps the selected section and scroll offsets in
-memory. When a resize introduces tabs, it selects the section containing
-keyboard focus before hiding the other panels. A focused control stays clear
-of the header and tabs. Otherwise the section reopens at its saved offset.
+memory. When a resize introduces tabs, an open inspection keeps its
+own section visible, including after a touch that leaves no keyboard focus.
+Otherwise the focused control determines the section and stays clear of the
+header and tabs. An unfocused section reopens at its saved offset.
 Imports and new runs reset these offsets. Removing the active section
 returns the player to Production. `PanelVisibility` cancels held buttons in
 hidden sections. A held button watches only its initiating pointer. Releasing
@@ -241,6 +242,13 @@ same-page history entry for Back, and visual-viewport sizing during keyboard
 input. It is also used by header dialogs. Neither dialog nor section state is
 serialized. Dialog height subtracts its top margin and bottom safe area from
 the visual viewport to keep the content within the available screen height.
+
+The foreground follows the order of native dialogs, including the temporary
+progress meter. Opening a dialog stops held panel controls, the workshop belt,
+the drone line, quantum needles, tournament flashes and battle paints behind it.
+An open machine inspection keeps its own controls and animation. The game
+continues to produce clips and collect history. Closing a dialog shows the
+current readings without replaying skipped motion.
 
 Artifacts open on the available collection, with a separate keyboard-accessible
 World map tab and a name/effect filter for collections over eight items. The list

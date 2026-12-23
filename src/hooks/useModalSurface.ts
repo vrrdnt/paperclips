@@ -1,4 +1,24 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+
+type Surface = RefObject<HTMLDialogElement>;
+let surfaces: Surface[] = [];
+const listeners = new Set<() => void>();
+
+function updateSurfaces(next: Surface[]) {
+  surfaces = next;
+  for (const notify of listeners) notify();
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => { listeners.delete(notify); };
+}
+
+// The game is in front when no dialogs are open. A progress overlay may
+// cover an existing dialog, and Back can remove the lower one first.
+export function useForeground(surface?: Surface) {
+  return useSyncExternalStore(subscribe, () => surfaces[surfaces.length - 1] === surface);
+}
 
 /** Modal placement and focus are independent of the optional Back entry. */
 export function useModalSurface(kind: 'dialog' | 'progress') {
@@ -11,6 +31,7 @@ export function useModalSurface(kind: 'dialog' | 'progress') {
     opener.current ??= document.activeElement as HTMLElement | null;
     const trigger = opener.current;
     dialog.showModal();
+    updateSurfaces([...surfaces, ref]);
     const viewport = window.visualViewport;
     const resize = () => {
       dialog.style.setProperty('--viewport-height', `${viewport?.height ?? window.innerHeight}px`);
@@ -23,6 +44,7 @@ export function useModalSurface(kind: 'dialog' | 'progress') {
       viewport?.removeEventListener('resize', resize);
       viewport?.removeEventListener('scroll', resize);
       dialog.close();
+      updateSurfaces(surfaces.filter(surface => surface !== ref));
       // React may still be removing inert or installing the next layout.
       // Respect native restoration and any newer choice of focus.
       queueMicrotask(() => {

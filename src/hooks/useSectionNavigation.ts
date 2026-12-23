@@ -61,7 +61,10 @@ export function useSectionNavigation(sections: readonly Section[], dialogOwner?:
     const change = () => {
       // Choose the focused section before the other columns become hidden.
       if (query.matches) {
-        const owner = dialogOwner ?? focusedControl()?.closest<HTMLElement>('[data-section]')?.dataset.section;
+        // A tapped dialog may have no focus-visible control. Hiding its
+        // parent would leave the page inert behind an invisible modal.
+        const target = document.querySelector('[data-section] dialog[open]') ?? focusedControl();
+        const owner = dialogOwner ?? target?.closest<HTMLElement>('[data-section]')?.dataset.section;
         const section = sections.find(section => section === owner);
         if (section) setSelected(section);
       }

@@ -290,6 +290,25 @@ test('a compact line skips excess frames and only the active view animates', asy
 test.describe('the drone line on a phone', () => {
   test.use({ deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' });
 
+  test('a touch close-up stays on its factory line through rotation', async ({ page }) => {
+    await start(page, 390, JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')));
+    await page.getByRole('tab', { name: 'Computing' }).tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    const open = page.locator('.wire-open');
+    await open.tap();
+    const dialog = page.getByRole('dialog', { name: 'Wire Production' });
+    const wind = dialog.getByRole('button', { name: 'Wind', exact: true });
+    await wind.tap();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('.section-tabs [aria-selected=true]')).toHaveText('Production');
+    await expect(dialog).toBeInViewport({ ratio: .99 });
+    await expect(wind).toHaveAttribute('aria-pressed', 'true');
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: .99 });
+  });
+
   test('pass, wind, load and press at the handoff points', async ({ page }) => {
     await start(page, 390, JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')));
     await page.setViewportSize({ width: 390, height: 844 });

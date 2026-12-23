@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { useModalSurface } from '../../hooks/useModalSurface';
+import { useForeground, useModalSurface } from '../../hooks/useModalSurface';
+import { PanelVisibility } from './PanelVisibility';
 
 interface Props {
   title: string;
@@ -13,6 +14,7 @@ let nextDialog = 0;
 /** Native focus containment plus a same-page Back entry for browser/TWA overlays. */
 export function Dialog({ title, onClose, children, className = '' }: Props) {
   const ref = useModalSurface('dialog');
+  const active = useForeground(ref);
   const closeRef = useRef(onClose);
   useLayoutEffect(() => {
     closeRef.current = onClose;
@@ -54,7 +56,7 @@ export function Dialog({ title, onClose, children, className = '' }: Props) {
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
       } }}>
-      {children}
+      <PanelVisibility.Provider value={active}>{children}</PanelVisibility.Provider>
     </dialog>
   );
 }

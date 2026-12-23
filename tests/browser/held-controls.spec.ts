@@ -140,3 +140,29 @@ test('keyboard activation during a hold does not turn the release into another p
   await make.click();
   await expect(clips).toHaveText('4');
 });
+
+test('a short inspection cancels a panel hold and accepts a new hold inside the dialog', async ({ page }) => {
+  const { make, clips } = await start(page);
+  await page.mouse.down();
+  await page.clock.runFor(100);
+  const inspect = page.locator('.workshop-open');
+  await inspect.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  // The original target is back under the pointer before its delay expires.
+  await page.clock.runFor(1100);
+  await page.mouse.up();
+  await expect(clips).toHaveText('0');
+  await inspect.press('Enter');
+  const inside = dialog.getByRole('button', { name: 'Make Paperclip', exact: true });
+  await inside.hover();
+  await page.mouse.down();
+  await page.clock.runFor(1100);
+  await page.mouse.up();
+  await expect(clips).toHaveText('2');
+  await page.keyboard.press('Escape');
+  await make.tap();
+  await expect(clips).toHaveText('3');
+});

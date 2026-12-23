@@ -115,6 +115,16 @@ test('offscreen fleet tabs stop painting and resume with the live battle', async
   expect(await paints()).toBe(hidden);
   await page.getByRole('tab', { name: 'Fleet' }).click();
   await expect.poll(paints).toBeGreaterThan(hidden);
+
+  await page.locator('[data-header-actions]').click();
+  await page.getByRole('button', { name: 'Changelog', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const covered = await paints();
+  await page.clock.runFor(500);
+  expect(await paints()).toBe(covered);
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(paints).toBeGreaterThan(covered);
 });
 
 test('reduced motion keeps tournament results and phase news without flashes', async ({ page }) => {
@@ -142,3 +152,52 @@ test('reduced motion keeps tournament results and phase news without flashes', a
   await expect(page.locator('.phase-transition')).toBeVisible();
   await expect(page.locator('.phase-transition')).toHaveCSS('animation-name', 'none');
 });
+
+for (const [stage, section, selector] of [
+  ['03-phase1-late', 'Production', '.workshop > svg'],
+  ['03-phase1-late', 'Computing', '.quantum-instrument'],
+  ['05-phase2-swarm', 'Production', '.wire-open .drone-line'],
+]) {
+  test(`a dialog parks ${selector} without stopping production`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const epoch = new Date('2026-09-13T00:00:00Z');
+    await page.clock.install({ time: epoch });
+    await page.clock.pauseAt(epoch);
+    const save = JSON.parse(readFileSync(`dev-saves/${stage}.json`, 'utf8'));
+    await page.addInitScript(save => localStorage.setItem('upc_v2', JSON.stringify(save)),
+      { ...save, wire: 2e9, randomState: 123 });
+    await openGame(page);
+    await page.getByRole('tab', { name: section, exact: true }).click();
+    const drawing = page.locator(selector);
+    await drawing.scrollIntoViewIfNeeded();
+    await page.clock.runFor(250);
+    await drawing.evaluate(el => {
+      let count = 0;
+      new MutationObserver(() => document.body.dataset.paints = String(++count))
+        .observe(el, { childList: true, attributes: true, subtree: true });
+    });
+    const paints = async () => Number(await page.locator('body').getAttribute('data-paints'));
+    await page.clock.runFor(500);
+    expect(await paints()).toBeGreaterThan(0);
+    await page.locator('[data-header-actions]').click();
+    await page.getByRole('button', { name: 'Changelog', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.clock.runFor(250);
+    const parked = await paints();
+    await page.clock.runFor(1000);
+    const live = await page.evaluate(async () => {
+      const modulePath = '/src/store/useGameStore.ts';
+      const { snap } = (await import(modulePath)).useGameStore.getState();
+      return { ticks: snap.ticks, clips: snap.clips };
+    });
+    expect(live.ticks).toBe(save.ticks + 200);
+    expect(live.clips).toBeGreaterThan(save.clips);
+    expect(await paints()).toBe(parked);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.clock.runFor(250);
+    const resumed = await paints();
+    await page.clock.runFor(500);
+    expect(await paints()).toBeGreaterThan(resumed);
+  });
+}

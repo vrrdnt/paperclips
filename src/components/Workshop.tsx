@@ -1,10 +1,11 @@
-import { memo, useCallback, useEffect, useId, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useId, useState } from 'react';
 import { ZoomIn } from 'lucide-react';
 import { autoClipperOutput } from '../game/production';
 import { tr } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { gearFor, machine, reelFill, type InspectionRequest, type View } from './workshop/machine';
 import { useKeyboardRecovery } from '../hooks/useKeyboardRecovery';
+import { PanelVisibility } from './ui/PanelVisibility';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { DisplaySnapshot } from '../store/useGameStore';
 import { useConveyor } from './workshop/useConveyor';
@@ -108,9 +109,10 @@ const MachineBody = memo(function MachineBody({ view }: { view: DrawingProps }) 
 
 export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
   const twin = view.mega > 0;
+  const active = useContext(PanelVisibility);
   const showBelt = view.focus !== 'wire';
   const full = view.clips === (twin ? 6 : 3);
-  const belt = useConveyor(view.angle, view.auto > 0 || twin, twin, view.moving && full && showBelt, view.focus);
+  const belt = useConveyor(view.angle, view.auto > 0 || twin, twin, active && view.moving && full && showBelt, view.focus);
   const crops = twin ? megaWindows : windows;
   return <svg aria-hidden="true" viewBox={crops[view.focus ?? 'whole']} stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
     <g id={view.detailId}>

@@ -2,6 +2,7 @@ import { tr } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Stock } from '../game/state';
+import { useForeground } from '../hooks/useModalSurface';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { SectionTabs, type Section } from './SectionTabs';
 import { getActiveProjects } from '../game/projects';
@@ -29,14 +30,14 @@ import { useGameStore, type DisplaySnapshot } from '../store/useGameStore';
 interface PanelSlotProps {
   section: Section;
   visible: boolean;
-  reconciling: boolean;
+  covered: boolean;
   children: ReactNode;
 }
 
 // Keep drafts and focus state mounted. Commit both visibility transitions so
 // held controls stop immediately and the first visible frame is always fresh.
-const PanelSlot = memo(function PanelSlot({ section, visible, reconciling, children }: PanelSlotProps) {
-  return <PanelVisibility.Provider value={visible && !reconciling}>
+const PanelSlot = memo(function PanelSlot({ section, visible, covered, children }: PanelSlotProps) {
+  return <PanelVisibility.Provider value={visible && !covered}>
     <div className="game-panel-slot" data-section={section} hidden={!visible}>{children}</div>
   </PanelVisibility.Provider>;
 }, (before, after) => !before.visible && !after.visible && before.section === after.section);
@@ -45,6 +46,7 @@ const PanelSlot = memo(function PanelSlot({ section, visible, reconciling, child
 export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; reconciling: boolean }) {
   useLocale();
   const reveals = useLayoutReveals();
+  const covered = !useForeground() || reconciling;
   // A direct subscription inside a panel would bypass the hidden slot.
   const histories = useGameStore(store => store.histories);
   const sales = useGameStore(store => store.sales);
@@ -100,7 +102,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     // is active. Mount their first frame so project reveals stay in sync.
     if (!sections.includes(section)) return null;
     return <PanelSlot key={key} section={section} visible={!mobile || active === section}
-      reconciling={reconciling}>{node}</PanelSlot>;
+      covered={covered}>{node}</PanelSlot>;
   }
   const businessPanel = panel('Production', <BusinessPanel snap={s} histories={histories} sales={sales} />, 'business');
   const explorationPanel = panel('Fleet', <SpaceExplorationPanel snap={s} />, 'exploration');
@@ -111,7 +113,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     hasDrifters={s.drifterCount > 0}
     showDisplay={!(s.dismantle >= 1 && s.endTimer1 >= 175)}
   />, 'combat');
-  const workshop = !postHuman && <Workshop snap={s} covered={!!inspection || !!holding} onInspect={setInspection} />;
+  const workshop = !postHuman && <Workshop snap={s} covered={covered} onInspect={setInspection} />;
 
   return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}

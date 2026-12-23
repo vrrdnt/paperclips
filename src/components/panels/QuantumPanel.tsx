@@ -1,7 +1,8 @@
-import { useId } from 'react';
+import { memo, useContext, useId } from 'react';
 import { Atom } from 'lucide-react';
 import { tr, localizedNumber } from '../../i18n';
 import { useLocale } from '../../i18n/react';
+import { PanelVisibility } from '../ui/PanelVisibility';
 import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
 import { QuantumInstrument } from '../ui/QuantumInstrument';
@@ -15,12 +16,17 @@ function formatOps(value: number) {
   return tr('quantumPanel.ops', { value1: value > 0 ? '+' : '', qPotential: localizedNumber(value) });
 }
 
-export function QuantumPanel({ snap: s }: { snap: DisplaySnapshot }) {
+export function QuantumPanel({ snap }: { snap: DisplaySnapshot }) {
+  const active = useContext(PanelVisibility);
+  if (snap.qFlag !== 1 || (snap.dismantle >= 5 && snap.endTimer4 >= 250)) return null;
+  return <Readout snap={snap} active={active} />;
+}
+
+// Keep the pulse, meter values and needles on the same sample while covered.
+const Readout = memo(function Readout({ snap: s }: { snap: DisplaySnapshot; active: boolean }) {
   useLocale();
   const readingId = useId();
   const reduced = useReducedMotion();
-  if (s.qFlag !== 1 || (s.dismantle >= 5 && s.endTimer4 >= 250)) return null;
-
   const { potential, coherence, operations, limited } = quantumPulse(s);
   const color = potential > 0 ? 'var(--success)' : potential < 0 ? 'var(--danger)' : 'var(--text-dim)';
 
@@ -52,4 +58,4 @@ export function QuantumPanel({ snap: s }: { snap: DisplaySnapshot }) {
       )}
     </SectionCard>
   );
-}
+}, (before, after) => !before.active && !after.active);

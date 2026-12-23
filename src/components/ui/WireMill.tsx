@@ -120,7 +120,7 @@ export function WireMill({ snap: s, line, complete }: Props) {
     <div className={complete ? 'wire-mill' : 'drone-yard'} role="group" aria-label={tr('wireMill.projected')}>
       <button type="button" className="wire-open" aria-haspopup="dialog" aria-label={tr('wireMill.inspect')}
         onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
-        <DroneLine {...route} ticks={open ? HANDOFF : ticks} />
+        <DroneLine {...route} ticks={ticks} />
       </button>
       {complete && <Readings orbit={route.orbit} harvest={line.harvest} winding={line.winding}
         clips={line.clips} requiredWire={line.requiredWire} powered={line.power > 0} />}
