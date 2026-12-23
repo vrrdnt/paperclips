@@ -214,6 +214,6 @@ repositories {
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
 
-        implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.1'
+        implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
 
 }
