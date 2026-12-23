@@ -92,7 +92,8 @@ export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
     {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
     {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
     {view.focus !== 'wire' &&
-      <Conveyor clips={view.clips} twin={twin} angle={angle} powered={auto > 0 || twin} moving={view.moving} />}
+      <Conveyor clips={view.clips} twin={twin} angle={angle} powered={auto > 0 || twin}
+        moving={view.moving} focus={view.focus} />}
   </svg>;
 });
 

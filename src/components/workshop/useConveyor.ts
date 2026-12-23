@@ -1,14 +1,44 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { PITCH } from './clipGeometry';
+import { exitBounds, fall, pastEdge, PITCH } from './clipGeometry';
+import type { View } from './machine';
 
-interface Flight { start: number; speed: number }
-interface Pose { offset: number; flights: Flight[]; now: number }
-const rest: Pose = { offset: 0, flights: [], now: 0 };
+interface Flight { start: number; speed: number; drop: ReturnType<typeof fall> }
+interface Pose { offset: number; flights: Flight[] }
+const rest: Pose = { offset: 0, flights: [] };
+
+// The SVG can overflow into the margins of a tall workshop. Transform
+// the actual crop into belt coordinates once per resize or view change.
+// A frame can then advance without reading layout from the DOM.
+function useViewport(enabled: boolean, twin: boolean, focus?: View) {
+  const ref = useRef<SVGGElement>(null);
+  const bounds = useRef<ReturnType<typeof exitBounds> | null>(null);
+  useLayoutEffect(() => {
+    const group = ref.current;
+    const drawing = group?.ownerSVGElement;
+    const crop = drawing?.parentElement;
+    if (!enabled || !group || !drawing || !crop) return;
+    const measure = () => {
+      const matrix = group.getScreenCTM();
+      const box = crop.getBoundingClientRect();
+      bounds.current = matrix && matrix.a > 0 && matrix.d > 0
+        ? exitBounds(twin, (box.right - matrix.e) / matrix.a, (box.bottom - matrix.f) / matrix.d)
+        : null;
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(crop);
+    observer.observe(drawing);
+    return () => observer.disconnect();
+  }, [enabled, twin, focus]);
+  return { ref, bounds };
+}
 
 // Interpolate the game's ten display updates per second. The belt moves
 // only for real output. A clip already over the lip finishes falling even
 // if the last piece of wire was used up on that stroke.
-export function useConveyor(angle: number, powered: boolean, twin: boolean, enabled: boolean) {
+export function useConveyor(angle: number, powered: boolean, twin: boolean, enabled: boolean, focus?: View) {
+  const { ref, bounds } = useViewport(enabled, twin, focus);
   const [pose, draw] = useState<Pose>(rest);
   const state = useRef({ angle, powered, twin, enabled, pose: rest, pending: 0, speed: 0 });
   const frame = useRef<number | null>(null);
@@ -45,17 +75,24 @@ export function useConveyor(angle: number, powered: boolean, twin: boolean, enab
       previous = now;
       belt.pending -= step;
       let offset = belt.pose.offset + step;
-      const flights = belt.pose.flights.filter(flight => now - flight.start < 1000);
+      const flights: Flight[] = [];
+      const track = (start: number, speed: number) => {
+        const age = (now - start) / 1000;
+        const drop = fall(age, speed, twin);
+        if (bounds.current ? pastEdge(drop, bounds.current) : age > 2) return;
+        flights.push({ start, speed, drop });
+      };
+      for (const flight of belt.pose.flights) track(flight.start, flight.speed);
       while (offset >= PITCH / 2) {
         const over = offset - PITCH / 2;
-        flights.push({ start: now - over / belt.speed * 1000, speed: belt.speed });
+        track(now - over / belt.speed * 1000, belt.speed);
         offset -= PITCH;
       }
-      belt.pose = { offset, flights, now };
+      belt.pose = { offset, flights };
       draw(belt.pose);
       frame.current = belt.pending || flights.length ? requestAnimationFrame(advance) : null;
     };
     frame.current = requestAnimationFrame(advance);
-  }, [angle, powered, twin, enabled]);
-  return pose;
+  }, [angle, powered, twin, enabled, bounds]);
+  return { ref, ...pose };
 }

@@ -1,9 +1,7 @@
 import { memo, useId } from 'react';
-import { clipPath, EDGE, fall, gauge, PITCH } from './clipGeometry';
+import { along, clipPath, EDGE, gauge, lane, PITCH } from './clipGeometry';
+import type { View } from './machine';
 import { useConveyor } from './useConveyor';
-
-const along = (u: number, v: number, down = 0) => `translate(${u + v} ${.46 * (u - v) + down})`;
-const lane = (twin: boolean, row: number) => twin ? 29 + row * 42 : 51;
 
 function Clip({ d, size, steel }: { d: string; size: number; steel: string }) {
   // Project the wire first, then shade it in screen space. This keeps the
@@ -57,17 +55,17 @@ const Frame = memo(function Frame({ steel, mouth, surface }: { steel: string; mo
   </>;
 });
 
-interface Props { clips: number; twin: boolean; powered: boolean; angle: number; moving: boolean }
+interface Props { clips: number; twin: boolean; powered: boolean; angle: number; moving: boolean; focus?: View }
 
-export const Conveyor = memo(function Conveyor({ clips, twin, powered, angle, moving }: Props) {
+export const Conveyor = memo(function Conveyor({ clips, twin, powered, angle, moving, focus }: Props) {
   const id = useId();
   const steel = id + '-steel', surface = id + '-surface', mouth = id + '-mouth';
   const full = clips === (twin ? 6 : 3);
-  const { offset, flights, now } = useConveyor(angle, powered, twin, full && moving);
+  const { ref, offset, flights } = useConveyor(angle, powered, twin, full && moving, focus);
   const load = { clips, twin, steel, incoming: offset > 2 };
   const motion = along(offset, 0);
 
-  return <g className="conveyor" transform="translate(389 274)">
+  return <g ref={ref} className="conveyor" transform="translate(389 274)">
     <Frame steel={steel} surface={surface} mouth={mouth} />
     <g clipPath={`url(#${surface})`} fill="none">
       <g transform={motion}>
@@ -80,14 +78,12 @@ export const Conveyor = memo(function Conveyor({ clips, twin, powered, angle, mo
     <g className="workshop-belt" clipPath={`url(#${mouth})`}>
       <g transform={motion}><Load {...load} /></g>
     </g>
-    {flights.map(({ start, speed }) => {
-      const f = fall((now - start) / 1000, speed, twin);
-      return <g key={start} className="workshop-drop">
+    {flights.map(({ start, drop }) =>
+      <g key={start} className="workshop-drop">
         {(twin ? [0, 1] : [0]).map(i =>
-          <g key={i} transform={along(EDGE + f.x, lane(twin, i), f.down)}>
-            <Clip d={clipPath(twin, f.pitch, i ? -f.roll : f.roll)} size={gauge(twin)} steel={steel} />
+          <g key={i} transform={along(EDGE + drop.x, lane(twin, i), drop.down)}>
+            <Clip d={clipPath(twin, drop.pitch, i ? -drop.roll : drop.roll)} size={gauge(twin)} steel={steel} />
           </g>)}
-      </g>;
-    })}
+      </g>)}
   </g>;
 });

@@ -78,6 +78,53 @@ test('the fourth stroke tips a raised clip off the lip and it falls after produc
   await expect(page.locator('.header-clip-number')).toHaveText('4');
 });
 
+test('slow clips clear a tall tablet drawing before disappearing', async ({ page }) => {
+  // Leave room for a non-overlay scrollbar beside the two columns.
+  await page.setViewportSize({ width: 800, height: 1180 });
+  await page.addInitScript(() => localStorage.setItem('paperclips.density', 'comfortable'));
+  await openPausedWorkshop(page, { clips: 36, autoClipperFlag: 1, clipmakerLevel: 1 });
+  const panel = page.locator('.workshop');
+  const frame = (await panel.boundingBox())!;
+  expect(frame.height).toBeGreaterThan(800);
+  const falling = panel.locator('.workshop-drop');
+  // Move a clip close to the edge. A single 100 ms sample from one
+  // AutoClipper takes it over the lip with little forward momentum.
+  await make(page, 1.2);
+  await page.clock.runFor(240);
+  await expect(falling).toHaveCount(0);
+  await make(page, .1);
+  await page.clock.runFor(176);
+  await expect(falling).toHaveCount(1);
+  const start = (await falling.boundingBox())!;
+  await page.clock.runFor(944);
+  await expect(falling).toHaveCount(1);
+  await expect.poll(async () => (await falling.boundingBox())?.y ?? 0).toBeGreaterThan(start.y + 200);
+  const later = (await falling.boundingBox())!;
+  expect(later.y + later.height).toBeLessThan(frame.y + frame.height);
+  expect(later.x + later.width).toBeLessThan(frame.x + frame.width);
+  await page.clock.runFor(640);
+  await expect(falling).toHaveCount(0);
+});
+
+test('a close-up stops drawing clips outside the frame and follows the next camera', async ({ page }) => {
+  await openPausedWorkshop(page, { clips: 3 });
+  await page.locator('.workshop').click();
+  const dialog = page.locator('.machine-dialog');
+  const belt = dialog.locator('.workshop-belt > g');
+  const drop = dialog.locator('.workshop-drop');
+  await dialog.getByRole('button', { name: 'Press', exact: true }).click();
+  const original = await belt.getAttribute('transform');
+  await make(page, 1);
+  await page.clock.runFor(224);
+  await expect(belt).not.toHaveAttribute('transform', original!);
+  await expect(drop).toHaveCount(0);
+  await page.clock.runFor(128);
+  await dialog.getByRole('button', { name: 'Belt', exact: true }).click();
+  await make(page, 1);
+  await page.clock.runFor(224);
+  await expect(drop).toHaveCount(1);
+});
+
 test('twin presses discharge two distinct clips and reduced motion clears both immediately', async ({ page }) => {
   await openPausedWorkshop(page, { clips: 6, megaClipperFlag: 1, megaClipperLevel: 1 });
   await make(page, 180);
