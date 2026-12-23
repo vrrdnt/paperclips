@@ -19,6 +19,8 @@ the base track AutoClippers and MegaClippers. Research fits the mounting rail,
 and buying the first MegaClipper adds the press and a second conveyor lane.
 
 Select the machine to inspect **Wire**, **Drive**, **Press** or **Belt**.
+On a tall [tablet drawing](tests/browser/workshop.spec.ts-snapshots/workshop-800-win32.png),
+tap either circle to go straight to the reel or drive.
 The controls in these views operate your current game. Escape, Close and
 the browser's Back button all return to the workshop.
 

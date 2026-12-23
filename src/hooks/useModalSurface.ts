@@ -34,6 +34,11 @@ export function useModalSurface(kind: 'dialog' | 'progress') {
         // A responsive layout may have remounted the same control in a
         // different column. Scroll its replacement into view on return.
         else if (trigger?.id) document.getElementById(trigger.id)?.focus();
+        // A close-up may no longer fit after rotation. Return to its
+        // enclosing drawing if the exact control is gone.
+        if (document.activeElement === document.body && trigger?.dataset.focusFallback) {
+          document.getElementById(trigger.dataset.focusFallback)?.focus();
+        }
         if (document.activeElement === document.body) {
           document.querySelector<HTMLElement>('[data-header-actions]')?.focus({ preventScroll: true });
         }

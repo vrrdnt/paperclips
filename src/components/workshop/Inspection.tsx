@@ -12,7 +12,7 @@ import { Btn } from '../ui/Btn';
 import { Dialog } from '../ui/Dialog';
 import { MakePaperclip } from '../ui/MakePaperclip';
 import { MachineDrawing } from '../Workshop';
-import { machine, type Gear, type View } from './machine';
+import { machine, type InspectionRequest, type View } from './machine';
 import { rateText } from './rateText';
 
 const views: View[] = ['whole', 'wire', 'drive', 'press', 'belt'];
@@ -91,16 +91,15 @@ function Readings({ view, snap: s }: { view: View; snap: DisplaySnapshot }) {
   </dl>;
 }
 
-interface Props {
+interface Props extends InspectionRequest {
   snap: DisplaySnapshot;
-  gear: Gear;
   onClose: () => void;
 }
 
-export function Inspection({ snap, gear, onClose }: Props) {
+export function Inspection({ snap, gear, initialView, onClose }: Props) {
   useLocale();
   const reduced = useReducedMotion();
-  const [view, setView] = useState<View>('whole');
+  const [view, setView] = useState(initialView);
   const interior = useRef<HTMLDivElement>(null);
   const title = tr('workshop.title');
   return <Dialog title={title} onClose={onClose} className="machine-dialog">

@@ -13,7 +13,8 @@ function showControl(target: Element, nav: HTMLElement | null) {
   const card = target.closest('.project-reveal, .workshop');
   let bounds = (card ?? target).getBoundingClientRect();
   if (bounds.height > bottom - top && card) {
-    bounds = (card.querySelector('button') ?? target).getBoundingClientRect();
+    const control = card.matches('.workshop') ? target : card.querySelector('button');
+    bounds = (control ?? target).getBoundingClientRect();
   }
   if (bounds.height > bottom - top) return;
   const heading = card && !card.previousElementSibling

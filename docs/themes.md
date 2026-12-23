@@ -46,6 +46,11 @@ same live inventory, upgrades and production actions as the main controls.
 The last winding and feed are a single path, drawn from the press back to
 the hub so shortening the path pulls the tail into the press.
 
+When the tablet layout has room, two circular details link directly to
+Wire and Drive. Each is a crop of the live assembly. The reel percentage
+describes the visible spool, so spare wire keeps it at 100%. The drive
+shows output per stroke until a motor replaces the hand crank.
+
 Three clips fill the single belt. The first MegaClipper adds a second lane.
 New output advances the belt and a clip past the lip finishes falling even
 if the press stops. Reduced motion leaves the stock and equipment visible

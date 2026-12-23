@@ -27,7 +27,7 @@
 .workshop > svg { overflow: visible; display: block; width: 88%; max-width: 620px; }
 /* Paper's ink colors are meant for light paper. The press has dark steel
    under the enamel, indicators and number plates in every theme. */
-:root[data-theme="paper"] :is(.workshop, .machine-figure) > svg {
+:root[data-theme="paper"] :is(.workshop, .machine-figure, .workshop-detail) > svg {
   --accent: #83bce8;
   --success: #92dda6;
   --danger: #fb8d77;
@@ -65,6 +65,89 @@
 .workshop-open::after { content: ''; position: absolute; inset: 0; }
 .workshop-open:hover, .workshop-open:focus-visible { color: var(--accent); }
 .workshop-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+
+/* The early two-column sheet gets its height from Production. Center the
+   lenses in its spare margins, aligned with the reel at x = 178 / 640.
+   Keep the right edge clear for clips falling from the belt. */
+@media (min-width: 768px) and (max-width: 999px) {
+  .app-body > .workshop { container-type: size; }
+}
+.workshop:has(.workshop-details) > svg { width: 97%; z-index: 1; pointer-events: none; }
+.workshop-details {
+  --lens: min(31cqw, 19cqh);
+  --center: calc(25cqh - 12cqw);
+  --line-start: calc(var(--center) + var(--lens) / 2 + 6px);
+  display: contents;
+}
+.workshop-details::before, .workshop-details::after {
+  content: '';
+  position: absolute;
+  left: 28.5%;
+  pointer-events: none;
+  color: var(--chart-neutral);
+  opacity: .6;
+}
+.workshop-details::before {
+  inset-block: var(--line-start);
+  border-left: 1px dashed;
+  mask: linear-gradient(black 50%, transparent 50% calc(50% + 22cqw), black 0);
+}
+.workshop-details::after {
+  top: 50%;
+  width: 21.5cqw;
+  height: 22cqw;
+  border-bottom: 1px dashed;
+  border-right: 1px dashed;
+}
+.workshop-detail {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  top: var(--center);
+  left: calc(28.5cqw - var(--lens) / 2);
+  right: 21%;
+  translate: 0 -50%;
+  gap: 4cqw;
+  cursor: zoom-in;
+  touch-action: manipulation;
+  border: 0;
+  background: none;
+  text-align: start;
+  font: inherit;
+  color: var(--text);
+}
+.workshop-detail:last-child { top: calc(100% - var(--center)); }
+.workshop-detail > svg {
+  width: var(--lens);
+  flex: none;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  outline-offset: 4px;
+  outline: 1px solid var(--border);
+}
+.workshop-detail:is(:hover, :focus-visible) > svg { outline-color: var(--accent); }
+.workshop-detail:focus-visible { outline: 2px solid var(--focus); outline-offset: 9px; }
+.detail-caption, .detail-caption > span { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.detail-caption > span > span {
+  font: 12px var(--font-mono);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.detail-caption strong { font: 600 14px var(--font-mono); }
+.detail-caption .detail-action {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--accent);
+}
+.detail-action svg { flex: none; }
+
 .machine-dialog.game-dialog {
   width: min(940px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
 }

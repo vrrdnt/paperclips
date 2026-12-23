@@ -1,12 +1,15 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useState } from 'react';
 import { ZoomIn } from 'lucide-react';
+import { autoClipperOutput } from '../game/production';
 import { tr } from '../i18n';
 import { useLocale } from '../i18n/react';
-import { gearFor, machine, type Gear, type View } from './workshop/machine';
+import { gearFor, machine, reelFill, type InspectionRequest, type View } from './workshop/machine';
+import { useKeyboardRecovery } from '../hooks/useKeyboardRecovery';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { DisplaySnapshot } from '../store/useGameStore';
 import { Conveyor } from './workshop/Conveyor';
 import { Counter } from './workshop/Counter';
+import { Details } from './workshop/Details';
 import { Drive } from './workshop/Drive';
 import { Feed } from './workshop/Feed';
 import { FormingDie, Gantry } from './workshop/Gantry';
@@ -72,7 +75,7 @@ const windows: Record<View, string> = {
   belt: '365 197 296 222',
 };
 
-type DrawingProps = ReturnType<typeof machine> & { focus?: View; moving: boolean };
+type DrawingProps = ReturnType<typeof machine> & { focus?: View; moving: boolean; detailId?: string };
 
 export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
   const { auto, mega, angle, supplied, annealed } = view;
@@ -80,57 +83,81 @@ export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
   const lift = 3 * (1 - Math.cos(angle * Math.PI / 180));
 
   return <svg aria-hidden="true" viewBox={windows[view.focus ?? 'whole']} stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
-    <Bed />
-    {auto > 0 && <Counter count={auto} />}
-    {twin && <Counter count={mega} mega />}
-    <Feed turns={view.turns} remaining={view.remaining} angle={angle} extrusion={view.extrusion}
-      lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />
-    <Press supplied={supplied} />
-    <path d="M272 200l9 4v16l-9 -4Z" fill="var(--shade)" />
-    <path d="M272 204l5 2v9l-5 -2Z" fill="var(--cut)" />
-    <Drive count={auto} stage={view.autoStage} angle={angle} />
-    {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
-    {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
+    <g id={view.detailId}>
+      <Bed />
+      {auto > 0 && <Counter count={auto} />}
+      {twin && <Counter count={mega} mega />}
+      <Feed turns={view.turns} remaining={view.remaining} angle={angle} extrusion={view.extrusion}
+        lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />
+      <Press supplied={supplied} />
+      <path d="M272 200l9 4v16l-9 -4Z" fill="var(--shade)" />
+      <path d="M272 204l5 2v9l-5 -2Z" fill="var(--cut)" />
+      <Drive count={auto} stage={view.autoStage} angle={angle} />
+      {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
+      {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
+    </g>
     {view.focus !== 'wire' &&
       <Conveyor clips={view.clips} twin={twin} angle={angle} powered={auto > 0 || twin}
         moving={view.moving} focus={view.focus} />}
   </svg>;
 });
 
-type ShopFrame = { snap: DisplaySnapshot; nearby: boolean; onInspect: (gear: Gear) => void };
+type ShopFrame = {
+  snap: DisplaySnapshot;
+  nearby: boolean;
+  detailed: boolean;
+  onInspect: (request: InspectionRequest) => void;
+};
 
 // Skip continuous movement out of view, but still install a purchase, switch
 // the loader and connect or disconnect the feed immediately. Both visibility
 // transitions render the live frame, including any wire drawn while away.
 function unchangedOffscreen(before: ShopFrame, after: ShopFrame) {
-  if (before.nearby || after.nearby || before.onInspect !== after.onInspect) return false;
+  if (before.nearby || after.nearby || before.detailed !== after.detailed || before.onInspect !== after.onInspect) return false;
   const a = before.snap, b = after.snap;
   return a.projectFlags === b.projectFlags && a.activeArtifacts === b.activeArtifacts &&
     a.clipmakerLevel === b.clipmakerLevel && a.megaClipperLevel === b.megaClipperLevel &&
     a.wireBuyerStatus === b.wireBuyerStatus && (a.wire >= 1) === (b.wire >= 1);
 }
 
-const Assembly = memo(function Assembly({ snap, onInspect, nearby }: ShopFrame) {
+const Assembly = memo(function Assembly({ snap, onInspect, nearby, detailed }: ShopFrame) {
   useLocale();
   const reduced = useReducedMotion();
   const [gear, shift] = useState(() => gearFor(snap));
   const next = gearFor(snap, gear);
   if (gear !== next) shift(next);
   const label = tr('workshop.inspect');
+  const detailId = useId();
+  const inspect = useCallback((button: HTMLButtonElement, initialView: View) => {
+    button.focus({ preventScroll: true });
+    onInspect({ gear: next, initialView });
+  }, [onInspect, next]);
   return <>
-    <MachineDrawing moving={nearby && !reduced} {...machine(snap, reduced, next)} />
+    <MachineDrawing detailId={detailId} moving={nearby && !reduced} {...machine(snap, reduced, next)} />
     <button type="button" id="inspect-machine" className="workshop-open" title={label} aria-label={label}
-      aria-haspopup="dialog" onClick={event => {
-        event.currentTarget.focus({ preventScroll: true });
-        onInspect(next);
-      }}>
+      aria-haspopup="dialog" onClick={event => inspect(event.currentTarget, 'whole')}>
       <ZoomIn aria-hidden="true" size={19} />
     </button>
+    {detailed && <Details source={detailId} fill={reelFill(snap)}
+      capacity={snap.clipmakerLevel ? autoClipperOutput(snap) : null} onInspect={inspect} />}
   </>;
 }, unchangedOffscreen);
 
-export function Workshop({ snap, covered, onInspect }: Omit<ShopFrame, 'nearby'> & { covered: boolean }) {
-  const frame = useRef<HTMLDivElement>(null);
+export function Workshop({ snap, covered, onInspect }: Omit<ShopFrame, 'nearby' | 'detailed'> & { covered: boolean }) {
+  const recovery = useKeyboardRecovery((_, group) => () => group.querySelector<HTMLButtonElement>('.workshop-open')?.focus());
+  const frame = recovery.ref;
+  const [detailed, setDetailed] = useState(false);
+  // Only the tall sheet beside the early production controls has space
+  // for callouts. Don't clone moving hardware for hidden views.
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !CSS.supports('width', '1cqw')) return;
+    const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      setDetailed(width >= 310 && width <= 500 && height >= 500 && width <= height * .88);
+    });
+    observer.observe(frame.current!);
+    return () => observer.disconnect();
+  }, [frame]);
+
   const [nearby, setNearby] = useState(true);
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -139,9 +166,9 @@ export function Workshop({ snap, covered, onInspect }: Omit<ShopFrame, 'nearby'>
     }, { rootMargin: '80px 0px' });
     observer.observe(frame.current!);
     return () => observer.disconnect();
-  }, []);
+  }, [frame]);
 
-  return <div className="workshop" ref={frame} data-section="Production">
-    <Assembly snap={snap} nearby={nearby && !covered} onInspect={onInspect} />
+  return <div className="workshop" {...recovery} data-section="Production">
+    <Assembly snap={snap} detailed={detailed} nearby={nearby && !covered} onInspect={onInspect} />
   </div>;
 }

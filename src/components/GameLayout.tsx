@@ -9,7 +9,7 @@ import { RevealContext, useLayoutReveals } from './ui/useRevealHighlight';
 import { Console } from './Console';
 import { Workshop } from './Workshop';
 import { Inspection } from './workshop/Inspection';
-import type { Gear } from './workshop/machine';
+import type { InspectionRequest } from './workshop/machine';
 import { BusinessPanel } from './panels/BusinessPanel';
 import { ManufacturingPanel } from './panels/ManufacturingPanel';
 import { ComputingPanel } from './panels/ComputingPanel';
@@ -72,7 +72,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
   }, [hasComputing, hasProjects, hasStrategy, hasFleet]);
   // Keep the inspection and its owner together when rotating the phone
   // relocates the workshop into the Production tab.
-  const [inspection, setInspection] = useState<Gear | null>(null);
+  const [inspection, setInspection] = useState<InspectionRequest | null>(null);
   const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } =
     useSectionNavigation(sections, inspection ? 'Production' : undefined);
   // Selection only needs the shared project lists, flags and map position.
@@ -146,7 +146,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
           {fleetControls && <>{designPanel}{combatPanel}</>}
         </div>}
       </main>
-      {!postHuman && inspection && <Inspection snap={s} gear={inspection} onClose={() => setInspection(null)} />}
+      {!postHuman && inspection && <Inspection snap={s} {...inspection} onClose={() => setInspection(null)} />}
 
         <footer style={{ textAlign: 'center', padding: '16px 0 4px', fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>{tr("gameLayout.basedOn")}{' '}
           <a href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer"

@@ -28,6 +28,7 @@ function clipsPerTurn(s: Input) {
 }
 
 export interface Gear { pitch: number; origin: number; angle: number }
+export interface InspectionRequest { gear: Gear; initialView: View }
 
 function shaftAngle(clips: number, gear: Gear) {
   const advance = (clips - gear.origin) % gear.pitch;
@@ -44,6 +45,10 @@ export function gearFor(s: Input, last?: Gear): Gear {
   return { pitch, origin: s.clips, angle: shaftAngle(s.clips, last) };
 }
 
+export function reelFill(s: Pick<Input, 'wire' | 'wireSupply'>) {
+  return s.wire >= 1 ? Math.min(1, s.wire / Math.max(1, s.wireSupply)) : 0;
+}
+
 /** Only the hardware and its current pose cross the memoized drawing boundary. */
 export function machine(s: Input, reduced: boolean, gear = gearFor(s)) {
   const flags = s.projectFlags;
@@ -54,7 +59,7 @@ export function machine(s: Input, reduced: boolean, gear = gearFor(s)) {
   const extrusion = Number(!!flags[7]) + Number(!!flags[8]);
   const buyer: Buyer = !s.wireBuyerFlag ? 'absent' : s.wireBuyerStatus === 1 ? 'on' : 'off';
   const supplied = s.wire >= 1;
-  const stock = supplied ? Math.min(20, s.wire / Math.max(1, s.wireSupply) * 20) : 0;
+  const stock = reelFill(s) * 20;
   return {
     auto: s.clipmakerLevel,
     mega: s.megaClipperLevel,

@@ -78,6 +78,50 @@ test('using the last wire and buying a spool are separate keyboard actions', asy
   await expect(page.locator('.header-clip-number')).toHaveText('1');
 });
 
+test('the tablet reel follows the last stroke, refilling and another pull', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 970 });
+  const dialog = await load(page, { ...makeInitialState(19), wire: 1, funds: 20 });
+  const reel = page.getByRole('button', { name: 'Inspect reel' });
+  await expect(reel).toHaveAccessibleDescription(/wire feed.*0\.1% full/i);
+  await page.getByRole('button', { name: 'Make Paperclip' }).click();
+  await expect(reel).toHaveAccessibleDescription(/wire feed.*out of wire/i);
+  await reel.locator('svg').first().click();
+  await expect(dialog.getByRole('region')).toHaveAccessibleName('Wire');
+  await expect(dialog.locator('.workshop-wire')).toHaveCount(0);
+  await dialog.getByRole('button', { name: /^Buy wire/ }).click();
+  await page.goBack();
+  await expect(reel).toBeFocused();
+  await expect(reel).toHaveAccessibleDescription(/wire feed.*100% full/i);
+  await page.getByRole('button', { name: 'Make Paperclip' }).click();
+  await expect(reel).toHaveAccessibleDescription(/wire feed.*99\.9% full/i);
+  await page.locator('.workshop').click();
+  await expect(dialog.getByRole('region')).toHaveAccessibleName('All');
+});
+
+test('the tablet lens picks up the purchased motor and restores focus after rotation', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  const dialog = await load(page, { ...makeInitialState(19), autoClipperFlag: 1, funds: 50 });
+  const drive = page.getByRole('button', { name: 'Inspect drive' });
+  const opener = page.locator('.workshop-open');
+  await expect(drive).toHaveAccessibleDescription(/hand crank.*1 per stroke/i);
+  await page.getByRole('button', { name: /^Buy AutoClipper/ }).click();
+  await expect(drive).toHaveAccessibleDescription(/motor capacity.*1\.0\/s/i);
+  await opener.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#inspect-wire')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(drive).toBeFocused();
+  await expect(drive).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('region')).toHaveAccessibleName('Drive');
+  await expect(dialog.locator('.workshop-motor')).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 710 });
+  await expect(page.locator('.workshop-details')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport({ ratio: 1 });
+});
+
 test('an open inspection follows the press across rotation and returns to Production', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 710 });
   const dialog = await load(page, twin);
