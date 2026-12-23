@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useGraphics } from '../browser/display';
 import type { Stock } from '../game/state';
 import { useForeground } from '../hooks/useModalSurface';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
@@ -113,7 +114,8 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     hasDrifters={s.drifterCount > 0}
     showDisplay={!(s.dismantle >= 1 && s.endTimer1 >= 175)}
   />, 'combat');
-  const workshop = !postHuman && <Workshop snap={s} covered={covered} onInspect={setInspection} />;
+  const graphics = useGraphics();
+  const workshop = graphics && !postHuman && <Workshop snap={s} covered={covered} onInspect={setInspection} />;
 
   return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}

@@ -24,12 +24,12 @@ function ArrayWing() {
 
 // Side elevation. Power, control and the launch frame are permanent.
 // Empty hardpoints stay visible before the first allocation.
-const Chassis = memo(function Chassis() {
+const Chassis = memo(function Chassis({ flight = false }: { flight?: boolean }) {
   return <g transform="translate(0 80)">
-    <g stroke="currentColor" opacity=".55" strokeWidth=".9">
+    {!flight && <g stroke="currentColor" opacity=".55" strokeWidth=".9">
       <path d="M6 -63v-10h10M6 63v10h10M354 63v10h-10M6 0H354" strokeDasharray="11 5 1 5" />
       <path d="M180 -76v9m0 135v9M168 -72h24m-24 144h24" />
-    </g>
+    </g>}
     <ArrayWing /><g transform="scale(1 -1)"><ArrayWing /></g>
     <path d="M71 -15H248L268 -11 281 -6V6L268 11 248 15H71Z" fill={shadow} />
     <path d="M243 -14L266 -9 275 -5H245M243 5H275L266 9 243 14" fill={plate} />
@@ -69,6 +69,22 @@ const mounts = {
   probeWire:   { Part: WireBay,    x: 166, y: 103, box: [134, 101, 64, 37] },
   probeCombat: { Part: Turret,     x: 214, y: 57, box: [193, 20, 78, 39] },
 } as const;
+
+// Reuse the actual fitted hardware in flight without the inspector's hit targets.
+export const FlyingProbe = memo(function FlyingProbe({ snap }: { snap: DisplaySnapshot }) {
+  return <g fill="none" stroke={ink} strokeWidth="2.1">
+    <Chassis flight />
+    {PROBE_ATTRIBUTES.map(key => {
+      if (key === 'probeCombat' && snap.projectFlags[131] !== 1) return null;
+      const { Part, x, y } = mounts[key];
+      const level = probeLevel(snap, key);
+      return <g key={key} transform={`translate(${x} ${y})`} data-flight-module={key} data-level={level}>
+        <Part level={level} />
+      </g>;
+    })}
+  </g>;
+}, ({ snap: a }, { snap: b }) => a.projectFlags[131] === b.projectFlags[131] &&
+  PROBE_ATTRIBUTES.every(key => probeLevel(a, key) === probeLevel(b, key)));
 
 export function tappedPart(target: EventTarget) {
   if (!(target instanceof Element)) return;

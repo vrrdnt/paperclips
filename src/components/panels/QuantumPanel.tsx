@@ -1,4 +1,5 @@
 import { memo, useContext, useId } from 'react';
+import { useGraphics } from '../../browser/display';
 import { Atom } from 'lucide-react';
 import { tr, localizedNumber } from '../../i18n';
 import { useLocale } from '../../i18n/react';
@@ -26,6 +27,7 @@ export function QuantumPanel({ snap }: { snap: DisplaySnapshot }) {
 const Readout = memo(function Readout({ snap: s }: { snap: DisplaySnapshot; active: boolean }) {
   useLocale();
   const readingId = useId();
+  const graphics = useGraphics();
   const reduced = useReducedMotion();
   const { potential, coherence, operations, limited } = quantumPulse(s);
   const color = potential > 0 ? 'var(--success)' : potential < 0 ? 'var(--danger)' : 'var(--text-dim)';
@@ -40,11 +42,11 @@ const Readout = memo(function Readout({ snap: s }: { snap: DisplaySnapshot; acti
         <span className="stat-label">{tr('quantumPanel.computePotential')}</span>
         <span className="stat-value" style={{ color }}>{formatOps(potential)}</span>
       </div>
-      {!reduced && <div className="quantum-readiness" aria-hidden="true">
+      {graphics && !reduced && <div className="quantum-readiness" aria-hidden="true">
         <div className="quantum-readiness-fill" style={{ width: `${coherence * 100}%` }} />
       </div>}
 
-      <QuantumInstrument chips={s.qChips} activeCount={s.nextQchip} reduced={reduced} />
+      {graphics && <QuantumInstrument chips={s.qChips} activeCount={s.nextQchip} reduced={reduced} />}
 
       {s.dismantle < 5 && (
         <div className="quantum-controls">

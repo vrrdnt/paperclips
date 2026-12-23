@@ -1,5 +1,6 @@
 import { localizedCompact as spellf, localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
+import { useGraphics } from '../../browser/display';
 import { Shield } from 'lucide-react';
 import { memo } from 'react';
 import { SectionCard } from '../ui/SectionCard';
@@ -12,6 +13,10 @@ interface Props {
   report: DisplaySnapshot['battleReport'];
   hasDrifters: boolean;
   showDisplay: boolean;
+}
+
+function remaining(now: number, initial: number) {
+  return initial > 0 ? Math.max(0, Math.min(100, now / initial * 100)) + '%' : '0%';
 }
 
 function ratioNumber(n: number): string {
@@ -31,6 +36,7 @@ function battleRatio(clips: number, drifters: number): string {
 
 export const CombatPanel = memo(function CombatPanel({ report: active, hasDrifters, showDisplay }: Props) {
   useLocale();
+  const graphics = useGraphics();
   const reduced = useReducedMotion();
   const battleName = active?.name || tr('combat.drifterAttack');
   const idle = hasDrifters ? tr('combatPanel.awaitingDrifterAttack') : tr('combatPanel.noActiveBattle');
@@ -48,18 +54,24 @@ export const CombatPanel = memo(function CombatPanel({ report: active, hasDrifte
           </span>
         )}
       </div>
-      {showDisplay && (active && !reduced ? <CombatCanvas /> : <ListeningPost />)}
+      {graphics && showDisplay && (active && !reduced ? <CombatCanvas /> : <ListeningPost />)}
       {active && (
-        <dl className="battle-report-grid">
-          <dt className="stat-label"><span className="ship-key probe" aria-hidden="true" />{tr('combatPanel.probes')}</dt>
-          <dd className="stat-value">{spellf(active.probes)}</dd>
-          <dt className="stat-label"><span className="ship-key drifter" aria-hidden="true" />{tr('combatPanel.drifters')}</dt>
-          <dd className="stat-value">{spellf(active.drifters)}</dd>
-          <dt className="stat-label">{tr('combatPanel.ratio')}</dt>
-          <dd className="stat-value">{battleRatio(active.initialProbes, active.initialDrifters)}</dd>
-          <dt className="stat-label">{tr('combatPanel.loss')}</dt>
-          <dd className="stat-value">{tr('combatPanel.upTo', { battleScale: spellf(active.scale) })}</dd>
-        </dl>
+        <>
+          {graphics && <div className="battle-strength" aria-hidden="true" title={tr('combatPanel.strength')}>
+            <span><i style={{ width: remaining(active.probes, active.initialProbes) }} /></span>
+            <span><i style={{ width: remaining(active.drifters, active.initialDrifters) }} /></span>
+          </div>}
+          <dl className="battle-report-grid">
+            <dt className="stat-label"><span className="ship-key probe" aria-hidden="true" />{tr('combatPanel.probes')}</dt>
+            <dd className="stat-value">{spellf(active.probes)}</dd>
+            <dt className="stat-label"><span className="ship-key drifter" aria-hidden="true" />{tr('combatPanel.drifters')}</dt>
+            <dd className="stat-value">{spellf(active.drifters)}</dd>
+            <dt className="stat-label">{tr('combatPanel.ratio')}</dt>
+            <dd className="stat-value">{battleRatio(active.initialProbes, active.initialDrifters)}</dd>
+            <dt className="stat-label">{tr('combatPanel.loss')}</dt>
+            <dd className="stat-value">{tr('combatPanel.upTo', { battleScale: spellf(active.scale) })}</dd>
+          </dl>
+        </>
       )}
     </SectionCard>
   );

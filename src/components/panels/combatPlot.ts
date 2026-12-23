@@ -57,23 +57,51 @@ export function createPlot(ctx: CanvasRenderingContext2D) {
   const probe = rgba(ink('probe'));
   const drifter = rgba(ink('drifter'));
   const rim = rgba(ink('drifter-backing'));
-  const cross = stamp(2.5, (x, y) => {
-    const shorter = Math.min(Math.abs(x), Math.abs(y));
-    const longer = Math.max(Math.abs(x), Math.abs(y));
-    if (shorter < .5 && longer < 2) return probe;
-    return shorter < 1 ? backing : 0;
-  });
-  const diamond = stamp(3, (x, y) => {
-    const distance = Math.abs(x) + Math.abs(y);
-    return distance <= 2 ? drifter : distance <= 3 ? rim : 0;
-  });
+  // Keep the fixed + and diamond transponders legible while the surrounding
+  // hull turns with the ship. Cache headings once, outside the paint loop.
+  const headings = 16;
+  function squadron(friendly: boolean, size: number) {
+    const color = ink(friendly ? 'escort' : 'raider');
+    const hull = rgba(color);
+    const wake = rgba(color, .49);
+    const tail = rgba(color, .23);
+    return Array.from({ length: headings }, (_, index) => {
+      const angle = index * 2 * Math.PI / headings;
+      const cos = Math.cos(angle) / size, sin = Math.sin(angle) / size;
+      return stamp(10, (x, y) => {
+        const shorter = Math.min(Math.abs(x), Math.abs(y));
+        const longer = Math.max(Math.abs(x), Math.abs(y));
+        if (friendly && longer < 2) return shorter < .5 ? probe : backing;
+        if (!friendly && shorter + longer <= 3) return shorter + longer <= 2 ? drifter : rim;
+        const forward = x * cos + y * sin;
+        const side = Math.abs(y * cos - x * sin);
+        if (friendly) {
+          // Broad panel wings, nose and twin exhausts.
+          if (forward > -1.8 && forward < 1.2 && side < 5.4) return side < 3.1 ? probe : hull;
+          if (side < 3.1 && forward > -4 && forward + side * 1.4 < 5.9) return hull;
+          if (Math.abs(side - 1.7) < .65 && forward < -4 && forward > -9) return forward > -6 ? probe : tail;
+        } else {
+          // Drifters have swept, forked tails instead of square arrays.
+          const ridge = forward + side * 1.52;
+          if (forward > -5.3 && ridge < 6 && ridge > 1.6) return ridge > 4.5 ? hull : wake;
+          if (forward > -5 && forward < 4 && side < 2.6) return hull;
+          if (forward < -5 && forward > -9 && side < .86) return forward > -7 ? wake : tail;
+        }
+        return 0;
+      });
+    });
+  }
+  const probes = squadron(true, 1), drifters = squadron(false, 1);
+  const smallProbes = squadron(true, .71), smallDrifters = squadron(false, .71);
   const flash = ink('explosion');
   const bursts = Array.from({ length: 10 }, (_, i) => sparks(i, flash));
   const image = ctx.createImageData(stride, H * SCALE + PAD * 2);
   const pixels = new Uint32Array(image.data.buffer);
 
-  function mark(ship: Ship, live: Stamp) {
-    const symbol = ship.alive ? live : bursts[Math.max(0, Math.floor(ship.framesDead))];
+  function mark(ship: Ship, fleet: Stamp[]) {
+    const angle = ship.vx || ship.vy ? Math.atan2(ship.vy, ship.vx) : ship.side === 'probe' ? 0 : Math.PI;
+    const heading = (Math.round(angle * headings / (2 * Math.PI)) + headings) % headings;
+    const symbol = ship.alive ? fleet[heading] : bursts[Math.max(0, Math.floor(ship.framesDead))];
     if (!symbol) return;
     const x = Math.round(ship.x * SCALE), y = Math.round(ship.y * SCALE);
     if (x < 0 || x > W * SCALE || y < 0 || y > H * SCALE) return;
@@ -91,6 +119,9 @@ export function createPlot(ctx: CanvasRenderingContext2D) {
     pixels.fill(0);
     if (battle) {
       const { drifterShips, probeShips } = battle;
+      const dense = drifterShips.length + probeShips.length > 150;
+      const cross = dense ? smallProbes : probes;
+      const diamond = dense ? smallDrifters : drifters;
       for (let i = 0; i < Math.max(drifterShips.length, probeShips.length); i++) {
         if (drifterShips[i]) mark(drifterShips[i], diamond);
         if (probeShips[i]) mark(probeShips[i], cross);

@@ -1,3 +1,5 @@
+import { useGraphics } from '../../browser/display';
+import { cruiseSpeed } from '../fleet/cruise';
 import { OrbitChart } from '../ui/OrbitChart';
 import { WireMill } from '../ui/WireMill';
 import type { ProductionForecast } from '../../game/systems/space';
@@ -114,6 +116,7 @@ export function WireProductionPanel({ snap: s, line }: Props & { line: Productio
 
 export function SpaceExplorationPanel({ snap: s }: Props) {
   useLocale();
+  const graphics = useGraphics();
   if (!s.spaceFlag || (s.dismantle >= 1 && s.endTimer1 >= 150)) return null;
   const universeProgress = Number.isFinite(s.colonized)
     ? Math.max(0, Math.min(100, s.colonized))
@@ -122,6 +125,8 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
   const effectiveExploration = probeLevel(s, 'probeNav');
   const explorationIdle = s.probeCount >= 1 && (effectiveSpeed <= 0 || effectiveExploration <= 0);
   const reading = localizedExploration(universeProgress);
+  const speed = cruiseSpeed(s.probeCount, effectiveSpeed, effectiveExploration, universeProgress);
+  const velocity = formatWithCommas(speed, !speed || speed >= 100 ? 0 : speed >= 1 ? 2 : 4);
   return (
     <SectionCard titleKey="spacePanel.spaceExploration" icon={<Globe size={14} />}>
       <div className="stat-row">
@@ -137,10 +142,16 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
         aria-valuenow={universeProgress}
         aria-valuetext={reading}
       >
-        <OrbitChart percent={universeProgress} deployed={s.probeCount >= 1} />
+        {graphics && <OrbitChart percent={universeProgress} speed={speed} snap={s} />}
         <div className="universe-progress-track">
           <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
         </div>
+      </div>
+      <div className="stat-row cruise-speed" title={tr('spacePanel.speedHint')}>
+        <span className="stat-label">{tr('spacePanel.speed')}</span>
+        <span className="stat-value" role="group" aria-label={tr('spacePanel.lightSpeed', { velocity })}>
+          {velocity} <i aria-hidden="true">c</i>
+        </span>
       </div>
       {explorationIdle && (
         <div className="idle-note">{tr("spacePanel.explorationIdleSpeedAndExplorationAreRequired")}</div>

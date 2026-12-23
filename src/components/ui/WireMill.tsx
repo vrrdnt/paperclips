@@ -1,4 +1,5 @@
 import { memo, useRef, useState } from 'react';
+import { useGraphics } from '../../browser/display';
 import { X } from 'lucide-react';
 import { localizedCompact, localizedScientific, localizedShort, localizedUtilization, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
@@ -117,6 +118,7 @@ function Inspection({ route, line, ticks, snap, onClose }: {
   route: LineRoute; line: ProductionForecast; ticks: number; onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>('live');
+  const graphics = useGraphics();
   const interior = useRef<HTMLDivElement>(null);
   const output = line.clips * 100;
   return <Dialog className="machine-dialog wire-inspection" title={tr('spacePanel.wireProduction')} onClose={onClose}>
@@ -134,7 +136,7 @@ function Inspection({ route, line, ticks, snap, onClose }: {
     </div>
     <div ref={interior} className="machine-interior" tabIndex={0} role="region" aria-label={tr(`wireMill.${step}`)}>
       <div className="wire-view">
-        <DroneLine {...route} ticks={ticks} step={step} />
+        {graphics && <DroneLine {...route} ticks={ticks} step={step} />}
         {route.orbit && <OrbitCounts snap={snap} step={step} />}
         <p role="status">{description(route, step)}</p>
       </div>
@@ -158,6 +160,7 @@ function Inspection({ route, line, ticks, snap, onClose }: {
 
 export function WireMill({ snap: s, line, complete }: Props) {
   useLocale();
+  const graphics = useGraphics();
   const [open, setOpen] = useState(false);
   const route: LineRoute = {
     fleet: s.spaceFlag === 1 ? tr('wireMill.fleet', { count: localizedShort(Math.floor(s.probeCount)) }) : '',
@@ -177,7 +180,7 @@ export function WireMill({ snap: s, line, complete }: Props) {
     <div className={complete ? 'wire-mill' : 'drone-yard'} role="group" aria-label={tr('wireMill.projected')}>
       <button type="button" className="wire-open" aria-haspopup="dialog" aria-label={tr('wireMill.inspect')}
         onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
-        <DroneLine {...route} ticks={ticks} />
+        {graphics ? <DroneLine {...route} ticks={ticks} /> : tr('wireMill.inspect')}
       </button>
       {complete && <Readings orbit={route.orbit} harvest={line.harvest} winding={line.winding}
         clips={line.clips} requiredWire={line.requiredWire} powered={line.power > 0} />}

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useGraphics } from '../../browser/display';
 import { Users } from 'lucide-react';
 import { localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
@@ -24,11 +25,12 @@ const Balance = memo(function Balance({ position, probe, working, thinking, form
   formation: number;
 }) {
   useLocale();
+  const graphics = useGraphics();
   const decimals = Number.isInteger(position / 2) ? 0 : Number.isInteger(position) ? 1 : 2;
   const work = localizedNumber(100 - position / 2, decimals);
   const think = localizedNumber(position / 2, decimals);
   return <div className="swarm-balance" data-focus={position < 100 ? 'work' : position > 100 ? 'think' : 'balanced'}>
-    <SwarmRelay position={position} probe={probe} working={working} thinking={thinking} formation={formation} />
+    {graphics && <SwarmRelay position={position} probe={probe} working={working} thinking={thinking} formation={formation} />}
     <div className="swarm-balance-track">
       <Slider className="swarm-balance-slider" min={0} max={200} value={position}
         aria-label={tr('swarmPanel.swarmWorkVsThinkBalance')}

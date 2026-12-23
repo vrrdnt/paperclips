@@ -1,108 +1,148 @@
-import { memo } from 'react';
+import { memo, useContext, useEffect, useId, useRef } from 'react';
+import type { CSSProperties } from 'react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import type { DisplaySnapshot } from '../../store/useGameStore';
+import { FlyingProbe } from '../fleet/ProbeDiagram';
+import { PanelVisibility } from './PanelVisibility';
 
-// A schematic itinerary, independent of the simulation's random stream.
-// Orbit is magnified while the real reading is below one percent. The
-// strip beneath the map always measures the actual, linear percentage.
-const worlds = [
-  [80, 47], [100, 35], [130, 51], [159, 30], [186, 44], [205, 68],
-  [231, 57], [259, 68], [278, 47], [302, 31], [333, 43],
-] as const;
+const hot = 'var(--accent)', light = 'var(--craft-plate)', steel = 'var(--craft-metal)';
+const dark = 'var(--chart-bg)', edge = 'var(--craft-ink)';
 
-const branches = [
-  'M80 47L93 67L120 74M93 67L83 83', 'M100 35L96 18L113 12',
-  'M130 51L137 65L158 74M137 65L128 84', 'M159 30L143 19L128 24M159 30L172 10',
-  'M186 44L201 26L217 32M201 26L199 12', 'M205 68L186 77L173 65',
-  'M231 57L241 36L234 18L256 12', 'M259 68L279 78L294 69',
-  'M278 47L269 29L279 19', 'M302 31L301 13L320 9', 'M333 43L324 65L342 74',
-];
+function Planet({ x, y, r, ring }: { x: number; y: number; r: number; ring?: boolean }) {
+  return <g transform={`translate(${x} ${y}) rotate(-19) scale(${r / 30})`} data-body="planet">
+    {ring && <path d="M-55 0C-55-14 55-14 55 0" stroke={steel} strokeWidth="4" />}
+    <circle r="30" fill={ring ? hot : steel} stroke={edge} strokeWidth="2" />
+    <path d="M-27-11Q-13-6 27-12M-29-5Q0 0 29-7M-26 12Q11 17 27 11M-21 19Q0 23 22 19"
+      stroke={edge} strokeWidth="2.8" opacity=".55" />
+    <path d="M-21-20Q-5-23 15-20M-15 5h13M6 4l17-2" stroke={light} strokeWidth="2.2" />
+    <path d="M-2-30A30 30 0 0 1 -2 30Q32 6-2-30" fill={edge} opacity=".68" stroke="none" />
+    {ring && <>
+      <path d="M-32-8C-85 1-32 18 33 9Q75 1 32-8" stroke={edge} strokeWidth="7" />
+      <path d="M-32-8C-85 1-32 18 33 9Q75 1 32-8" stroke={steel} strokeWidth="4" />
+      <path d="M-32-4C-71 5-6 12 34 5Q58 1 32-4" stroke={light} />
+    </>}
+    <path d="M-27-9Q-22-25-6-28" stroke={light} strokeWidth="2.1" />
+  </g>;
+}
 
-const route = 'M' + worlds.map(p => p.join(' ')).join('L');
-const backdrop = Array.from({ length: 157 }, (_, i) => {
-  const x = (i * 123.47 + 30 * Math.sin(i * 12.3)) % 359;
-  const y = (i * 77.81 + 15 * Math.cos(i * 2.13)) % 91;
-  return `M${x.toFixed(1)} ${y.toFixed(1)}h.2`;
-}).join('');
+function Sun({ x, y, r, color, pulsar = false }: { x: number; y: number; r: number; color: string; pulsar?: boolean }) {
+  return <g data-body={pulsar ? 'pulsar' : 'star'} transform={`translate(${x} ${y}) rotate(-24) scale(${r / 16})`} stroke={color}>
+    <circle r="22" strokeDasharray="1 4" opacity=".7" />
+    <circle r="19" strokeWidth="2" opacity=".45" />
+    <circle r="15" fill={color} />
+    <path d="M-10 5Q-5 11 2 10M-8-9Q-3-13 4-11M7-8l4 6M-4-15C-10-31-23-25-14-12M13 9Q25 16 12 19"
+      stroke={dark} strokeWidth="2" opacity=".45" />
+    {pulsar ? <>
+      <path d="M-5-14 0-72 5-14M-5 14 0 72 5 14" fill={color} />
+      <ellipse rx="39" ry="8" transform="rotate(12)" strokeWidth="2" />
+    </> : <path d="M0-34v9M0 25v6M-34 0h9M25 0h9" strokeWidth="1.5" />}
+  </g>;
+}
 
-const Background = memo(function Background() {
+function Rock({ x, y, scale }: { x: number; y: number; scale: number }) {
+  return <g data-body="asteroid" transform={`translate(${x} ${y}) scale(${scale})`} stroke={edge} strokeWidth="1.6">
+    <path d="M-14-4-5-13 7-11 15-4 13 7 1 12-12 8Z" fill={steel} />
+    <path d="M-14-4-3-6 2 4 13 7 1 12-12 8Z" fill="var(--craft-shadow)" />
+    <path d="M-5-13-3-6 7-11M2 4 15-4M1 12 2 4" />
+    <path d="M-11-5-5-11 5-10" stroke={light} />
+  </g>;
+}
+
+const Systems = memo(function Systems() {
   return <>
-    <g stroke="currentColor" opacity=".28">
-      <path d={backdrop} strokeWidth="1.3" />
-      <path d="M90 2v88M180 2v88M270 2v88M4 46h352" strokeDasharray="1 6" />
-      <path d="M4 21v-4h5m341 0h5v4M4 70v4h5m341 0h5v-4" />
+    <Planet x={278} y={44} r={28} ring />
+    <Sun x={94} y={18} r={6} color="var(--text)" />
+    <Sun x={496} y={93} r={25} color={hot} />
+    <Sun x={533} y={65} r={8} color="var(--text)" />
+    <Planet x={706} y={43} r={20} />
+    <g transform="translate(935 61) rotate(-15)" data-body="black-hole">
+      <path d="M-59 2H59M-43-1Q-26-2-20-17C-11-35 12-35 21-17Q25-2 43-1" stroke={hot} strokeWidth="3" />
+      <circle r="21" fill="#080c10" stroke={hot} strokeWidth="2" />
+      <path d="M-50 0Q0 18 50 0Q0 7-50 0" stroke={hot} fill={hot} />
+      <path d="M-21-4C-11-34 14-26 20-7M-41 1Q0 12 41 1M-15 16Q0 32 15 16" stroke="var(--text)" strokeWidth="1.4" />
+      <path d="M-52 5Q-8 24 53 5M-22-18Q0-44 22-18" stroke={hot} opacity=".62" />
     </g>
-    <g stroke="currentColor" opacity=".65">
-      <path d="M13 13h4m-2 -2v4M32 79h6m-3 -3v6M63 16h4m-2 -2v4M114 57h4m-2 -2v4M152 54h5m-2.5 -2.5v5M215 13h4m-2 -2v4M241 82h4m-2 -2v4M304 54h5m-2.5 -2.5v5M336 19h5m-2.5 -2.5v5" />
-      <path d={route} strokeDasharray="3 4" />
-    </g>
-    <g transform="translate(47 47) rotate(-20)" strokeLinejoin="round">
-      <circle r="19" fill="var(--console-bg)" />
-      <path d="M-10 -16A19 19 0 1 1-10 16Q14 0 -10 -16" fill="currentColor" stroke="none" opacity=".22" />
-      <path d="M-13 -9q13 5 26 0M-16 -5q15 6 32 0M-11 12q12 3 21 0" opacity=".5" />
-      <path d="M-19 -5A34 6 0 1 0 19 -5M-19 -3A29 4 0 1 0 19 -3" stroke="var(--accent)" />
-      <circle cx="19" cy="-16" r="2.6" fill="currentColor" stroke="none" />
-    </g>
+    <Sun x={1150} y={47} r={10} color="var(--chart-neutral)" pulsar />
+    <Sun x={1328} y={100} r={16} color="var(--danger)" />
+    <Planet x={1540} y={70} r={34} ring />
+    <circle cx="1588" cy="27" r="6" fill={steel} />
   </>;
 });
 
-const Systems = memo(function Systems({ reached }: { reached: number }) {
-  return <>
-    {worlds.map(([x, y], i) => {
-      const visited = i <= reached;
-      return <g key={x} stroke={visited ? 'var(--success)' : 'currentColor'} opacity={visited ? 1 : .46}>
-        <path d={branches[i]} strokeWidth=".9" />
-        <path d={branches[i]} pathLength="1" strokeWidth="3.2" strokeDasharray=".01 .98" />
-        <g transform={`translate(${x} ${y})`}>
-          {i === 3 || i === 7 ? <>
-            <circle r={i === 3 ? 9 : 7} fill="var(--console-bg)" />
-            {i === 3 ? <>
-              <path d="M-6 -6A9 9 0 0 0 -6 6Q4 0 -6 -6Z" fill="currentColor" stroke="none" />
-              <path d="M-8 -2q10 -1 15 2m-13 4q5 -1 10 1" />
-              <circle cx="-13" cy="6" r="2" />
-            </> : <>
-              <path d="M2 -7a7 7 0 0 1 0 14Q-5 0 2 -7Z" fill="currentColor" stroke="none" />
-              <circle cx="7" cy="-10" r="2" />
-            </>}
-          </> : i === 10 ? <>
-            <circle r="10" fill="var(--console-bg)" strokeDasharray="3 3.28" />
-            <path d="M0 -6L2 -2 6 0 2 2 0 6 -2 2 -6 0 -2 -2Z" fill={visited ? 'var(--success)' : 'var(--console-bg)'} />
-          </> : <>
-            <circle r="3.7" fill="var(--console-bg)" />
-            {visited && <circle r="1.8" stroke="none" fill="var(--success)" />}
-          </>}
-        </g>
-      </g>;
-    })}
-  </>;
-});
+// Two copies of each strip meet outside the viewport. No timer, per-frame
+// random sampling or simulation state is needed to move the scenery.
+function Strip({ id, span, seconds, children }: {
+  id: string; span: number; seconds: number; children: React.ReactNode;
+}) {
+  return <g className="flight-strip" style={{ '--travel': `-${span}px`, animationDuration: `${seconds}s` } as CSSProperties}>
+    <g id={id}>{children}</g><use href={`#${id}`} x={span} />
+  </g>;
+}
 
-export const OrbitChart = memo(function OrbitChart({ percent, deployed }: { percent: number; deployed: boolean }) {
-  const complete = percent >= 100;
-  const local = percent < 1;
-  // Unfold the very small initial powers of ten around the home planet.
-  const departure = percent > 0 ? Math.min(1, Math.max(.04, 1 + Math.log10(percent) / 26)) : 0;
-  const angle = Math.PI * (1 + departure);
-  const position = Math.max(0, (percent - 1) / 99 * (worlds.length - 1));
-  const leg = Math.min(worlds.length - 2, Math.floor(position));
-  const reached = local ? -1 : complete ? worlds.length - 1 : leg;
-  const from = worlds[leg], to = worlds[leg + 1];
-  const x = local ? 47 + 33 * Math.cos(angle) : from[0] + (to[0] - from[0]) * (position - leg);
-  const y = local ? 47 + 32 * Math.sin(angle) : from[1] + (to[1] - from[1]) * (position - leg);
-  const trail = local ? '' : worlds.slice(0, leg + 1).map(p => 'L' + p.join(' ')).join('') + `L${x} ${y}`;
-  return (
-    <svg viewBox="0 0 360 92" aria-hidden="true" fill="none" stroke="currentColor" strokeLinejoin="round"
-      strokeLinecap="round" data-region={complete ? 'complete' : local ? 'local' : 'survey'}>
-      <Background />
-      {percent > 0 && <path d={`M14 47A33 32 0 0 1 ${local ? x : 80} ${local ? y : 47}${trail}`}
-        stroke="var(--success)" strokeWidth="1.7" />}
-      <Systems reached={reached} />
-      {complete ? <g transform="translate(333 43)" stroke="var(--success)" strokeWidth="1.5">
-        <circle r="13" />
-        <path d="M0 -18v5M0 13v5M-18 0h5m26 0h5" />
-      </g> : deployed && <g transform={`translate(${x} ${y}) rotate(-21)`} stroke="var(--accent)" strokeWidth="1.35">
-        <path d="M0 -11V11M-8 0H9M6 -4q6 4 0 8" />
-        <path d="M-6 -12H6v6H-6ZM-6 6H6v6H-6ZM-4 -3H4V3H-4Z" fill="var(--console-bg)" />
-        <path d="M-2 -12v6m4 -6v6M-2 6v6m4 -6v6M-3 0h6" />
+const Sky = memo(function Sky({ id, wake, fleet, drifters }: {
+  id: string; wake: number; fleet: boolean; drifters: boolean;
+}) {
+  return <>
+    <Strip id={id + 'stars'} span={480} seconds={44}>
+      {Array.from({ length: 76 }, (_, n) => {
+        const x = 5 + (n * 137 + n * n * 7) % 466, y = 3 + (n * 71 + n * n * 13) % 123;
+        return <path key={n} d={n % 13 ? `M${x} ${y}h${1 + (n % 4 ? 0 : wake)}` : `M${x - 2} ${y}h4m-2-2v4`}
+          opacity={.25 + n % 5 * .13} strokeWidth={n % 7 ? 1 : 1.6} />;
+      })}
+    </Strip>
+    <Strip id={id + 'worlds'} span={1710} seconds={72}><Systems /></Strip>
+    <Strip id={id + 'traffic'} span={866} seconds={23}>
+      {fleet && <use href={`#${id}ship`} transform="translate(241 97) scale(.15)" />}
+      {drifters && <g data-body="drifter" transform="translate(427 25)" stroke="var(--danger)" strokeWidth="1.8">
+        <path d="M-19 0 0-10 16 0 0 10ZM0-10 9-16 5-5M0 10 9 16 5 5" fill={dark} />
+        <path d="M-12 0H7M-5-4 1 0-5 4" />
       </g>}
-    </svg>
-  );
+      <Rock x={43} y={110} scale={.74} /><Rock x={61} y={99} scale={.34} />
+      <Rock x={555} y={92} scale={1.22} /><Rock x={608} y={103} scale={.6} /><Rock x={636} y={37} scale={.38} />
+    </Strip>
+  </>;
 });
+
+export function OrbitChart({ percent, speed, snap }: { percent: number; speed: number; snap: DisplaySnapshot }) {
+  const id = useId();
+  const svg = useRef<SVGSVGElement>(null);
+  const active = useContext(PanelVisibility);
+  const reduced = useReducedMotion();
+  const complete = percent >= 100;
+  const deployed = snap.probeCount >= 1;
+  const moving = active && !reduced && speed > 0 && !complete;
+  const rate = Math.min(5, Math.round(65 + Math.log10(1 + speed * 100) * 72) / 100);
+  const wake = Math.floor(rate * 2);
+  const x = 30 + Math.sqrt(percent / 100) * 54;
+  useEffect(() => {
+    const scene = svg.current;
+    if (!scene || !moving) return;
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+      scene.toggleAttribute('data-away', !entries[entries.length - 1].isIntersecting);
+    });
+    observer?.observe(scene);
+    return () => { observer?.disconnect(); scene.removeAttribute('data-away'); };
+  }, [moving]);
+  useEffect(() => {
+    if (!moving) return;
+    for (const layer of svg.current?.getAnimations?.({ subtree: true }) ?? []) {
+      layer.updatePlaybackRate(rate);
+    }
+  }, [rate, moving]);
+  return <svg ref={svg} viewBox="0 0 360 132" className="flight-scene" aria-hidden="true"
+    fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round"
+    data-moving={moving} data-region={complete ? 'complete' : percent < 1 ? 'local' : 'survey'}>
+    <defs><g id={id + 'ship'}><FlyingProbe snap={snap} /></g></defs>
+    <Sky id={id} wake={wake} fleet={snap.probeCount >= 2} drifters={snap.drifterCount >= 1} />
+    {!deployed && <Planet x={74} y={112} r={68} />}
+    {deployed && <g transform={`translate(${x} 22) scale(.53)`}>
+      {speed > 0 && !complete && <path d={`M44 73h-${24 + wake * 4}M44 80h-${40 + wake * 6}M44 87h-${28 + wake * 4}`}
+        stroke={hot} strokeWidth="3.2" opacity=".68" />}
+      <use href={`#${id}ship`} />
+    </g>}
+    <path d="M7 16V7H16M344 7H353V16M7 116V125H16M344 125H353V116" stroke={complete ? 'var(--success)' : hot} />
+    <path d="M30 124H330" opacity=".65" strokeDasharray="1 9" strokeWidth="3" />
+    <path d={`M30 124h${percent * 3}`} stroke="var(--success)" strokeWidth="2" />
+    {complete && <path d="M316 93l8 8 16-18" stroke="var(--success)" strokeWidth="3" />}
+  </svg>;
+}

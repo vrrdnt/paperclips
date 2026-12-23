@@ -1,5 +1,6 @@
 import { tr, localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
 import { useLocale } from '../../i18n/react';
+import { ClipMass } from './ClipMass';
 import { Paperclip } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { MarketPanel } from './MarketPanel';
@@ -42,6 +43,8 @@ export function BusinessPanel({ snap: s, histories, sales }: Props) {
             </div>
           </>
         )}
+
+        <ClipMass clips={s.clips} />
 
         {(s.humanFlag === 1 || s.dismantle >= 4) && <MakePaperclip available={s.wire >= 1} />}
 

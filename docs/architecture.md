@@ -313,6 +313,40 @@ and map each have one scroll region; the dialog heading and Close stay visible.
 The map keeps 48 px touch cells, with both directions scrollable on small screens.
 Native Android Back/IME behavior still requires installed testing.
 
+### Display preferences and instruments
+
+The three-dot menu opens Settings. `paperclips.display` contains three
+device preferences. The game reads them before mounting React, independently
+of the save decoder. Turning graphics off removes animated instruments
+while retaining numeric readings and text buttons for equipment inspections.
+Reduced motion applies if either the device or the player requests it.
+
+The exploration display uses the design panel's chassis, modules and effective
+levels. Its speed in units of light speed is a fictional estimate of the fleet's
+survey front. Logarithmic scaling makes the first discoveries visible, then
+exploration accelerates toward completion. The reading is zero without a probe,
+a drive or navigation. The final reading stays visible after the survey ends.
+The display has no role in the rate of matter discovery. Different layers pass
+at different speeds and pause when hidden. Combat uses the real positions
+and velocities with cached silhouettes for sixteen headings. The two strips
+track the share of each side's original force remaining.
+
+The Work side builds clips on the ground and probe hulls in orbit. On the
+Think side a highlighted row and column select the product matrix cell.
+Projects lists current modifiers below its offers. It checks project flags,
+equipment stage, active artifacts, consumed triggers and upgrade tiers.
+Opening this list has no effect on purchases, discovery or saved progress.
+
+Clip mass counts all production at [about a gram per clip](https://dec.alaska.gov/air/anpms/particulate-matter/background).
+Comparisons are rounded illustrations. Water uses one kilogram per liter.
+Other references include the [US nickel](https://www.usmint.gov/learn/coins-and-medals/circulating-coins/nickel),
+[ISS](https://www.nasa.gov/international-space-station/space-station-facts-and-figures/),
+[oceans](https://oceanservice.noaa.gov/facts/oceanwater.html),
+[Moon and planets](https://nssdc.gsfc.nasa.gov/planetary/factsheet/),
+[Sun](https://science.nasa.gov/universe/glossary/),
+[Sagittarius A*](https://science.nasa.gov/universe/black-holes/types/) and
+[Milky Way](https://science.nasa.gov/missions/hubble/what-does-the-milky-way-weigh-hubble-and-gaia-investigate/).
+
 ## Timing and randomness
 
 `GameEngine.advance(now)` runs the unchanged `tick(state)`. The browser schedules

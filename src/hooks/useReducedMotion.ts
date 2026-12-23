@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { useDisplay } from '../browser/display';
 
 const query = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -8,5 +9,7 @@ function subscribe(notify: () => void) {
 }
 
 export function useReducedMotion() {
-  return useSyncExternalStore(subscribe, () => query.matches);
+  const device = useSyncExternalStore(subscribe, () => query.matches);
+  const { reduceMotion } = useDisplay();
+  return device || reduceMotion;
 }

@@ -35,7 +35,7 @@ test('keyboard selection persists, applies on first render, and preserves game a
   });
   await page.locator('[data-header-actions]').focus();
   await page.keyboard.press('Enter');
-  for (const name of ['Export save', 'Download backup', 'Import save', 'Changelog', 'Reset game']) {
+  for (const name of ['Export save', 'Download backup', 'Import save', 'Changelog', 'Settings', 'Reset game']) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
   }

@@ -1,4 +1,5 @@
 import { memo, useId, useState } from 'react';
+import { useGraphics } from '../../browser/display';
 import { X } from 'lucide-react';
 import { localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
@@ -56,6 +57,7 @@ interface InspectorProps { snap: DisplaySnapshot; available: number }
 
 export const ProbeInspector = memo(function ProbeInspector({ snap: s, available }: InspectorProps) {
   useLocale();
+  const graphics = useGraphics();
   const [open, setOpen] = useState(false);
   const [marked, select] = useState<ProbeAttr | null>(null);
   const attributes = PROBE_ATTRIBUTES.filter(key => key !== 'probeCombat' || s.projectFlags[131] === 1);
@@ -76,7 +78,7 @@ export const ProbeInspector = memo(function ProbeInspector({ snap: s, available 
         select(tappedPart(event.target) ?? current);
         setOpen(true);
       }}>
-      <ProbeDiagram snap={s} selected={selected} />
+      {graphics ? <ProbeDiagram snap={s} selected={selected} /> : tr('probeDesignPanel.inspect')}
     </button>
     {hasBonuses && <div className="probe-bonus stat-label">{tr('probeDesignPanel.freeBonus')}</div>}
     <div className="probe-grid">{attributes.map(key => control(key, true))}</div>
@@ -86,13 +88,13 @@ export const ProbeInspector = memo(function ProbeInspector({ snap: s, available 
         <Btn className="dialog-close" onClick={close} aria-label={tr('console.close')}><X size={16} aria-hidden="true" /></Btn>
       </div>
       <div className="machine-interior" role="region" aria-label={title} tabIndex={0}>
-        <button type="button" className="probe-pick" aria-label={tr('probeDesignPanel.next')}
+        {graphics && <button type="button" className="probe-pick" aria-label={tr('probeDesignPanel.next')}
           onClick={event => {
             const next = attributes[(attributes.indexOf(current) + 1) % attributes.length];
             select(tappedPart(event.target) ?? next);
           }}>
           <ProbeDiagram snap={s} selected={current} expanded />
-        </button>
+        </button>}
         <div className="machine-notes">
           <select aria-label={tr('probeDesignPanel.system')} value={current}
             onChange={event => select(event.currentTarget.value as ProbeAttr)}>

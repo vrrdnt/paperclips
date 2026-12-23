@@ -1,50 +1,96 @@
-function WireReel({ active }: { active: boolean }) {
-  return <g>
-    <path d="M6 52h72M11 55h13m4 0h15m9 0h9" opacity=".6" />
-    <path d="M22 38 13 52h18Zm32 0-8 14h17Z" fill="var(--border)" />
-    <ellipse cx="25" cy="32" rx="11" ry="16" fill="var(--panel2)" />
-    <path d="M25 18H54V46H25c-11 0-11-28 0-28Z" fill="var(--panel)" />
-    <g stroke={active ? 'var(--swarm-work)' : 'currentColor'} opacity={active ? 1 : .5}>
-      <path d="M29 18c-11 0-11 28 0 28m4-28c-11 0-11 28 0 28m4-28c-11 0-11 28 0 28m4-28c-11 0-11 28 0 28m4-28c-11 0-11 28 0 28m4-28c-11 0-11 28 0 28" />
-      <path d="M31 18c24-10 37 20 62 5" strokeWidth="1.5" />
-    </g>
-    <ellipse cx="54" cy="32" rx="11" ry="16" fill="var(--panel)" />
-    <ellipse cx="54" cy="32" rx="8" ry="12" />
-    <path d="M54 20v24m-7-17 14 10m0-10L47 37" />
-    <path d="M51 29h6v6h-6Zm-37 1h-4v4h4" fill="var(--border2)" />
+const ink = 'var(--craft-ink)', plate = 'var(--craft-plate)', metal = 'var(--craft-metal)';
+const shade = 'var(--craft-shadow)', orange = 'var(--accent)', work = 'var(--swarm-work)', mind = 'var(--swarm-think)';
+
+function Workshop({ orbital, active }: { orbital: boolean; active: boolean }) {
+  const lit = active ? orange : metal;
+  return <g stroke={ink} strokeWidth="1.45" data-work={active} opacity={active ? 1 : .68}>
+    {/* Cast bed, conveyor rollers and the two rails of the die. */}
+    <path d="M9 60L34 47H102L115 54 94 68H20Z" fill={plate} />
+    <path d="M9 60H92L115 54V63L93 76H22L9 70Z" fill={shade} />
+    <path d="M9 60H92V71H9Z" fill={metal} />
+    <path d="M16 65H35m6 0h4m5 0h4m5 0h4" strokeWidth="2" />
+    <path d="M45 49H92L110 56H62Z" fill={shade} />
+    <path d="M63 57H111V64H63Z" fill={metal} />
+    <path d="M68 60h37" strokeWidth="2" strokeDasharray="1 5" />
+    {orbital ? <>
+      <path d="M14 55V22L27 12H39V55Z" fill={metal} />
+      <path d="M14 22H28V56H14ZM14 22L26 12H39L28 22Z" fill={plate} />
+      <path d="M20 30v19m5-19v19" strokeWidth="2.5" />
+      <path d="M27 16L55 13 80 33" strokeWidth="10" /><path d="M27 16L55 13 80 33" stroke={lit} strokeWidth="6" />
+      <circle cx="54" cy="14" r="6" fill={shade} /><circle cx="54" cy="14" r="3" fill={plate} />
+      <path d="M73 31L69 38 73 42M80 31L87 34 89 39" stroke={plate} strokeWidth="2" />
+      <path d="M52 42H85L96 47 85 51H52Z" fill={metal} />
+      <path d="M60 40V53H67V40ZM73 42V52H78V42Z" fill={plate} />
+      <path d="M50 42l-7-4v9h7m0 1h-7v8l7-5" fill={lit} />
+      <path d="M82 45h5m-6-5 3-3m-7 2-2-4" stroke={lit} strokeWidth="2" />
+    </> : <>
+      <path d="M17 19L31 10H79L68 19V58H17Z" fill={plate} />
+      <path d="M68 19L79 10V47L68 58Z" fill={shade} />
+      <path d="M23 30H63V54H23Z" fill={ink} />
+      {[0, 19].map(dx => <g key={dx} transform={`translate(${dx} 0)`}>
+        <path d="M31 32V43H39V32" fill={metal} />
+        <path d="M27 39H43V46H27Z" fill={plate} /><path d="M28 49H42V53H28Z" fill={lit} />
+      </g>)}
+      <path d="M14 18H69V32H14Z" fill={lit} />
+      <path d="M21 21l-5 8m12-8-5 8m12-8-5 8m12-8-5 8m12-8-5 8" strokeWidth="2.5" />
+      <rect x="51" y="22" width="14" height="5" rx="1" fill={active ? work : shade} />
+      <path d="M72 53h11l-5-3H67m23 3h11l-5-3H85" stroke={plate} />
+    </>}
+    <path d="M13 69H90" stroke={lit} strokeWidth="2" strokeDasharray="3 2" />
   </g>;
 }
 
-function Computer({ active }: { active: boolean }) {
-  return <g transform="translate(283 0)">
-    <path d="M-5 52h74m-60 3h22m6 0h8" opacity=".6" />
-    <path d="M41 11h18l6 4v37H41Z" fill="var(--border)" />
-    <path d="M41 11h17v41H41Z" fill="var(--panel)" />
-    <path d="M44 16h11m-11 4h11m-11 4h11m-11 4h11" strokeWidth="1.4" />
-    <path d="M46 44h6v4h-6ZM3 20h32l4 5v20H3Z" fill="var(--border)" />
-    <path d="M3 20h31v25H3Zm0 25L-2 50v2h37v-2l-1-5" fill="var(--panel)" />
-    <path d="M7 24h22v15H7Z" fill="var(--chart-bg)" />
-    <path d="M3 48h22m-24 2h15m4 0h8m-2-8h4m-23 0h1" />
-    <g stroke={active ? 'var(--swarm-think)' : 'var(--border2)'} strokeWidth="1.8">
-      <path d={active ? 'M10 32h3l2-4 3 7 3-5 2 2h3' : 'M10 32h16'} />
-      <path d="M45 33h1m4 0h4m-9 5h4m5 0h-1" />
-    </g>
+// Row by column, with the matching element illuminated in the product.
+function Matrix({ x, selected }: { x: number; selected: number[] }) {
+  return <g transform={`translate(${x} 42)`}>
+    <path d="M3 0H0V23H3M21 0H24V23H21" stroke={plate} />
+    {Array.from({ length: 9 }, (_, i) => <rect key={i} x={4 + i % 3 * 6} y={3 + Math.floor(i / 3) * 6}
+      width="4.2" height="4.2" stroke="none" fill={selected.includes(i) ? mind : metal}
+      opacity={selected.includes(i) ? 1 : .39} />)}
+  </g>;
+}
+
+function Processor({ orbital, active, position }: { orbital: boolean; active: boolean; position: number }) {
+  const n = Math.min(8, Math.floor(position * 9 / 201));
+  const row = Math.floor(n / 3) * 3, col = n % 3;
+  return <g data-thinking={active} opacity={active ? 1 : .62}>
+    {orbital ? <g stroke={mind}>
+      <path d="M254 39 268 23 294 11 315 29 332 12 344 38M268 23 290 31 315 29 344 38M294 11 290 31 302 39M315 29 320 39M268 23 277 39" />
+      {[[268, 23], [294, 11], [290, 31], [315, 29], [332, 12]].map(([x, y]) =>
+        <g key={x} transform={`translate(${x} ${y})`}><path d="M-6 0 0-6 6 0 0 6Z" fill={ink} /><circle r="2" fill={mind} /></g>)}
+    </g> : <g stroke={mind}>
+      <path d="M259 38V26H275L283 18H313L321 26H337V38M274 38V31L284 21H312L322 31V38" />
+      <path d="M283 37C267 33 270 16 281 16Q285 6 297 12Q308 4 315 15C330 15 329 36 316 37Z" fill={ink} />
+      <path d="M297 12V35M281 16l6 6v9M275 27h12m10-6h-5l-3-5m18-5v13h9l4-5M302 31h10l5-7" />
+      <circle cx="287" cy="30" r="2" fill={mind} /><circle cx="307" cy="22" r="2" fill={mind} />
+    </g>}
+    <path d="M244 37H345L352 42V70L345 76H244Z" stroke={ink} fill={shade} />
+    <path d="M243 37H344V70H243Z" stroke={metal} fill={ink} />
+    <path d="M245 73H291M304 73H343" stroke={metal} strokeWidth="2" strokeDasharray="2 4" />
+    <Matrix x={247} selected={active ? [row, row + 1, row + 2] : []} />
+    <Matrix x={282} selected={active ? [col, col + 3, col + 6] : []} />
+    <Matrix x={317} selected={active ? [n] : []} />
+    <path d="M274 51l5 5m-5 0 5-5M309 51h5m-5 5h5" stroke={plate} strokeWidth="1.6" />
   </g>;
 }
 
 function Craft({ probe }: { probe: boolean }) {
-  return <g>
+  return <g stroke={ink} strokeWidth="1.5">
     {probe ? <>
-      <path d="M-19-4h11v8h-11Zm27 0h11v8H8Z" fill="var(--panel)" />
-      <path d="M-15-4v8m4-8v8m22-8v8m4-8v8M-19 0h38" strokeWidth=".8" />
-      <path d="M0-6v-5m-5-2q5 7 10 0M-7 6l-4 5m18-5 4 5" />
+      <path d="M-24-5H-9V5H-24ZM9-5H24V5H9Z" fill={metal} />
+      <path d="M-19-5V5M-14-5V5M14-5V5M19-5V5M-24 0H24" strokeWidth=".85" />
+      <path d="M0-5V-12M-8-15Q0-5 8-15" stroke={plate} strokeWidth="2" />
+      <path d="M-5 5-9 13H9L5 5" fill={shade} />
     </> : <>
-      <path d="M-17-7v6l10 2m24-8v6L7 1m-14 4-3 5h-3M7 5l3 5h3" />
-      <path d="M-25-7h16m18 0h16" strokeWidth="2" />
-      <path d="M-20-4h6m28 0h6m-19-2 4-5" />
+      <path d="M-19-6-7 1M19-6 7 1M-6 5-11 12H-15M6 5 11 12H15" stroke={plate} strokeWidth="2" />
+      {[-18, 18].map(x => <g key={x} transform={`translate(${x} -7)`}>
+        <ellipse rx="10" ry="4" fill={metal} /><ellipse rx="6" ry="2" fill={shade} />
+        <circle r="2" fill={orange} />
+      </g>)}
     </>}
-    <path d="M-7-6H7l3 6-4 6H-6l-4-6Z" fill="var(--panel)" strokeWidth="1.5" />
-    <path d={probe ? 'M-5 -2H5M-5 2H5' : 'M-5 2l2 -4m2 4 2 -4m2 4 2 -4'} strokeWidth="1.6" />
+    <path d="M-9-6H9L12 3 6 8H-6L-12 3Z" fill={metal} />
+    <path d="M-10-5-6-9H6L10-5Z" fill={plate} />
+    <rect x="-7" y="-3" width="14" height="6" rx="2" fill="var(--swarm-focus)" />
   </g>;
 }
 
@@ -56,24 +102,22 @@ interface Props {
   formation: number;
 }
 
-// The formation follows the control. Only the machinery in use lights up.
 export function SwarmRelay({ position, probe, working, thinking, formation }: Props) {
-  const x = 120 + position * .6;
-  return <svg className="swarm-relay" viewBox="0 0 360 62" aria-hidden="true" fill="none"
-    stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-    {probe
-      ? <path d="M8 13h5m-2.5-2.5v5M69 7h3m-1.5-1.5v3M198 13h4m-2-2v4m72-6h1m79 25h1M123 39h1" />
-      : <path d="M0 41l15-8 33 6 26-5 10 2 17-6 45 11 17-5 15 6 24-4 15 2 64-13 24 12 32-9 23 7v25H0Z"
-          stroke="none" fill="currentColor" opacity=".07" />}
-    <path d="M73 48H276M73 44H105m140 0h31" opacity=".5" />
-    <path d="M95 48h170" stroke="var(--border2)" strokeWidth="3" strokeDasharray="1 7" />
-    <WireReel active={working} />
-    <Computer active={thinking} />
-    {formation > 0 && <g transform={`translate(${x} 29)`} stroke="var(--swarm-focus)">
-      {formation >= 2 && <g transform="translate(-30 -13) scale(.56)"><Craft probe={probe} /></g>}
-      {formation >= 3 && <g transform="translate(30 -13) scale(.56)"><Craft probe={probe} /></g>}
+  const x = 143 + position * .36;
+  return <svg className="swarm-relay" viewBox="0 0 360 86" aria-hidden="true" data-swarm={probe ? 'probe' : 'drone'}
+    stroke="currentColor" fill="none" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
+    {probe ? <path d="M1 79Q105 57 227 86M56 79Q95 70 173 82M95 9h7m-3.5-3v6m91-6h4m16 56h5m-2-2v4" opacity=".6" />
+      : <path d="M4 77H351M13 81h56m18 0h12m146 0h85" opacity=".46" />}
+    <path d="M97 49H249" strokeDasharray="2 5" opacity=".6" />
+    <path d={`M103 56H${x}`} stroke={work} opacity={working ? 1 : .2} />
+    <path d={`M${x} 56H249`} stroke={mind} opacity={thinking ? 1 : .2} />
+    <Workshop orbital={probe} active={working} />
+    <Processor orbital={probe} active={thinking} position={position} />
+    {formation > 0 && <g transform={`translate(${x} 42)`}>
+      {formation >= 2 && <g transform="translate(-22 -23) scale(.52)"><Craft probe={probe} /></g>}
+      {formation >= 3 && <g transform="translate(22 -23) scale(.52)"><Craft probe={probe} /></g>}
       <Craft probe={probe} />
-      <path d="M-6 15h12m-9 4h6" strokeWidth="1.7" />
+      <path d="M-5 19H5L0 24Z" stroke="var(--swarm-focus)" fill="var(--swarm-focus)" />
     </g>}
   </svg>;
 }

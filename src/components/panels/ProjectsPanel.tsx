@@ -2,6 +2,7 @@ import { memo, useSyncExternalStore } from 'react';
 import { tr, translate } from '../../i18n';
 import type { LocalizedText } from '../../i18n/message';
 import { useLocale } from '../../i18n/react';
+import { ActiveEffects } from './ActiveEffects';
 import { FlaskConical } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
@@ -111,6 +112,12 @@ export function ProjectsPanel({ snap: s, projects }: Props) {
           ))
         )}
       </div>
+      <ActiveEffects
+        projectFlags={s.projectFlags} activeArtifacts={s.activeArtifacts} usedArtifactTriggers={s.usedArtifactTriggers}
+        usedRunArtifactTriggers={s.usedRunArtifactTriggers} humanFlag={s.humanFlag} spaceFlag={s.spaceFlag}
+        strategyEngineFlag={s.strategyEngineFlag} autoTourneyStatus={s.autoTourneyStatus} milestoneFlag={s.milestoneFlag}
+        resetFlag={s.resetFlag} dismantle={s.dismantle} qFlag={s.qFlag}
+        swarmFlag={s.swarmFlag} compFlag={s.compFlag} investmentEngineFlag={s.investmentEngineFlag} />
     </SectionCard>
   );
 }

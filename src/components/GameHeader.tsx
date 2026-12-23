@@ -7,7 +7,7 @@ import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
-import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw, Columns2 } from 'lucide-react';
+import { SlidersHorizontal, History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw, Columns2 } from 'lucide-react';
 import { game } from '../game/runtime';
 import { subscribeToUpdate, updateReady } from '../pwa';
 import { useSaveClipboard } from '../hooks/useSaveClipboard';
@@ -16,6 +16,7 @@ import { artifactMapUnlocked } from '../game/artifacts';
 import type { DisplaySnapshot } from '../store/useGameStore';
 import { Btn } from './ui/Btn';
 import { ArtifactsDropdown } from './panels/ArtifactsPanel';
+import { DisplaySettings } from './DisplaySettings';
 import { ChangelogModal } from './ChangelogModal';
 
 const subscribeToSave = (notify: () => void) => game.subscribe(notify);
@@ -36,6 +37,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   const clipboard = useSaveClipboard();
   const [showArtifactMap, setShowArtifactMap] = useState(false);
   const closeArtifactMap = useCallback(() => setShowArtifactMap(false), []);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const closeChangelog = useCallback(() => setShowChangelog(false), []);
   // An update arriving mid-tap must not move any existing target, especially Reset.
@@ -247,6 +249,11 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                   <History size={14} />
                   <span>{tr("changelogModal.changelog")}</span>
                 </button>
+                <button type="button" className="header-action-menu-item" aria-haspopup="dialog"
+                  onClick={() => { closeMenu(); setSettingsOpen(true); }}>
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  <span>{tr('settings.title')}</span>
+                </button>
                 <button
                   type="button"
                   className="header-action-menu-item is-danger"
@@ -335,6 +342,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
       {fallback && <ExportDialog {...fallback} onCopied={showCopied} onClose={() => setFallback(null)} />}
 
+      {settingsOpen && <DisplaySettings onClose={() => setSettingsOpen(false)} />}
       {showChangelog && <ChangelogModal onClose={closeChangelog} />}
     </>
   );
