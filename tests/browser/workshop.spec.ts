@@ -1,6 +1,42 @@
 import { openGame } from './openGame';
 import { expect, test } from '@playwright/test';
 import { THEMES } from '../../src/browser/theme';
+import { makeInitialState } from '../../src/game/state';
+import { buyWire, clipClick, makeClipper, makeMegaClipper } from '../../src/game/actions';
+import { purchaseProject } from '../../src/game/projects';
+
+test.describe('production equipment', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  for (const stage of ['crank', 'motor', 'press']) {
+    test(`the ${stage} assembly`, async ({ page }) => {
+      const s = makeInitialState(20);
+      Object.assign(s, {
+        autoClipperFlag: 1, funds: 1e7, wirePurchase: 15, wireCost: 125, compFlag: 1,
+        projectsFlag: 1, memory: 200, standardOps: 200000, operations: 200000,
+      });
+      clipClick(s, 3);
+      if (stage !== 'crank') {
+        const count = stage === 'motor' ? 8 : 75;
+        for (let i = 0; i < count; i++) makeClipper(s);
+        for (const id of [1, 7]) expect(purchaseProject(s, id)).toBe(true);
+        if (stage === 'press') {
+          s.projectFlags[15] = 1;
+          for (const id of [4, 5, 8, 9, 10, 16, 22, 23, 24, 25, 26, 1001]) expect(purchaseProject(s, id)).toBe(true);
+          for (let i = 0; i < 6; i++) makeMegaClipper(s);
+        }
+        buyWire(s);
+        clipClick(s, s.wireSupply / 4);
+      }
+      await page.addInitScript(state => {
+        Date.now = () => 1789200000000;
+        window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+        localStorage.setItem('upc_v2', JSON.stringify(state));
+      }, s);
+      await openGame(page);
+      await expect(page.locator('.workshop')).toHaveScreenshot(`machine-${stage}.png`, { scale: 'device' });
+    });
+  }
+});
 
 for (const width of [390, 800, 1280]) {
   test(`the first three clips load onto the belt at ${width}px`, async ({ page }) => {

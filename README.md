@@ -8,6 +8,21 @@ and the NYU Game Center. This repository contains the existing app and its
 maintenance documentation. Original game design, writing, and content are
 credited to their creators below.
 
+## The workshop in 2.0
+
+| Hand crank | Powered drive | Twin press |
+| --- | --- | --- |
+| ![Crank, full wire reel and one conveyor](tests/browser/workshop.spec.ts-snapshots/machine-crank-win32.png) | ![Motor, belt tensioner and AutoClipper counter](tests/browser/workshop.spec.ts-snapshots/machine-motor-win32.png) | ![WireBuyer arm, annealed wire, hydraulic press and two conveyor lanes](tests/browser/workshop.spec.ts-snapshots/machine-press-win32.png) |
+
+The first AutoClipper replaces the crank with a motor. The two counters on
+the base track AutoClippers and MegaClippers. Research fits the mounting rail,
+and buying the first MegaClipper adds the press and a second conveyor lane.
+
+The reel shows how much of a spool remains. Switch WireBuyer off to park its arm.
+The drive follows actual production and stops when the wire runs out. With
+reduced motion enabled, the parts stay still while the inventory and upgrades
+continue to change.
+
 ## Using the app
 
 - Phones below 768 CSS px show one unlocked section at a time: Production,

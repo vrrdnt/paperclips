@@ -100,9 +100,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     hasDrifters={s.drifterCount > 0}
     showDisplay={!(s.dismantle >= 1 && s.endTimer1 >= 175)}
   />, 'combat');
-  const workshop = !postHuman && !strategy && !investment && (
-    <Workshop clips={s.clips} wire={s.wire} supply={s.wireSupply} />
-  );
+  const workshop = !postHuman && <Workshop snap={s} />;
 
   return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
@@ -119,6 +117,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
         {!hasTabs && workshop}
         <div className="col-left">
           {businessPanel}
+          {hasTabs && mobile && active === 'Production' && workshop}
           {postHuman ? explorationPanel : panel('Production', <ManufacturingPanel snap={s} />, 'manufacturing')}
         </div>
         <div className="research-columns">
@@ -129,13 +128,14 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
             {panel('Projects', <ProjectsPanel snap={s} projects={projects} />, 'projects')}
           </div>
           <div className="col-right">
-            {hasTabs && !mobile && workshop}
             {panel('Strategy', <StrategyPanel snap={s} />, 'strategy')}
+            {hasTabs && !mobile && !investment && workshop}
             {!postHuman && <>{explorationPanel}{designPanel}{swarmPanel}{combatPanel}</>}
           </div>
         </div>
         {(investment || power || fleetControls) && <div className="col-resources">
           {investment && panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio} />, 'investment')}
+          {investment && !mobile && workshop}
           {power && panel('Production', <PowerPanel snap={s} />, 'power')}
           {fleetControls && <>{designPanel}{combatPanel}</>}
         </div>}

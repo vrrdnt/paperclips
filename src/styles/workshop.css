@@ -3,6 +3,7 @@
   --shade: #374552;
   --metal: #8497a4;
   --edge: #d8e1e3;
+  --copper: #edaf70;
   grid-column: 2 / -1;
   grid-row: 1;
   align-self: stretch;
@@ -27,18 +28,23 @@
     conic-gradient(at calc(100% - 18px) calc(100% - 18px), transparent 0 25%, black 25% 50%, transparent 50%) 100% 100% / 50% 50% no-repeat;
 }
 .workshop svg { display: block; width: 88%; max-width: 620px; }
+/* Paper's ink colors are meant for light paper. The press has dark steel
+   under the enamel, indicators and number plates in every theme. */
+:root[data-theme="paper"] .workshop svg {
+  --accent: #83bce8;
+  --success: #92dda6;
+  --danger: #fb8d77;
+}
 @media (min-width: 768px) {
   .app-body:has(> .workshop) .col-left { grid-row: 1; }
   .app-body:has(> .workshop) .research-columns { display: none; }
-}
-@media (min-width: 1000px) {
   .has-section-tabs .workshop { aspect-ratio: 1.4; }
-}
-@media (max-width: 999px) {
-  .has-section-tabs .workshop { display: none; }
 }
 @media (max-width: 767px) {
   .workshop { background-size: 12px 12px; }
   .workshop svg { width: 100%; height: clamp(120px, 20dvh, 180px); }
   .workshop::before { inset: 8px; }
+}
+@media (max-width: 767px) and (min-height: 480px) {
+  .has-section-tabs .workshop svg { height: clamp(156px, 51vw, 220px); }
 }
