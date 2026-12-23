@@ -1,30 +1,44 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { preview } from 'vite';
 import { readFileSync } from 'node:fs';
 import { ARTIFACTS } from '../../src/game/artifacts';
 import { makeInitialState } from '../../src/game/state';
-import { serializeSave } from '../../src/game/saveCodec';
+import { serializeSave, SAVE_VERSION } from '../../src/game/saveCodec';
 
-test('the installed app can recover a backup offline without promoting an unusable primary', async ({ page, context }) => {
-  await page.setViewportSize({ width: 390, height: 700 });
+// Shut down the actual origin with HTTP caching disabled. WebKit's
+// simulated disconnection can reject a navigation before its worker runs.
+async function offlineGame(page: Page, primary: string, backup: string) {
   await page.addInitScript(() => {
     Date.now = () => 1789200000000;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
   });
-  await page.goto('/');
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  // Seed both records while the game is closed, with no live tab writing
-  // a final beforeunload checkpoint over the test data.
-  await page.goto('/privacy.html');
+  const server = await preview({
+    preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false, headers: { 'Cache-Control': 'no-store' } },
+  });
+  const root = server.resolvedUrls!.local[0];
+  try {
+    await page.goto(root);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    // Seed both records while the game is closed, with no live tab writing
+    // a final beforeunload checkpoint over the test data.
+    await page.goto(root + 'privacy.html');
+    await page.evaluate(({ primary, backup }) => {
+      localStorage.setItem('upc_v2', primary);
+      localStorage.setItem('upc_v2_backup', backup);
+    }, { primary, backup });
+  } finally {
+    await server.close();
+  }
+  if (page.context().browser()?.browserType().name() === 'chromium') await page.context().setOffline(true);
+  await page.goto(root);
+}
+
+test('the installed app can recover a backup offline without promoting an unusable primary', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
   const state = { ...makeInitialState(7), clips: 42, ticks: 139 };
   const backup = serializeSave(state, 1789200000000);
   const damaged = JSON.stringify({ ...state, clips: 999, marketingLvl: 10000 });
-  await page.evaluate(({ backup, damaged }) => {
-    localStorage.setItem('upc_v2', damaged);
-    localStorage.setItem('upc_v2_backup', backup);
-  }, { backup, damaged });
-
-  await context.setOffline(true);
-  await page.goto('/');
+  await offlineGame(page, damaged, backup);
   const count = page.locator('.header-clip-number');
   const records = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
   await expect(count).toHaveText('42');
@@ -38,6 +52,37 @@ test('the installed app can recover a backup offline without promoting an unusab
   await page.reload();
   await expect(count).toHaveText('43');
   expect(await records()).toEqual([primary, backup]);
+});
+
+test('an older offline app keeps a newer save intact and can download its exact original', async ({ page }) => {
+  const original = JSON.stringify({ format: 'paperclips', version: SAVE_VERSION + 1,
+    savedAt: 1789200000000, state: { clips: 15637, newField: '保存 📎' } });
+  const backup = serializeSave({ ...makeInitialState(7), clips: 174 }, 1789200000000);
+  await page.setViewportSize({ width: 320, height: 650 });
+  await offlineGame(page, original, backup);
+  const warning = page.getByRole('alert').filter({ hasText: 'Saving paused' });
+  const count = page.locator('.header-clip-number');
+  await expect(warning).toContainText('previous backup');
+  await expect(count).toHaveText('174');
+  const download = warning.getByRole('button', { name: 'Download original save' });
+  await expect(download).toBeInViewport();
+  // A classic scrollbar can take part of the 320px viewport. Require
+  // the warning and the rest of the page to fit the actual content area.
+  expect(await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))).toEqual({ viewport: 320, overflow: 0 });
+  await page.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
+  await expect(count).toHaveText('175');
+  const ready = page.waitForEvent('download');
+  await download.click();
+  const file = await ready;
+  expect(Buffer.from(readFileSync(await file.path(), 'utf8'), 'base64').toString('utf8')).toBe(original);
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await expect(count).toHaveText('174');
+  expect(await page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]))
+    .toEqual([original, backup]);
 });
 
 test('the built offline app exposes the entire artifact collection inside the phone viewport', async ({ page, context }) => {

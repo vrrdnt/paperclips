@@ -5,6 +5,8 @@
   "numberLocale": "en-US",
   "messages": {
     "save.changedElsewhere": "Saving paused. The save changed outside this tab. Export this tab’s progress before reloading.",
+    "save.otherVersion": "Saving paused. This version can’t read your stored game. You’re in a temporary game. Download the original and reopen the latest app.",
+    "save.otherVersionBackup": "Saving paused. This version can’t read your latest save, so you’re viewing the previous backup. Download the original and reopen the latest app.",
     "save.invalidClock": "The game clock in this save cannot advance correctly. Try an earlier backup.",
     "save.invalidComputing": "The computing totals in this save are too large. Try an earlier backup.",
     "save.invalidProbeTrust": "Probe trust in this save is too large to calculate. Try an earlier backup.",
@@ -335,6 +337,7 @@
     "gameHeader.clips2": "clips",
     "gameHeader.copy": "Copy",
     "gameHeader.downloadBackup": "Download backup",
+    "gameHeader.downloadStoredSave": "Download original save",
     "gameHeader.downloadBlocked": "The download couldn’t start. Copy this save string to keep a backup.",
     "gameHeader.exportedSaveString": "Exported save string",
     "gameHeader.exportSave": "Export save",

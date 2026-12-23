@@ -102,6 +102,11 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     }, 1800);
   }
 
+  function download(encoded: string) {
+    clipboard.cancel();
+    if (!downloadBackup(encoded)) setFallback({ encoded, blocked: 'file' });
+  }
+
   async function handleExport(destination: 'copy' | 'file' = 'copy') {
     setExportCopied(false);
     const encoded = game.tryExport();
@@ -113,11 +118,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       window.scrollTo(0, 0);
       return;
     }
-    if (destination === 'file') {
-      clipboard.cancel();
-      if (!downloadBackup(encoded)) setFallback({ encoded, blocked: 'file' });
-      return;
-    }
+    if (destination === 'file') return download(encoded);
     const result = await clipboard.copy(encoded);
     if (result === 'copied') showCopied();
     else if (result === 'blocked') setFallback({ encoded, blocked: 'copy' });
@@ -252,7 +253,10 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       {saveWarning && (
         <div role="alert" className="save-warning">
           <span id="save-warning-text">{translate(saveWarning)}</span>
-          {game.canExport && <Btn onClick={() => void handleExport()}>
+          {game.hasProtectedSave ? <Btn onClick={() => {
+            const original = game.exportProtectedSave();
+            if (original) download(original);
+          }}>{tr('gameHeader.downloadStoredSave')}</Btn> : game.canExport && <Btn onClick={() => void handleExport()}>
             {exportCopied ? tr('gameHeader.saveCopied') : tr('gameHeader.exportSave')}
           </Btn>}
         </div>

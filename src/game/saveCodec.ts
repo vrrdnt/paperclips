@@ -5,6 +5,10 @@ import { progressError, SaveFormatError } from './saveValidation';
 
 export const SAVE_VERSION = 1;
 
+export class UnsupportedSaveError extends SaveFormatError {
+  constructor() { super(message('save.unsupported.save.version')); }
+}
+
 export class InvalidRunError extends SaveFormatError {
   constructor() { super(message('save.invalidRun')); }
 }
@@ -33,11 +37,26 @@ export function serializeSave(state: GameState, savedAt: number): string {
   return JSON.stringify({ format: 'paperclips', version: SAVE_VERSION, savedAt, state: toSaveableState(state) }, checkNumber);
 }
 
-export function parseSave(raw: string): { state: GameState; savedAt: number } {
+// Check the outer format independently of the simulation. A version this
+// build cannot read can still be a perfectly good save from a later build.
+function readRecord(raw: string) {
   const value: unknown = JSON.parse(raw);
+  if (value && typeof value === 'object' && 'format' in value &&
+      (value.format !== 'paperclips' || !('version' in value) || value.version !== SAVE_VERSION)) {
+    throw new UnsupportedSaveError();
+  }
+  return value;
+}
+
+export function isUnsupportedSave(raw: string): boolean {
+  try { readRecord(raw); return false; }
+  catch (error) { return error instanceof UnsupportedSaveError; }
+}
+
+export function parseSave(raw: string): { state: GameState; savedAt: number } {
+  const value = readRecord(raw);
   if (value && typeof value === 'object' && 'format' in value) {
     const envelope = value as Record<string, unknown>;
-    if (envelope.format !== 'paperclips' || envelope.version !== SAVE_VERSION) throw new SaveFormatError(message('save.unsupported.save.version'));
     checkTimestamp(envelope.savedAt);
     return { state: hydrateGameState(envelope.state), savedAt: envelope.savedAt };
   }
@@ -64,8 +83,12 @@ function decode(encoded: string): Uint8Array {
   return bytes;
 }
 
+export function encodeSaveRecord(raw: string): string {
+  return encode(new TextEncoder().encode(raw));
+}
+
 export function exportSave(state: GameState): string {
-  return encode(new TextEncoder().encode(serializeSave(state, 0)));
+  return encodeSaveRecord(serializeSave(state, 0));
 }
 
 export function importSave(encoded: string): GameState {

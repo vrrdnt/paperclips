@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GamePersistence, SAVE_KEY, BACKUP_KEY } from '../src/game/persistence';
-import { exportSave, importSave, serializeSave } from '../src/game/saveCodec';
+import { exportSave, importSave, serializeSave, SAVE_VERSION } from '../src/game/saveCodec';
 import { hydrateGameState } from '../src/game/hydrate';
 import { makeInitialState } from '../src/game/state';
 import { GameRuntime } from '../src/game/runtime';
@@ -555,6 +555,107 @@ describe('persistence failures', () => {
     expect(runtime.state.clips).toBe(100);
     expect(storage.getItem(SAVE_KEY)).toBe(before);
     expect(storage.getItem(BACKUP_KEY)).toBeNull();
+  });
+});
+
+describe('opening a save from another version', () => {
+  const previous = serializeSave({ ...makeInitialState(8), clips: 174 }, 100);
+  const original = JSON.stringify({
+    format: 'paperclips', version: SAVE_VERSION + 1, savedAt: 200,
+    state: { clips: 15637, futureField: '灯 🔧' },
+  });
+  const between = serializeSave({ ...makeInitialState(9), prestigeU: 1, resetFlag: 1 }, 100);
+
+  it.each([
+    ['a playable backup', original, previous, 174],
+    ['a pending new run', original, between, 0],
+    ['no fallback', original, null, 0],
+    ['only the newer backup', null, original, 0],
+    ['a damaged primary', '{broken', original, 0],
+    ['two incompatible versions', original, original.replace('15637', '100'), 0],
+  ] as const)('protects the original with %s, even on the first frame', (_, primary, backup, clips) => {
+    const storage = memoryStorage();
+    if (primary !== null) storage.setItem(SAVE_KEY, primary);
+    if (backup !== null) storage.setItem(BACKUP_KEY, backup);
+    let now = 500;
+    const runtime = new GameRuntime(makeInitialState(1), new GamePersistence(() => storage), () => now);
+    let writes = 0;
+    storage.setItem = () => { writes++; };
+    runtime.initialize();
+    const recovered = backup === previous || backup === between;
+    expect(runtime.saveWarning).toMatchObject({ key: recovered ? 'save.otherVersionBackup' : 'save.otherVersion' });
+    expect(runtime.state.clips).toBe(clips);
+    if (backup === between) expect(runtime.state.prestigeU).toBe(1);
+    runtime.act(clipClick, 3);
+    now += 3000;
+    runtime.step();
+    expect(runtime.save('manual').ok).toBe(false);
+    runtime.pause();
+    expect(writes).toBe(0);
+    expect(storage.getItem(SAVE_KEY)).toBe(primary);
+    expect(storage.getItem(BACKUP_KEY)).toBe(backup);
+    expect(Buffer.from(runtime.exportProtectedSave()!, 'base64').toString('utf8')).toBe(original);
+    expect(importSave(runtime.export()).clips).toBe(clips + 3);
+  });
+
+  it.each(['on load', 'after rotation'])('keeps a newer record in the backup slot %s', when => {
+    const storage = memoryStorage();
+    storage.setItem(SAVE_KEY, previous);
+    if (when === 'on load') storage.setItem(BACKUP_KEY, original);
+    const persistence = new GamePersistence(() => storage);
+    const { state } = persistence.load();
+    if (when === 'after rotation') {
+      expect(persistence.save(state, 300).ok).toBe(true);
+      storage.setItem(BACKUP_KEY, original);
+    }
+    for (const time of [400, 500, 600]) {
+      state.clips++;
+      expect(persistence.save(state, time).ok).toBe(true);
+      expect(JSON.parse(storage.getItem(SAVE_KEY)!).state.clips).toBe(state.clips);
+      expect(storage.getItem(BACKUP_KEY)).toBe(original);
+    }
+  });
+
+  it('blocks deliberate replacements if a different tab has updated the protected game', () => {
+    const storage = memoryStorage();
+    storage.setItem(SAVE_KEY, original);
+    storage.setItem(BACKUP_KEY, previous);
+    const runtime = new GameRuntime(makeInitialState(1), new GamePersistence(() => storage), () => 500);
+    runtime.initialize();
+    const changed = original.replace('15637', '15638');
+    storage.setItem(SAVE_KEY, changed);
+    expect(runtime.import(exportSave(makeInitialState(4)))).toMatchObject({ ok: false, detail: { key: 'save.changedElsewhere' } });
+    expect(runtime.resetAll().ok).toBe(false);
+    expect(storage.getItem(SAVE_KEY)).toBe(changed);
+    expect(storage.getItem(BACKUP_KEY)).toBe(previous);
+  });
+
+  it('leaves the original downloadable after failed import and preserves it after successful replacement', () => {
+    const storage = memoryStorage();
+    storage.setItem(SAVE_KEY, original);
+    storage.setItem(BACKUP_KEY, previous);
+    const runtime = new GameRuntime(makeInitialState(1), new GamePersistence(() => storage), () => 500);
+    runtime.initialize();
+    const write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === SAVE_KEY) throw new Error('quota');
+      write(key, value);
+    };
+    const incoming = exportSave({ ...makeInitialState(3), clips: 750 });
+    expect(runtime.import(incoming).ok).toBe(false);
+    expect(runtime.state.clips).toBe(174);
+    expect(runtime.hasProtectedSave).toBe(true);
+    expect(storage.getItem(SAVE_KEY)).toBe(original);
+    expect(storage.getItem(BACKUP_KEY)).toBe(previous);
+    storage.setItem = write;
+    expect(runtime.import(incoming).ok).toBe(true);
+    expect(runtime.hasProtectedSave).toBe(false);
+    expect(runtime.exportProtectedSave()).toBeNull();
+    expect(runtime.saveWarning).toBeNull();
+    expect(runtime.state.clips).toBe(750);
+    runtime.act(clipClick);
+    expect(runtime.save().ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(original);
   });
 });
 

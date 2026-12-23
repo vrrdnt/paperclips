@@ -1,7 +1,7 @@
 import { message, type LocalizedText } from '../i18n/message';
 import { makeInitialState, type GameState } from './state';
 import { normalizeArtifactState } from './artifacts';
-import { InvalidRunError, parseSave, serializeSave } from './saveCodec';
+import { InvalidRunError, UnsupportedSaveError, isUnsupportedSave, parseSave, serializeSave } from './saveCodec';
 import { SaveFormatError } from './saveValidation';
 
 export const SAVE_KEY = 'upc_v2';
@@ -23,10 +23,23 @@ export class GamePersistence {
   private observedFallback: string | null = null;
   private validPrimary = false;
   private preserveUnreadableSave = false;
+  private unsupported: string | null = null;
+
+  get protectedRecord() { return this.unsupported; }
+
+  get versionConflict() {
+    if (this.unsupported === null) return null;
+    return {
+      ok: false as const,
+      error: 'Saving paused. This version cannot read your stored game. Download the original and reopen the latest app.',
+      detail: this.preserveUnreadableSave ? message('save.otherVersion') : message('save.otherVersionBackup'),
+    };
+  }
 
   constructor(private readonly storage: StorageAccess = () => localStorage) {}
 
   load(): LoadedGame {
+    this.unsupported = null;
     this.observedPrimary = null;
     this.observedFallback = null;
     this.validPrimary = false;
@@ -41,7 +54,8 @@ export class GamePersistence {
         let loaded: LoadedGame;
         try {
           loaded = parseSave(raw);
-        } catch {
+        } catch (error) {
+          if (error instanceof UnsupportedSaveError) this.unsupported ??= raw;
           this.preserveUnreadableSave = true;
           continue;
         }
@@ -58,6 +72,8 @@ export class GamePersistence {
         }
         return loaded;
       }
+      const conflict = this.versionConflict;
+      if (conflict) return { state: makeInitialState(), savedAt: 0, warning: conflict.error, warningText: conflict.detail };
       if (!this.preserveUnreadableSave) return { state: this.loadLegacyPrestige(), savedAt: 0 };
       return { state: makeInitialState(), savedAt: 0, warning: 'Your saved game could not be read. It has been preserved. Import a valid save or reset to resume saving.', warningText: message('save.your.saved.game.could.not.be.read.it.has') };
     } catch {
@@ -66,6 +82,8 @@ export class GamePersistence {
   }
 
   save(state: GameState, savedAt: number, intent: SaveIntent = 'auto'): SaveResult {
+    const conflict = this.versionConflict;
+    if (conflict && intent !== 'replace') return conflict;
     if (this.preserveUnreadableSave && intent !== 'replace') return { ok: false, error: 'The unreadable save is preserved. Import a valid save or reset before saving.', detail: message('save.the.unreadable.save.is.preserved.import.a.valid.save') };
     try {
       const next = serializeSave(state, savedAt);
@@ -84,9 +102,12 @@ export class GamePersistence {
       // A single app switch can trigger visibility, freeze and pagehide. Keep
       // the last distinct checkpoint. Explicit Save still checks writability.
       if (next === previous && intent === 'auto') return { ok: true };
-      this.writeCheckpoint(storage, this.validPrimary ? previous : null, next);
+      // An explicit import or reset may replace a protected primary. Keep
+      // that record for recovery just as we would a readable checkpoint.
+      this.writeCheckpoint(storage, this.validPrimary || previous === this.unsupported ? previous : null, next);
       this.observedPrimary = next;
-      this.observedFallback = null;
+      this.observedFallback = this.validPrimary ? previous : null;
+      this.unsupported = null;
       this.validPrimary = true;
       this.preserveUnreadableSave = false;
       return { ok: true };
@@ -102,6 +123,12 @@ export class GamePersistence {
       return;
     }
     const backup = storage.getItem(BACKUP_KEY);
+    // A rollback can also leave the newer version in the backup slot.
+    // Avoid parsing checkpoints we just rotated from a validated primary.
+    if (backup !== null && (!this.validPrimary || backup !== this.observedFallback) && isUnsupportedSave(backup)) {
+      storage.setItem(SAVE_KEY, next);
+      return;
+    }
     storage.setItem(BACKUP_KEY, previous);
     try {
       // State and timestamp are written atomically in the same record.

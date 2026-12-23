@@ -114,6 +114,10 @@ engine sells that holding, the window keeps its last displayed figures.
   count before pressing **Import**, which replaces the current run. A backup
   made between runs starts the next run at zero clips and keeps your map and
   artifacts. Choosing a file alone is safe.
+- If this build cannot read the version of a stored game, saving pauses.
+  **Download original save** keeps that game intact, including fields this
+  build cannot read. Reopen the updated app to continue. You can still use
+  **More actions** to export the temporary session separately.
 - If saving pauses after opening another tab, export the progress you want
   to keep before reloading. Reloading opens the latest browser save. You can
   import the export if you prefer the other run.

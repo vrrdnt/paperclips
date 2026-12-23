@@ -1,7 +1,7 @@
 import { G, makeInitialState, type GameState } from './state';
 import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine } from './engine';
 import { formatFailure, GamePersistence, makeNextRun, type SaveResult } from './persistence';
-import { importSave, exportSave } from './saveCodec';
+import { encodeSaveRecord, importSave, exportSave } from './saveCodec';
 import { SaveFormatError } from './saveValidation';
 import { hydrateGameState } from './hydrate';
 import { updateProjects } from './projects';
@@ -37,6 +37,7 @@ export class GameRuntime {
     this.initialized = true;
     this.paused = !active;
     const loaded = this.persistence.load();
+    this.saveFailure = this.persistence.versionConflict;
     // A legacy checkpoint can fall between worlds. The outgoing run's
     // elapsed time and commands do not belong to the new one.
     if (loaded.state.resetFlag === 1) {
@@ -79,6 +80,12 @@ export class GameRuntime {
 
   get saveWarning() { return this.saveFailure?.detail ?? this.saveFailure?.error ?? null; }
   get canExport() { return this.saveFailure?.canExport !== false; }
+  get hasProtectedSave() { return this.persistence.protectedRecord !== null; }
+
+  exportProtectedSave(): string | null {
+    const raw = this.persistence.protectedRecord;
+    return raw === null ? null : encodeSaveRecord(raw);
+  }
 
   step(): void {
     if (this.paused) return;
@@ -180,7 +187,9 @@ export class GameRuntime {
     if (warning) displayMessage(next, warning);
     updateProjects(next);
     const checkpoint = this.now();
-    const result = this.persistence.save(next, checkpoint, 'replace');
+    // Starting an earned run is automatic, including on first launch.
+    // Only a deliberate import or reset may replace a protected record.
+    const result = this.persistence.save(next, checkpoint, reason === 'manual' ? 'replace' : 'auto');
     if (result.ok || reason === 'prestige') this.install(next, checkpoint);
     if (!result.ok) this.reportSaveError(result);
     return result;

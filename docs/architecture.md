@@ -366,8 +366,14 @@ both checkpoints and the current run in place.
   browser cannot start a download, the dialog offers the same save text.
 - Imports and explicit resets validate and persist before replacing live state.
   A failed import or storage write leaves the current run intact.
-- An unreadable save is preserved until the player imports or resets. If a valid
-  backup exists, loading recovers it and displays a message.
+- When the primary is damaged, a readable backup can repair it on the next
+  save. With no readable checkpoint, saving pauses until import or reset.
+  A record from an unsupported version gets separate protection. Even when
+  an older backup opens, saving and automatic transitions between runs
+  cannot overwrite that record. The warning downloads its original UTF-8
+  text as Base64 without parsing it into the current schema. If a newer
+  format occupies only the backup slot, the current game can keep saving
+  to the primary while leaving the backup alone.
 - Prestige completes before publication or saving, including when startup
   or import encounters a legacy save between runs. The preview describes the
   destination. A replacement uses one time for the stored checkpoint and the
