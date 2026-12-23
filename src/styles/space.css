@@ -1,12 +1,12 @@
 /* ── Terrestrial power grid ────────────────────────────────────── */
-.power-grid, .wire-mill {
+.power-grid, .wire-mill, .drone-yard {
   margin-bottom: 6px;
   border: 1px solid var(--border);
   border-radius: 3px;
   background: var(--chart-bg);
   color: var(--chart-neutral);
 }
-.power-grid svg, .wire-mill svg {
+.power-grid svg, .drone-line {
   display: block;
   width: 100%;
   background-image: radial-gradient(circle, var(--border) .6px, transparent .9px);
@@ -15,6 +15,51 @@
 }
 .power-grid .stat-row { margin: 0 8px 3px; }
 .power-grid .stat-value { font-family: var(--font-mono); }
+
+.wire-open {
+  display: block; width: 100%; cursor: zoom-in; color: inherit; background: none;
+  padding: 0; border: 0; border-radius: 3px; touch-action: manipulation;
+}
+/* Leave the full touch target between the fixed bars on a rotated phone. */
+.wire-open .drone-line {
+  max-height: max(96px, calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+.wire-open:is(:focus-visible, :hover) { outline: 1px solid var(--accent); outline-offset: -2px; }
+.wire-open:focus-visible { outline: 2px solid var(--focus); }
+/* On short screens WebKit can lay out the next step using the previous
+   step's scrollbar width. Keep the last digit clear as the image changes. */
+@media (max-height: 720px) {
+  .wire-inspection .machine-interior { overflow-y: scroll; padding-inline-end: 6px; }
+}
+.wire-view { min-width: 0; color: var(--chart-neutral); }
+.wire-view .drone-line {
+  max-height: 40dvh; border: 1px solid var(--border); background-color: var(--chart-bg);
+  border-radius: 4px; overflow: hidden;
+}
+.wire-view p { color: var(--text); font-size: 14px; margin: 10px 0 0; line-height: 1.45; }
+.wire-inspection h3 { color: var(--text-dim); font-size: 13px; font-weight: 500; margin: 10px 0 4px; }
+.wire-inspection .stat-value { margin: 0; font-variant-numeric: tabular-nums; }
+.drone-line {
+  --mill-ink: var(--chart-bg);
+  --mill-shade: var(--border2);
+  --mill-metal: var(--chart-neutral);
+  --mill-light: var(--text);
+  --mill-cable: var(--text);
+  --ore-glint: color-mix(in srgb, var(--accent) 55%, white);
+  --ore-shade: color-mix(in srgb, var(--accent) 72%, var(--mill-ink));
+}
+:root[data-theme="paper"] .drone-line {
+  --mill-ink: #272d32;
+  --mill-shade: #64757e;
+  --mill-metal: #acbac1;
+  --mill-light: #fffdf6;
+}
+.wire-mill dt b {
+  display: block;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 1px;
+}
 
 /* Keep the three readings under the machines that produce them. */
 .wire-mill dl {

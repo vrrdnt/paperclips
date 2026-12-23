@@ -73,6 +73,23 @@ The Android app opens the live site. A branch preview has its own save.
 Use **Download backup** on the original site before trying **Import save**
 in a preview.
 
+### From matter to clips
+
+Tap the [drawing in Wire Production](tests/browser/wire-mill.spec.ts-snapshots/drone-line-win32.png) to follow one batch.
+**Live** shows each stage that can run right now. Pick a close-up to
+see a particular step while the game keeps running.
+
+| Pass | Wind |
+| --- | --- |
+| ![The harvester and wire drone grip opposite sides of a piece of matter](tests/browser/wire-mill.spec.ts-snapshots/drone-pass-win32.png) | ![A wire drone feeds the matter between two rollers and winds the strand onto a reel](tests/browser/wire-mill.spec.ts-snapshots/drone-wind-win32.png) |
+| **Load** | **Press** |
+| ![The drone lowers the threaded reel into the factory cradle](tests/browser/wire-mill.spec.ts-snapshots/drone-load-win32.png) | ![A freshly formed clip rolls out from under the die](tests/browser/wire-mill.spec.ts-snapshots/drone-press-win32.png) |
+
+The tray holds spare matter. The small rack holds spare wire. Set the swarm
+all the way to **Think** and both drones stop. A powered factory can still
+make clips until the spare wire runs out. The numbers in the close-up show
+how fast each reserve is filling or draining at the current settings.
+
 ### Company profiles
 
 Open **Strategy → Investments** on a phone. Tap anywhere on a

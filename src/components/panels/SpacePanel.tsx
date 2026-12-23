@@ -40,8 +40,7 @@ export function WireProductionPanel({ snap: s, line }: Props & { line: Productio
       {/* Wire Production: matter + wire resources, then drone counts/controls */}
       {line && (
         <SectionCard titleKey="spacePanel.wireProduction" icon={<Cable size={14} />}>
-          {showMill && <WireMill harvest={line.harvest} winding={line.winding}
-            clips={line.clips} requiredWire={line.requiredWire} powered={line.power > 0} />}
+          {(showMill || drones) && <WireMill snap={s} line={line} complete={showMill} />}
           {showHarvesters && (
             <>
               <div className="stat-row">
