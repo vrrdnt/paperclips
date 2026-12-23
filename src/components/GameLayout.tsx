@@ -80,15 +80,9 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
   if (holding && !investment) setHolding(null);
   const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } =
     useSectionNavigation(sections, inspection ? 'Production' : holding ? 'Strategy' : undefined);
-  // Memoize discovery by project lists and stage milestones. Recheck
-  // affordability every frame, even with Projects in the background.
-  const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU,
-    strategyEngineFlag, humanFlag, harvesterFlag, wireDroneFlag, spaceFlag, probesLaunched, dismantle } = s;
-  const revealed = useMemo(() => hasProjects
-    ? getActiveProjects({ activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU,
-      strategyEngineFlag, humanFlag, harvesterFlag, wireDroneFlag, spaceFlag, probesLaunched, dismantle })
-    : [], [hasProjects, activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU,
-      strategyEngineFlag, humanFlag, harvesterFlag, wireDroneFlag, spaceFlag, probesLaunched, dismantle]);
+  // Even an already discovered offer can expire between discovery ticks.
+  // Keep the tab badge and buttons on the same snapshot.
+  const revealed = useMemo(() => hasProjects ? getActiveProjects(s) : [], [hasProjects, s]);
   const projects = revealed.map(project => ({ project, canAfford: project.cost(s) }));
   // Restored projects are familiar. New arrivals stay unread until the section is opened.
   const [seenProjectIds, setSeenProjectIds] = useState(() => new Set(revealed.map(project => project.id)));

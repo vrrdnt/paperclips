@@ -18,6 +18,25 @@ const fixture = {
   hiddenProjectIds: ALL_PROJECTS.filter(p => ![1, 7].includes(p.id)).map(p => p.id),
 };
 
+test('Beg for More Wire and its badge follow a shortage even with a stale saved offer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(save => {
+    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+    localStorage.setItem('upc_v2', JSON.stringify(save));
+  }, { ...fixture, activeProjectIds: [1, 2], hiddenProjectIds: [], funds: 0, wire: 1 });
+  await openGame(page);
+  const tab = page.getByRole('tab', { name: 'Projects', exact: true });
+  await tab.click();
+  const offer = page.getByRole('button', { name: /Beg for More Wire/ });
+  await expect(offer).toHaveCount(0);
+  await change(page, { wire: 0, activeProjectIds: [1, 2] });
+  await expect(offer).toBeEnabled();
+  await expect(tab.locator('.project-tab-badge')).toHaveText('2');
+  await change(page, { funds: 20 });
+  await expect(offer).toHaveCount(0);
+  await expect(tab.locator('.project-tab-badge')).toHaveText('1');
+});
+
 for (const density of ['auto', 'compact', 'comfortable']) {
   test(`project badge tracks new and purchasable projects independently: ${density}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -254,7 +273,9 @@ test('two-digit counts fit five tabs on a narrow phone, including expanded trans
   await expect(page.getByRole('button', { name: /^Autonomous Routines / })).toBeVisible();
   await page.locator('#section-tab-Production').click();
   await expect(page.getByRole('tab')).toHaveCount(5);
-  await change(page, { activeProjectIds: ALL_PROJECTS.slice(0, 12).map(p => p.id), projectFlags: {}, hiddenProjectIds: [] });
+  // A space run cannot qualify for the emergency wire offer.
+  const activeProjectIds = ALL_PROJECTS.filter(p => p.id !== 2).slice(0, 12).map(p => p.id);
+  await change(page, { activeProjectIds, projectFlags: {}, hiddenProjectIds: [] });
   const nav = page.getByRole('tablist');
   for (const locale of ['en', 'en-XA']) {
     await page.evaluate(async locale => { const path = '/src/i18n/index.ts'; (await import(path)).setLocale(locale); }, locale);

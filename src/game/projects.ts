@@ -4,7 +4,7 @@ import type { Project, ProjectView } from './projectCatalog/types';
 import { clearActiveProject, ensureProjectLists } from './projectCatalog/lists';
 import { modelingProject, modelingProjects, type ModelingStage } from './projectCatalog/modeling';
 import { autonomyProjects } from './projectCatalog/autonomy';
-import { industryProjects } from './projectCatalog/industry';
+import { BEG_FOR_WIRE, industryProjects, needsWire, type WireBudget } from './projectCatalog/industry';
 import { researchProjects } from './projectCatalog/research';
 import { expansionProjects } from './projectCatalog/expansion';
 import { computingProjects } from './projectCatalog/computing';
@@ -30,10 +30,12 @@ const coreProjects = [
 const discoveredProjects = [...autonomyProjects, ...coreProjects];
 export const ALL_PROJECTS = [...autonomyProjects, ...modelingProjects, ...coreProjects];
 
-type ProjectSelection = Pick<ProjectView,
+type ProjectSelection = WireBudget & Pick<ProjectView,
   'projectFlags' | 'activeProjectIds' | 'hiddenProjectIds' | 'prestigeU' | 'prestigeS'>;
 
 function canRevealProject(s: ProjectSelection, p: Project): boolean {
+  // A saved offer is no longer valid after a restock, sale or price drop.
+  if (p.id === BEG_FOR_WIRE && !needsWire(s)) return false;
   // Mobile's last square cannot grant permanent ownership of the final
   // artifact via prestige, including saves with already-revealed exits.
   if (isFinalMapCell(s) && [147, 200, 201, 202, 203].includes(p.id)) return false;
@@ -53,6 +55,7 @@ export function updateProjects(s: GameState): void {
   s.activeProjectIds = s.activeProjectIds.filter(id => {
     if (!PROJECT_BY_ID.has(id) || seenIds.has(id)) return false;
     seenIds.add(id);
+    if (id === BEG_FOR_WIRE && !needsWire(s)) return false;
     return !s.projectFlags[id] && !s.hiddenProjectIds.includes(id);
   });
 }

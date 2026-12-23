@@ -1,7 +1,15 @@
 import { groupedValue, message } from '../../i18n/message';
 import { displayMessage } from '../messages';
-import { type Project } from './types';
+import type { Project, ProjectView } from './types';
 import { portfolioValue } from '../systems/investments';
+
+export const BEG_FOR_WIRE = 2;
+export type WireBudget = Pick<ProjectView, 'humanFlag' | 'wire' | 'unsoldClips' | 'funds' | 'wireCost' | 'bankroll' | 'stocks'>;
+
+export function needsWire(s: WireBudget): boolean {
+  return s.humanFlag === 1 && s.wire < 1 && s.unsoldClips < 1 &&
+    s.funds < s.wireCost && portfolioValue(s) < s.wireCost;
+}
 
 export const industryProjects: Project[] = [
   {
@@ -22,20 +30,17 @@ export const industryProjects: Project[] = [
   },
 
   {
-    id: 2,
+    id: BEG_FOR_WIRE,
     title: message("projects.2.title"),
     priceTag: message("projects.2.priceTag"),
     description: message("projects.2.description"),
-    trigger: (s) => {
-      const portTotal = portfolioValue(s);
-      return portTotal < s.wireCost && s.funds < s.wireCost && s.wire < 1 && s.unsoldClips < 1;
-    },
+    trigger: needsWire,
     cost: (s) => s.trust >= -100,
     effect: (s) => {
       displayMessage(s, message("log.budgetOverageApproved1SpoolOfWireRequisitioned"));
       s.trust -= 1;
       s.wire = s.wireSupply;
-      // Repeatable — do not permanently flag; stays available until trigger fails
+      // A spool resolves this shortage. Leave the project repeatable.
     },
   },
 
