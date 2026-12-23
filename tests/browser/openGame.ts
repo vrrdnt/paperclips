@@ -8,9 +8,9 @@ function devAsset(url: URL) {
     (url.pathname.startsWith('/src/') || url.pathname.startsWith('/node_modules/') || url.pathname === '/@vite/client');
 }
 
-// Windows can refuse a new socket for the entry script even after the
-// document arrived. Reuse Node's connections to the same Vite process
-// across isolated pages. No response cache, fallback content or retries.
+// Local and hosted Windows runners can both refuse a socket for the
+// entry script after serving the document. Reuse each worker's connections
+// to the same Vite process. No response cache, fallback content or retries.
 async function forwardAsset(route: Route) {
   const request = route.request();
   if (request.method() !== 'GET' || !['script', 'stylesheet', 'font'].includes(request.resourceType())) {
@@ -44,7 +44,6 @@ export async function openGame(page: Page): Promise<void> {
       page.context().browser()?.browserType().name() !== 'chromium') {
     return loadDocument(page);
   }
-  if (!process.env.CI) return openWindowsPage(page);
   await page.route(devAsset, forwardAsset);
   try {
     await openWindowsPage(page);

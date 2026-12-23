@@ -104,7 +104,6 @@ it('fails unexpected documents and HTTP errors immediately', async () => {
 });
 
 async function assetRoute() {
-  vi.stubEnv('CI', 'true');
   const { page, open } = navigation();
   await open();
   expect(page.route).toHaveBeenCalledOnce();
@@ -126,7 +125,8 @@ async function assetRoute() {
   return { matches, fulfill, fallback, send };
 }
 
-it('limits connection reuse to initial local development assets on Windows Chromium CI', async () => {
+it.each(['true', undefined])('limits connection reuse to initial local assets in Windows Chromium (CI=%s)', async ci => {
+  vi.stubEnv('CI', ci);
   const { matches, send, fallback } = await assetRoute();
   for (const asset of ['@vite/client', 'src/main.tsx', 'src/styles/index.css', 'node_modules/package.js?v=2']) {
     expect(matches(new URL(root + asset))).toBe(true);
@@ -148,10 +148,16 @@ it('limits connection reuse to initial local development assets on Windows Chrom
     await open();
     expect(page.route).not.toHaveBeenCalled();
   }
-  vi.stubEnv('CI', undefined);
+});
+
+it.each(['linux', 'darwin'])('leaves Chromium in charge of all requests on %s', async platform => {
+  vi.stubGlobal('process', Object.create(process, { platform: { value: platform } }));
   const { page, open } = navigation();
   await open();
+  expect(page.goto.mock.calls).toEqual([['/']]);
   expect(page.route).not.toHaveBeenCalled();
+  expect(page.unroute).not.toHaveBeenCalled();
+  expect(page.eventNames()).toEqual([]);
 });
 
 it('forwards each response including errors without rewriting its bytes or following redirects', async () => {
@@ -175,8 +181,8 @@ it('forwards each response including errors without rewriting its bytes or follo
   expect(fallback).not.toHaveBeenCalled();
 });
 
-it('removes the development route on failed navigation without loading twice', async () => {
-  vi.stubEnv('CI', 'true');
+it.each(['true', undefined])('removes the route on failed navigation without loading twice (CI=%s)', async ci => {
+  vi.stubEnv('CI', ci);
   const { page, open, reject } = navigation({ headers: true });
   page.goto.mockImplementation(reject);
   await expect(open()).rejects.toThrow(bufferError);

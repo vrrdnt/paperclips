@@ -440,12 +440,13 @@ helper logs the incident, waits for the browser's error page and opens one
 fresh connection. A response, another error or a second failure ends that
 path. Test assertions, reloads and production navigation never repeat.
 
-Windows CI also saw Chromium receive the document and then fail to connect
-for `/src/main.tsx`. During the initial development load, the worker sends
-local script, stylesheet and font requests to Vite through Node's pooled
-HTTP connections. It forwards the status and bytes once for every request.
-The route is removed after navigation. Documents, subsequent interactions,
-production checks and ordinary local runs use the browser's own connections.
+On local and hosted Windows runners, traces also showed Chromium receiving
+the document and then failing to connect for `/src/main.tsx`. During the first
+development load in Windows Chromium, each worker uses Node's pooled HTTP
+connections for Vite scripts, stylesheets and fonts on the same loopback port.
+It forwards the status and bytes once per request and removes the route after
+navigation. Documents, subsequent interactions, other browsers and production
+checks use the browser's own connections.
 
 Analytics loads only in production builds. See `playwright.config.ts` and
 `playwright.production.config.ts`.
