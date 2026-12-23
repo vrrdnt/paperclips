@@ -1,7 +1,15 @@
+import { memo, useContext, useEffect, useRef, useState } from 'react';
+import { TICK_MS } from '../../game/engine';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useGameStore } from '../../store/useGameStore';
+import { PanelVisibility } from './PanelVisibility';
+
 const ink = 'var(--craft-ink)', plate = 'var(--craft-plate)', metal = 'var(--craft-metal)';
 const shade = 'var(--craft-shadow)', orange = 'var(--accent)', work = 'var(--swarm-work)', mind = 'var(--swarm-think)';
 
-function Workshop({ orbital, active }: { orbital: boolean; active: boolean }) {
+function Workshop({ orbital, active, phase }: { orbital: boolean; active: boolean; phase: number }) {
+  const lift = (1 - Math.cos(phase * Math.PI * 2)) / 2;
+  const stroke = Math.sin(phase * Math.PI * 2) * 3;
   const lit = active ? orange : metal;
   return <g stroke={ink} strokeWidth="1.45" data-work={active} opacity={active ? 1 : .68}>
     {/* Cast bed, conveyor rollers and the two rails of the die. */}
@@ -11,25 +19,31 @@ function Workshop({ orbital, active }: { orbital: boolean; active: boolean }) {
     <path d="M16 65H35m6 0h4m5 0h4m5 0h4" strokeWidth="2" />
     <path d="M45 49H92L110 56H62Z" fill={shade} />
     <path d="M63 57H111V64H63Z" fill={metal} />
-    <path d="M68 60h37" strokeWidth="2" strokeDasharray="1 5" />
+    <path d="M68 60h37" strokeWidth="2" strokeDasharray="1 5" strokeDashoffset={-6 * phase} />
     {orbital ? <>
       <path d="M14 55V22L27 12H39V55Z" fill={metal} />
       <path d="M14 22H28V56H14ZM14 22L26 12H39L28 22Z" fill={plate} />
       <path d="M20 30v19m5-19v19" strokeWidth="2.5" />
-      <path d="M27 16L55 13 80 33" strokeWidth="10" /><path d="M27 16L55 13 80 33" stroke={lit} strokeWidth="6" />
+      <path d="M27 16L55 13" strokeWidth="10" /><path d="M27 16L55 13" stroke={lit} strokeWidth="6" />
+      <g transform={`rotate(${-24 * lift} 55 13)`}>
+        <path d="M55 13L80 33" strokeWidth="10" /><path d="M55 13L80 33" stroke={lit} strokeWidth="6" />
+        <path d="M73 31L69 38 73 42M80 31L87 34 89 39" stroke={plate} strokeWidth="2" />
+      </g>
       <circle cx="54" cy="14" r="6" fill={shade} /><circle cx="54" cy="14" r="3" fill={plate} />
-      <path d="M73 31L69 38 73 42M80 31L87 34 89 39" stroke={plate} strokeWidth="2" />
       <path d="M52 42H85L96 47 85 51H52Z" fill={metal} />
       <path d="M60 40V53H67V40ZM73 42V52H78V42Z" fill={plate} />
       <path d="M50 42l-7-4v9h7m0 1h-7v8l7-5" fill={lit} />
-      <path d="M82 45h5m-6-5 3-3m-7 2-2-4" stroke={lit} strokeWidth="2" />
+      <path d="M82 45h5m-6-5 3-3m-7 2-2-4" opacity={Math.max(0, 1 - 5 * lift)} stroke={lit} strokeWidth="2" />
     </> : <>
       <path d="M17 19L31 10H79L68 19V58H17Z" fill={plate} />
       <path d="M68 19L79 10V47L68 58Z" fill={shade} />
       <path d="M23 30H63V54H23Z" fill={ink} />
       {[0, 19].map(dx => <g key={dx} transform={`translate(${dx} 0)`}>
-        <path d="M31 32V43H39V32" fill={metal} />
-        <path d="M27 39H43V46H27Z" fill={plate} /><path d="M28 49H42V53H28Z" fill={lit} />
+        <g transform={`translate(0 ${dx === 0 ? stroke : -stroke})`}>
+          <path d="M31 29V43H39V29" fill={metal} />
+          <path d="M27 39H43V46H27Z" fill={plate} />
+        </g>
+        <path d="M28 49H42V53H28Z" fill={lit} />
       </g>)}
       <path d="M14 18H69V32H14Z" fill={lit} />
       <path d="M21 21l-5 8m12-8-5 8m12-8-5 8m12-8-5 8m12-8-5 8" strokeWidth="2.5" />
@@ -50,10 +64,9 @@ function Matrix({ x, selected }: { x: number; selected: number[] }) {
   </g>;
 }
 
-function Processor({ orbital, active, position }: { orbital: boolean; active: boolean; position: number }) {
-  const n = Math.min(8, Math.floor(position * 9 / 201));
+const Processor = memo(function Processor({ orbital, active, cell: n }: { orbital: boolean; active: boolean; cell: number }) {
   const row = Math.floor(n / 3) * 3, col = n % 3;
-  return <g data-thinking={active} opacity={active ? 1 : .62}>
+  return <g data-thinking={active} data-cell={active ? n : undefined} opacity={active ? 1 : .62}>
     {orbital ? <g stroke={mind}>
       <path d="M254 39 268 23 294 11 315 29 332 12 344 38M268 23 290 31 315 29 344 38M294 11 290 31 302 39M315 29 320 39M268 23 277 39" />
       {[[268, 23], [294, 11], [290, 31], [315, 29], [332, 12]].map(([x, y]) =>
@@ -72,7 +85,7 @@ function Processor({ orbital, active, position }: { orbital: boolean; active: bo
     <Matrix x={317} selected={active ? [n] : []} />
     <path d="M274 51l5 5m-5 0 5-5M309 51h5m-5 5h5" stroke={plate} strokeWidth="1.6" />
   </g>;
-}
+});
 
 function Craft({ probe }: { probe: boolean }) {
   return <g stroke={ink} strokeWidth="1.5">
@@ -103,16 +116,45 @@ interface Props {
 }
 
 export function SwarmRelay({ position, probe, working, thinking, formation }: Props) {
+  const visible = useContext(PanelVisibility);
+  const reduced = useReducedMotion();
+  const svg = useRef<SVGSVGElement>(null);
+  const [nearby, setNearby] = useState(true);
+  const [phase, setPhase] = useState({ work: 0, think: null as number | null });
+  const rest = Math.min(8, Math.floor(position * 9 / 201));
+  const moving = visible && nearby && !reduced && (working || thinking);
+  useEffect(() => {
+    if (!svg.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => setNearby(entries[entries.length - 1].isIntersecting));
+    observer.observe(svg.current);
+    return () => observer.disconnect();
+  }, []);
+  // Integrate each share over consecutive display samples. Moving the slider
+  // changes the rate without jumping the arm or restarting the matrix.
+  useEffect(() => {
+    if (!moving) return;
+    const share = position / 200;
+    return useGameStore.subscribe((frame, previous) => {
+      if (!frame.snap || !previous.snap || frame.revision !== previous.revision) return;
+      const seconds = (frame.snap.ticks - previous.snap.ticks) * TICK_MS / 1000;
+      if (seconds <= 0 || seconds > 1) return;
+      setPhase(last => ({
+        work: working ? (last.work + seconds * (1 - share)) % 1 : last.work,
+        think: thinking ? ((last.think ?? rest) + seconds * share * 8) % 9 : last.think,
+      }));
+    });
+  }, [moving, position, rest, working, thinking]);
+
   const x = 143 + position * .36;
-  return <svg className="swarm-relay" viewBox="0 0 360 86" aria-hidden="true" data-swarm={probe ? 'probe' : 'drone'}
+  return <svg ref={svg} className="swarm-relay" viewBox="0 0 360 86" aria-hidden="true" data-swarm={probe ? 'probe' : 'drone'}
     stroke="currentColor" fill="none" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
     {probe ? <path d="M1 79Q105 57 227 86M56 79Q95 70 173 82M95 9h7m-3.5-3v6m91-6h4m16 56h5m-2-2v4" opacity=".6" />
       : <path d="M4 77H351M13 81h56m18 0h12m146 0h85" opacity=".46" />}
     <path d="M97 49H249" strokeDasharray="2 5" opacity=".6" />
     <path d={`M103 56H${x}`} stroke={work} opacity={working ? 1 : .2} />
     <path d={`M${x} 56H249`} stroke={mind} opacity={thinking ? 1 : .2} />
-    <Workshop orbital={probe} active={working} />
-    <Processor orbital={probe} active={thinking} position={position} />
+    <Workshop orbital={probe} active={working} phase={working && !reduced ? phase.work : 0} />
+    <Processor orbital={probe} active={thinking} cell={reduced ? rest : Math.floor(phase.think ?? rest)} />
     {formation > 0 && <g transform={`translate(${x} 42)`}>
       {formation >= 2 && <g transform="translate(-22 -23) scale(.52)"><Craft probe={probe} /></g>}
       {formation >= 3 && <g transform="translate(22 -23) scale(.52)"><Craft probe={probe} /></g>}

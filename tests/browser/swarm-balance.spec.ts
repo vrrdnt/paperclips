@@ -32,6 +32,38 @@ async function publish(page: Page, fields: Record<string, unknown>) {
   }, fields);
 }
 
+for (const file of ['05-phase2-swarm.json', '06-phase3-space.json']) {
+  test(`both stations keep moving at their allocated rates after release in ${file}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await load(page, file);
+    const control = page.locator('.swarm-panel').getByRole('slider');
+    const relay = page.locator('.swarm-relay');
+    await relay.scrollIntoViewIfNeeded();
+    const belt = relay.locator('[stroke-dashoffset]');
+    const matrix = relay.locator('[data-thinking]');
+    await control.fill('50');
+    await publish(page, { ticks: 0 });
+    const start = Number(await matrix.getAttribute('data-cell'));
+    const tool = relay.locator('[data-work] g[transform^="rotate"], [data-work] g g[transform]').first();
+    const initial = await tool.getAttribute('transform');
+    await publish(page, { ticks: 50 });
+    await expect(belt).toHaveAttribute('stroke-dashoffset', '-2.25');
+    await expect(matrix).toHaveAttribute('data-cell', String((start + 1) % 9));
+    await expect(tool).not.toHaveAttribute('transform', initial!);
+
+    await control.fill('150');
+    await publish(page, { ticks: 100 });
+    await expect(belt).toHaveAttribute('stroke-dashoffset', '-3');
+    await expect(matrix).toHaveAttribute('data-cell', String((start + 4) % 9));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(belt).toHaveAttribute('stroke-dashoffset', '0');
+    const still = await relay.innerHTML();
+    await publish(page, { ticks: 150 });
+    expect(await relay.innerHTML()).toBe(still);
+  });
+}
+
 test('swarm gift estimate follows focus and artifacts without waiting for a tick', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await load(page, '06-phase3-space.json');
