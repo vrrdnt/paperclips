@@ -1,4 +1,4 @@
-import type { Page, Request, Route } from '@playwright/test';
+import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 
 const devRoot = 'http://127.0.0.1:5173/';
 const noBuffer = 'net::ERR_NO_BUFFER_SPACE';
@@ -29,11 +29,23 @@ async function forwardAsset(route: Route) {
   });
 }
 
+const loaded = new WeakSet<BrowserContext>();
+
 async function loadDocument(page: Page) {
   const response = await page.goto('/');
-  if (response?.status() !== 200 || response.url() !== devRoot) {
-    throw new Error(`Expected the game document at ${devRoot}, got ${response?.status()} ${response?.url()}`);
+  if (response?.url() === devRoot) {
+    if (response.status() === 200) {
+      loaded.add(page.context());
+      return;
+    }
+    // Firefox reports the conditional GET on a second tab. Require a
+    // successful first visit in this context and the actual game shell.
+    if (response.status() === 304 && loaded.has(page.context()) && page.url() === devRoot) {
+      await page.locator('#root .header-save-btn').waitFor({ state: 'visible', timeout: 5000 });
+      return;
+    }
   }
+  throw new Error(`Expected the game document at ${devRoot}, got ${response?.status()} ${response?.url()}`);
 }
 
 /** Start the real development app. A Windows runner occasionally rejects

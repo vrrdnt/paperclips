@@ -1,4 +1,5 @@
 import { openGame } from './openGame';
+import { startClock } from './startClock';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -16,7 +17,7 @@ async function visibility(page: Page, value: 'hidden' | 'visible') {
   }, value);
 }
 async function load(page: Page, project: number, mode: 'twa' | 'pwa' | 'browser', initiallyHidden = false) {
-  await page.clock.install({ time: epoch }); await page.clock.pauseAt(epoch);
+  await startClock(page, epoch);
   const fixture = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
   if (project) fixture.projectFlags[project] = 1;
   await page.addInitScript(({ fixture, mode, initiallyHidden }) => {

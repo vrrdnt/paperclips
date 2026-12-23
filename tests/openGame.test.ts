@@ -94,6 +94,25 @@ it.each([
   expect(page.eventNames()).toEqual([]);
 });
 
+it('accepts a revalidated page only after the same context loaded the game and the shell rendered', async () => {
+  const { page, open } = navigation({ browser: 'firefox', start: root });
+  const context = page.context();
+  page.context = () => context;
+  const cached = { status: () => 304, url: () => root };
+  const waitFor = vi.fn().mockResolvedValue(undefined);
+  const locator = vi.fn(() => ({ waitFor }));
+  Object.assign(page, { locator });
+  page.goto.mockResolvedValueOnce(cached);
+  await expect(open()).rejects.toThrow(/game document/);
+  await open();
+  page.goto.mockResolvedValue(cached);
+  await open();
+  expect(locator).toHaveBeenCalledWith('#root .header-save-btn');
+  waitFor.mockRejectedValue(new Error('Missing game shell'));
+  await expect(open()).rejects.toThrow('Missing game shell');
+  expect(page.goto).toHaveBeenCalledTimes(4);
+});
+
 it('fails unexpected documents and HTTP errors immediately', async () => {
   for (const result of [null, { status: () => 500, url: () => root }, { status: () => 200, url: () => root + 'wrong' }]) {
     const { page, open } = navigation();
