@@ -156,11 +156,14 @@ engine sells that holding, the window keeps its last displayed figures.
   retained history (up to 500 entries). Artifacts open as a scrollable collection
   with a separate World map tab and a name/effect filter when more than eight
   items are available.
-- The header provides saving, artifacts, and a menu for export, import, changelog,
-  reset, and **Interface density**. Auto preserves the current layout; Compact
-  uses tighter spacing and 40 px touch controls; Comfortable uses at least 48 px
-  ordinary controls on every device. Text sizes stay unchanged. The preference
-  stays in this browser independently of saves, imports, and new runs.
+- Open **More actions** for backups, the changelog and display preferences.
+  The credits, repository and privacy policy appear below **Theme**.
+  **Interface density** defaults to Auto. Compact uses tighter spacing and
+  40 px touch controls. Comfortable gives regular controls at least 48 px.
+  Text sizes stay the same. The preference survives imports and new runs.
+
+### Saves and recovery
+
 - Progress stays in this browser. Choose **Download backup** to keep a local
   text file or **Export save** to copy the same save string. In **Import save**,
   paste that string or choose the file. Check the world, simulation and clip
@@ -172,24 +175,28 @@ engine sells that holding, the window keeps its last displayed figures.
   choose **Preview pre-update save** to check it, or the download icon to
   keep a file. Only **Import** replaces your current progress. A reset
   removes the local copy. Download a file before clearing site data.
-- If this build cannot read the version of a stored game, saving pauses.
-  **Download original save** keeps that game intact, including fields this
-  build cannot read. Reopen the updated app to continue. You can still use
-  **More actions** to export the temporary session separately.
+- If **Saving paused** appears, the open game may be temporary. **Download
+  original save** keeps the exact stored record when this version can’t
+  read it. **Download backup** in the menu keeps the game on screen.
+  Neither download replaces any progress. If the save came from a newer
+  version, reopen that version to continue.
 - If saving pauses after opening another tab, export the progress you want
   to keep before reloading. Reloading opens the latest browser save. You can
   import the export if you prefer the other run.
-- If an older window saves over your game during an update, close other
-  game windows and look for **Compare saves** under **More actions**.
-  When a separate copy is available, you can download both games and check
-  their clip totals, worlds and simulations. **Keep current game** leaves
-  both alone. Confirming **Import other save** switches games and keeps the
-  previous game for comparison. Reset clears the recovery copies.
-- The PWA can reopen without a network after its assets have been cached. The
-  Android app opens the same hosted game through its Bubblewrap wrapper.
-  A dot on **More actions** means a new version is ready. Choose **Save and
-  load update** to use it now. If saving fails, the game stays open. You can
-  also keep playing until you next open the app.
+- If a game opens with missing progress, close other game windows. Look for
+  **Compare saves** in the notice or under **More actions**. Use the copy
+  selector when several games are available. Check the clip totals, worlds
+  and simulations, and download any saves you want to keep. **Keep current
+  game** leaves your progress alone. Confirm **Import other save** to switch.
+  Reset clears all recovery copies.
+
+### Installed app updates
+
+The web app can reopen offline once the browser caches its files. The Android
+app opens the same hosted game through its Bubblewrap wrapper. A dot on
+**More actions** means an update is ready. Choose **Save and load update**
+to use it now. If saving fails, the game stays open. You can also keep
+playing until you next open the app.
 
 ## AFK and background behavior
 

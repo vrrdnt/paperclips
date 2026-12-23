@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { upgradeBackup } from '../browser/upgradeBackup';
+import { upgradeBackup, type SavedCopy } from '../browser/upgradeBackup';
 import { currentSim, currentWorld } from '../game/artifacts';
 import { game } from '../game/runtime';
 import { encodeSaveRecord, parseSave, serializeSave } from '../game/saveCodec';
@@ -24,12 +24,14 @@ function Details({ state }: { state: Progress }) {
 
 interface Props {
   current: Progress;
-  raw: string;
+  copies: SavedCopy[];
   onClose: () => void;
   download: (encoded: string) => void;
 }
 
-export function CompareSaves({ current, raw, download, onClose }: Props) {
+export function CompareSaves({ current, copies, download, onClose }: Props) {
+  const [selected, setSelected] = useState(0);
+  const { name, raw } = copies[selected] ?? copies[0];
   const [error, setError] = useState<LocalizedText | null>(null);
   const other = useMemo(() => {
     try { return parseSave(raw); }
@@ -57,7 +59,7 @@ export function CompareSaves({ current, raw, download, onClose }: Props) {
       const previous = serializeSave(game.state, 0);
       const result = game.import(encodeSaveRecord(raw));
       if (!result.ok) { setError(result.detail ?? result.error); return; }
-      upgradeBackup.keepPrevious(previous);
+      upgradeBackup.keepPrevious(previous, raw);
       onClose();
     } catch (reason) {
       setError(reason instanceof SaveFormatError ? reason.localized : tr('gameHeader.invalidSaveString'));
@@ -79,9 +81,14 @@ export function CompareSaves({ current, raw, download, onClose }: Props) {
       </div>
       <div className="save-option">
         <div>
-          <h3>{tr('recovery.other')}</h3>
-          {other ? <Details state={other.state} /> : tr('recovery.unreadable')}
-          {date && <time dateTime={date.iso}>{date.text}</time>}
+          {copies.length > 1 ? <select aria-label={tr('recovery.choose')} value={selected}
+            onChange={event => { setSelected(event.currentTarget.selectedIndex); setError(null); }}>
+            {copies.map((copy, i) => <option key={copy.name} value={i}>{tr(`recovery.${copy.name}`)}</option>)}
+          </select> : <h3>{tr(name === 'original' ? 'recovery.original' : 'recovery.other')}</h3>}
+          <div aria-live="polite">
+            {other ? <Details state={other.state} /> : tr('recovery.unreadable')}
+            {date && <time dateTime={date.iso}>{date.text}</time>}
+          </div>
         </div>
         <Btn title={tr('recovery.downloadOther')} aria-label={tr('recovery.downloadOther')}
           onClick={() => download(encodeSaveRecord(raw))}>
@@ -91,7 +98,10 @@ export function CompareSaves({ current, raw, download, onClose }: Props) {
     </div>
     {error && <p role="alert">{translate(error)}</p>}
     <div className="save-actions">
-      <Btn className="dialog-close" variant="primary" onClick={onClose}>{tr('recovery.keep')}</Btn>
+      <Btn className="dialog-close" variant="primary" onClick={() => {
+        upgradeBackup.reviewed();
+        onClose();
+      }}>{tr('recovery.keep')}</Btn>
       <Btn onClick={swap} disabled={!other}>{tr('recovery.import')}</Btn>
     </div>
   </Dialog>;

@@ -75,6 +75,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
 
   const artifactsUnlocked = artifactMapUnlocked(snap);
   const saved = saveConfirmed && !saveWarning;
+  const suggestComparison = other?.notify && comparison === 'new';
   const saveLabel = saved ? tr("gameHeader.gameSaved") : tr("gameHeader.saveGame");
 
   function handleReset() {
@@ -312,16 +313,17 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           }}>{tr('gameHeader.downloadStoredSave')}</Btn> : game.canExport && <Btn onClick={() => void handleExport()}>
             {exportCopied ? tr('gameHeader.saveCopied') : tr('gameHeader.exportSave')}
           </Btn>}
+          {suggestComparison && <Btn aria-haspopup="dialog" onClick={openComparison}>{tr('recovery.compare')}</Btn>}
         </div>
       )}
 
-      {!saveWarning && other?.notify && comparison === 'new' && (
+      {!saveWarning && suggestComparison && (
         <div role="status" className="save-warning recovery-notice">
           <span>{tr('recovery.found')}</span>
           <Btn aria-haspopup="dialog" onClick={openComparison}>{tr('recovery.compare')}</Btn>
         </div>
       )}
-      {other && comparison === 'open' && <CompareSaves raw={other.record} current={snap}
+      {other && comparison === 'open' && <CompareSaves copies={other.copies} current={snap}
         download={download} onClose={() => setComparison('seen')} />}
       {exportCopied && !saveWarning && <div className="backup-notice" role="status">{tr('gameHeader.saveCopied')}</div>}
       {artifactsUnlocked && showArtifactMap && (

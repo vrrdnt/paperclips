@@ -583,6 +583,71 @@ describe('persistence failures', () => {
     expect(persistence.save(loaded.state, 1000).ok).toBe(false);
     expect(storage.getItem(SAVE_KEY)).toBe('{broken');
   });
+  it.each([
+    ['primary', '{"clips":426,"name":"📎', null],
+    ['only backup', null, '{"format":"paperclips","version":1,'],
+    ['both slots', 'bad primary', 'bad backup'],
+    ['empty primary', '', 'bad backup'],
+  ] as const)('warns at launch and offers the unreadable %s before any autosave', (_, primary, fallback) => {
+    const storage = memoryStorage();
+    if (primary !== null) storage.setItem(SAVE_KEY, primary);
+    if (fallback !== null) storage.setItem(BACKUP_KEY, fallback);
+    let now = 500;
+    const runtime = new GameRuntime(makeInitialState(1), new GamePersistence(() => storage), () => now);
+    runtime.initialize();
+    expect(runtime.saveWarning).toMatchObject({ key: 'save.unreadable' });
+    expect(runtime.hasProtectedSave).toBe(true);
+    expect(Buffer.from(runtime.exportProtectedSave()!, 'base64').toString('utf8')).toBe(primary || fallback);
+    runtime.act(clipClick, 2);
+    now += 3000;
+    runtime.step();
+    expect(runtime.save('manual').ok).toBe(false);
+    runtime.pause();
+    expect(importSave(runtime.export()).clips).toBe(2);
+    expect(storage.getItem(SAVE_KEY)).toBe(primary);
+    expect(storage.getItem(BACKUP_KEY)).toBe(fallback);
+    const incoming = exportSave({ ...makeInitialState(7), clips: 1600 });
+    expect(runtime.import(incoming).ok).toBe(true);
+    expect(runtime.state.clips).toBe(1600);
+    expect(runtime.saveWarning).toBeNull();
+    expect(runtime.exportProtectedSave()).toBeNull();
+    expect(storage.getItem(BACKUP_KEY)).toBe(fallback ?? primary);
+  });
+  it('warns about a denied read immediately and retries without overwriting an unseen save', () => {
+    const storage = memoryStorage();
+    let denied = true;
+    const persistence = new GamePersistence(() => {
+      if (denied) throw new Error('denied');
+      return storage;
+    });
+    const runtime = new GameRuntime(makeInitialState(1), persistence, () => 500);
+    runtime.initialize();
+    expect(runtime.saveWarning).toMatchObject({ key: 'save.browser.storage.is.unavailable.export.your.game.to.keep' });
+    expect(runtime.hasProtectedSave).toBe(false);
+    expect(runtime.save().ok).toBe(false);
+    denied = false;
+    const other = serializeSave({ ...makeInitialState(), clips: 608 }, 200);
+    storage.setItem(BACKUP_KEY, other);
+    expect(runtime.save('manual')).toMatchObject({ ok: false, detail: { key: 'save.changedElsewhere' } });
+    expect(storage.getItem(BACKUP_KEY)).toBe(other);
+    expect(storage.getItem(SAVE_KEY)).toBeNull();
+    storage.removeItem(BACKUP_KEY);
+    expect(runtime.save('manual').ok).toBe(true);
+    expect(runtime.saveWarning).toBeNull();
+  });
+  it('keeps normal saves available when a valid fallback repairs a damaged primary', () => {
+    const storage = memoryStorage();
+    storage.setItem(SAVE_KEY, '{broken');
+    const backup = serializeSave({ ...makeInitialState(3), clips: 108 }, 300);
+    storage.setItem(BACKUP_KEY, backup);
+    const runtime = new GameRuntime(makeInitialState(1), new GamePersistence(() => storage), () => 500);
+    runtime.initialize();
+    expect(runtime.state.clips).toBe(108);
+    expect(runtime.saveWarning).toBeNull();
+    expect(runtime.hasProtectedSave).toBe(false);
+    expect(runtime.save().ok).toBe(true);
+    expect(storage.getItem(BACKUP_KEY)).toBe(backup);
+  });
   it('reports inaccessible storage without crashing', () => {
     const persistence = new GamePersistence(() => { throw new Error('denied'); });
     expect(persistence.load().warning).toContain('unavailable');

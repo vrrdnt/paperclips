@@ -38,7 +38,7 @@ export class GameRuntime {
     this.initialized = true;
     this.paused = !active;
     const loaded = this.persistence.load();
-    this.saveFailure = this.persistence.versionConflict;
+    this.saveFailure = loaded.saveFailure ?? null;
     // A legacy checkpoint can fall between worlds. The outgoing run's
     // elapsed time and commands do not belong to the new one.
     if (loaded.state.resetFlag === 1) {

@@ -11,12 +11,27 @@ const LEGACY_PRESTIGE_KEY = 'upc_v2_prestige';
 type StorageAccess = () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 interface UpgradeBackup {
   capture(record: string | null, current: () => string | null): void;
+  inspect?(): void;
   checkpoint(record: string): void;
   clear(): void;
 }
 type SaveIntent = 'auto' | 'manual' | 'replace';
-export type SaveResult = { ok: true } | { ok: false; error: string; detail?: LocalizedText; canExport?: boolean };
-export interface LoadedGame { state: GameState; savedAt: number; warning?: string; warningText?: LocalizedText }
+type SaveFailure = { ok: false; error: string; detail?: LocalizedText; canExport?: boolean };
+export type SaveResult = { ok: true } | SaveFailure;
+export interface LoadedGame {
+  state: GameState;
+  savedAt: number;
+  warning?: string;
+  warningText?: LocalizedText;
+  saveFailure?: SaveFailure;
+}
+
+function temporaryGame(saveFailure: SaveFailure): LoadedGame {
+  return {
+    state: makeInitialState(), savedAt: 0, saveFailure,
+    warning: saveFailure.error, warningText: saveFailure.detail,
+  };
+}
 
 export function formatFailure(error: SaveFormatError): SaveResult {
   return { ok: false, error: error.message, detail: error.localized, canExport: !(error instanceof InvalidRunError) };
@@ -38,14 +53,22 @@ export class GamePersistence {
   private preserveUnreadableSave = false;
   private unsupported: string | null = null;
 
-  get protectedRecord() { return this.unsupported; }
+  get protectedRecord() {
+    // Only offer a damaged record if neither normal checkpoint opened.
+    // A newer version always takes priority, even over a playable backup.
+    return this.unsupported ?? (this.preserveUnreadableSave ? this.observedPrimary || this.observedFallback || null : null);
+  }
 
-  get versionConflict() {
-    if (this.unsupported === null) return null;
-    return {
-      ok: false as const,
+  private get saveBlock(): SaveFailure | undefined {
+    if (this.unsupported !== null) return {
+      ok: false,
       error: 'Saving paused. This version cannot read your stored game. Download the original and reopen the latest app.',
       detail: this.preserveUnreadableSave ? message('save.otherVersion') : message('save.otherVersionBackup'),
+    };
+    if (this.preserveUnreadableSave) return {
+      ok: false,
+      error: 'Saving paused. Your stored game could not be read. It has been preserved. Import a valid save to resume saving.',
+      detail: message('save.unreadable'),
     };
   }
 
@@ -54,10 +77,13 @@ export class GamePersistence {
     private readonly upgrade?: UpgradeBackup,
   ) {}
 
-  private captureUpgrade(record: string | null) {
+  private captureUpgrade(record?: string | null) {
     // A failure in the optional copy must never enter load's storage error
     // path and substitute a fresh game for a successfully read checkpoint.
-    try { this.upgrade?.capture(record, () => this.storage().getItem(SAVE_KEY)); } catch { /* Continue with the original. */ }
+    try {
+      if (record === undefined) this.upgrade?.inspect?.();
+      else this.upgrade?.capture(record, () => this.storage().getItem(SAVE_KEY));
+    } catch { /* Continue with the original. */ }
   }
 
   load(): LoadedGame {
@@ -84,9 +110,13 @@ export class GamePersistence {
         this.preserveUnreadableSave = false;
         // Capture the original bytes, before a pending new run, offline
         // progress or a migration can trigger the first checkpoint.
-        if (this.unsupported === null) this.captureUpgrade(raw);
+        this.captureUpgrade(this.unsupported === null ? raw : undefined);
         if (key === BACKUP_KEY) {
-          return { ...loaded, warning: 'Recovered the previous save because the latest save could not be read.', warningText: message('save.recovered.the.previous.save.because.the.latest.save.could') };
+          return {
+            ...loaded, saveFailure: this.saveBlock,
+            warning: 'Recovered the previous save because the latest save could not be read.',
+            warningText: message('save.recovered.the.previous.save.because.the.latest.save.could'),
+          };
         }
         this.validPrimary = true;
         if (!loaded.savedAt) {
@@ -97,15 +127,21 @@ export class GamePersistence {
         }
         return loaded;
       }
-      const conflict = this.versionConflict;
-      if (conflict) return { state: makeInitialState(), savedAt: 0, warning: conflict.error, warningText: conflict.detail };
-      if (!this.preserveUnreadableSave) {
-        this.captureUpgrade(null);
-        return { state: this.loadLegacyPrestige(), savedAt: 0 };
+      const blocked = this.saveBlock;
+      if (blocked) {
+        this.captureUpgrade();
+        return temporaryGame(blocked);
       }
-      return { state: makeInitialState(), savedAt: 0, warning: 'Your saved game could not be read. It has been preserved. Import a valid save or reset to resume saving.', warningText: message('save.your.saved.game.could.not.be.read.it.has') };
+      this.captureUpgrade(null);
+      return { state: this.loadLegacyPrestige(), savedAt: 0 };
     } catch {
-      return { state: makeInitialState(), savedAt: 0, warning: 'Browser storage is unavailable. Export your game to keep a backup.', warningText: message('save.browser.storage.is.unavailable.export.your.game.to.keep') };
+      // A blocked read can be transient. A later save must still compare
+      // both slots before clearing the warning.
+      this.captureUpgrade();
+      return temporaryGame(this.saveBlock ?? {
+        ok: false, error: 'Browser storage is unavailable. Export your game to keep a backup.',
+        detail: message('save.browser.storage.is.unavailable.export.your.game.to.keep'),
+      });
     }
   }
 
@@ -127,9 +163,8 @@ export class GamePersistence {
   }
 
   save(state: GameState, savedAt: number, intent: SaveIntent = 'auto'): SaveResult {
-    const conflict = this.versionConflict;
-    if (conflict && intent !== 'replace') return conflict;
-    if (this.preserveUnreadableSave && intent !== 'replace') return { ok: false, error: 'The unreadable save is preserved. Import a valid save or reset before saving.', detail: message('save.the.unreadable.save.is.preserved.import.a.valid.save') };
+    const blocked = this.saveBlock;
+    if (blocked && intent !== 'replace') return blocked;
     try {
       const next = serializeSave(state, savedAt);
       const storage = this.storage();
@@ -142,7 +177,9 @@ export class GamePersistence {
       if (next === previous && intent === 'auto') return { ok: true };
       // An explicit import or reset may replace a protected primary. Keep
       // that record for recovery just as we would a readable checkpoint.
-      this.writeCheckpoint(storage, this.validPrimary || previous === this.unsupported ? previous : null, next);
+      const keepPrimary = this.validPrimary || previous === this.unsupported ||
+        (this.preserveUnreadableSave && this.observedFallback === null && !!previous);
+      this.writeCheckpoint(storage, keepPrimary ? previous : null, next);
       this.observedPrimary = next;
       this.observedFallback = this.validPrimary ? previous : null;
       this.unsupported = null;

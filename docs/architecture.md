@@ -409,21 +409,29 @@ both checkpoints and the current run in place.
   database creation transaction runs once across all tabs. New games start
   with an empty store. A successful explicit reset clears the record and
   leaves the store in place. Storage errors never block normal play or
-  recovery from the two regular slots. Reading the record only makes it
-  available in the import dialog. The normal preview and import checks apply.
+  recovery from the two regular slots. Previewing a copy never loads it
+  into the active game. Every restore follows the normal import checks.
 - An older release may still be writing both slots from an open tab. When
   the worker sees another app window, or window detection is unavailable,
   each successful save also updates one temporary record in IndexedDB.
   Writes start in the same task and request an explicit commit, since the
   page might close immediately. With one window the first save retires the
   temporary record. Later autosaves skip IndexedDB.
-- If the temporary record disagrees with the next launch and the live
-  primary, one transaction moves it to the alternate slot. **Compare saves**
-  shows both games and can export either. Replacing the current game
-  requires confirmation and another guarded import. The outgoing game
-  becomes the alternate, including progress since the last autosave.
-  Reset clears all recovery records. These extra copies are best effort
-  when storage is unavailable or the browser terminates abruptly.
+- If the temporary record differs from both the loaded game and the live
+  primary, one transaction moves it to the alternate slot and retains one
+  earlier alternative. A missing pair follows the same path. A reminder
+  survives a blank autosave and reload until the player reviews the copies.
+  When only the pre-update save remains, the comparison offers that copy.
+- An unreadable game or denied storage access allows read-only inspection
+  of existing recovery data. It cannot consume the first readable launch.
+  After a failed or pending check, a save cannot retire a session that the
+  app has never examined. A successful replacement can retire the exact
+  session inspected by the player.
+- **Compare saves** offers each candidate separately and never decides by
+  date or clip count. Switching games requires confirmation and a guarded
+  import. The outgoing game becomes the alternate, including progress since
+  the last autosave. Reset clears all recovery records. Extra copies depend
+  on device storage and may be unavailable after an abrupt shutdown.
 - Before saving or exporting, the encoder rejects non-finite numbers, even
   in nested ship, stock and tournament data. JSON would convert them to
   `null`. Both checkpoints survive a failed calculation. A storage failure
@@ -456,6 +464,10 @@ both checkpoints and the current run in place.
   A failed import or storage write leaves the current run intact.
 - When the primary is damaged, a readable backup can repair it on the next
   save. With no readable checkpoint, saving pauses until import or reset.
+  The first frame identifies the temporary game and offers the original
+  record for download, even if only the backup has data. If the browser
+  denies storage access, the player can export the in-memory session.
+  Each retry checks both slots before writing.
   A record from an unsupported version gets separate protection. Even when
   an older backup opens, saving and automatic transitions between runs
   cannot overwrite that record. The warning downloads its original UTF-8

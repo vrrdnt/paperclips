@@ -54,6 +54,31 @@ async function download(page: Page, name: string) {
   return Buffer.from(encoded, 'base64').toString('utf8');
 }
 
+test('an unreadable local game is identified on the first frame and downloadable before playing', async ({ page }) => {
+  const raw = '{"format":"paperclips","version":1,"state":{"clips":8201,"name":"保存 📎';
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/privacy.html');
+  await page.evaluate(value => localStorage.setItem('upc_v2', value), raw);
+  await page.goto('/');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Saving paused');
+  await expect(button(page, 'Save game')).toHaveAccessibleDescription(/temporary/);
+  await expect(alert.getByRole('button', { name: 'Export save' })).toHaveCount(0);
+  await expect(button(page, 'Download original save')).toBeInViewport();
+  expect(await download(page, 'Download original save')).toBe(raw);
+  await button(page, 'Make Paperclip').click();
+  page.once('dialog', dialog => dialog.dismiss());
+  await button(page, 'Save game').click();
+  await expect(alert).toContainText('temporary');
+  expect(await slots(page)).toEqual([raw, null]);
+  expect(await download(page, 'Download original save')).toBe(raw);
+  await button(page, 'More actions').click();
+  expect(JSON.parse(await download(page, 'Download backup')).state.clips).toBe(1);
+  await page.reload();
+  expect(await slots(page)).toEqual([raw, null]);
+  await expect(page.locator('.header-clip-number')).toHaveText('0');
+});
+
 async function openDisplacedGame(old: Page, context: BrowserContext) {
   const base = { ...makeInitialState(42), clips: 4800 };
   const original = serializeSave(base, now);
@@ -220,4 +245,155 @@ test('an unreadable alternate can only be downloaded, even if its timestamp look
   expect(await download(page, 'Download other save')).toBe(raw);
   await button(page, 'Keep current game').click();
   expect(await slots(page)).toEqual(before);
+});
+
+const sample = (clips: number) => serializeSave({ ...makeInitialState(42), clips }, now);
+const spare = sample(1800);
+const shared = sample(4100);
+const priorRelease = sample(2100);
+
+async function seedCopies(page: Page, copies: Record<string, string>, primary?: string, backup?: string) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/privacy.html');
+  await page.evaluate(({ copies, primary, backup }) => new Promise<void>((resolve, reject) => {
+    if (primary) localStorage.setItem('upc_v2', primary);
+    if (backup) localStorage.setItem('upc_v2_backup', backup);
+    const request = indexedDB.open('paperclips-recovery', 1);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('checkpoints');
+      for (const [key, value] of Object.entries(copies)) store.put(value, key);
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  }), { copies, primary, backup });
+}
+
+async function readCopies(page: Page) {
+  return page.evaluate(() => new Promise<Record<string, unknown>>((resolve, reject) => {
+    const request = indexedDB.open('paperclips-recovery', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction('checkpoints');
+      const store = transaction.objectStore('checkpoints');
+      const names = store.getAllKeys();
+      const data = store.getAll();
+      transaction.oncomplete = () => resolve(Object.fromEntries(names.result.map((key, i) => [key, data.result[i]])));
+      transaction.onabort = () => reject(transaction.error);
+      db.close();
+    };
+  }));
+}
+
+test('a missing pair keeps both recovery choices through a blank save and reload', async ({ page }) => {
+  await seedCopies(page, { 'shared-session': shared, 'other-save': spare, 'before-2.0': priorRelease });
+  await page.goto('/');
+  await expect(button(page, 'Compare saves')).toBeVisible();
+  expect(await slots(page)).toEqual([null, null]);
+  await button(page, 'Save game').click();
+  await page.reload();
+  await button(page, 'Compare saves').click();
+  const choose = page.getByRole('combobox', { name: 'Saved copy' });
+  await expect(choose.locator('option')).toHaveCount(2);
+  expect(await download(page, 'Download other save')).toBe(shared);
+  await choose.selectOption({ index: 1 });
+  expect(await download(page, 'Download other save')).toBe(spare);
+  page.once('dialog', dialog => dialog.accept());
+  await button(page, 'Import other save').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(JSON.parse((await slots(page))[0]!).state.clips).toBe(1800);
+  await button(page, 'Make Paperclip').click();
+  await page.locator('.header-save-btn').click();
+  await page.reload();
+  expect(await readCopies(page)).toMatchObject({ 'earlier-save': shared, 'before-2.0': priorRelease });
+  await expect(button(page, 'Compare saves')).toHaveCount(0);
+  expect(JSON.parse((await slots(page))[0]!).state.clips).toBe(1801);
+});
+
+for (const [reason, raw, fallback] of [
+  ['damaged', '{"state":', null],
+  ['newer', JSON.stringify({ format: 'paperclips', version: 88, state: { clips: 8044 } }), sample(3966)],
+] as const) {
+  test(`a ${reason} record allows inspection without retiring the unchosen game after a swap`, async ({ page }) => {
+    const original = { 'shared-session': shared, 'other-save': spare, 'before-2.0': priorRelease };
+    await seedCopies(page, original, raw, fallback ?? undefined);
+    await page.goto('/');
+    const warning = page.getByRole('alert');
+    await expect(warning.getByRole('button', { name: 'Compare saves' })).toBeVisible();
+    expect(await download(page, 'Download original save')).toBe(raw);
+    await button(page, 'Compare saves').click();
+    expect(await download(page, 'Download other save')).toBe(shared);
+    expect(await slots(page)).toEqual([raw, fallback]);
+    expect(await readCopies(page)).toEqual(original);
+    page.once('dialog', dialog => dialog.accept());
+    await button(page, 'Import other save').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(warning).toHaveCount(0);
+    expect((await slots(page))[1]).toBe(raw);
+    await button(page, 'Make Paperclip').click();
+    await page.locator('.header-save-btn').click();
+    await page.reload();
+    await expect(page.locator('.header-clip-number')).toBeVisible();
+    await expect.poll(async () => (await readCopies(page))['earlier-save']).toBe(spare);
+    await expect(button(page, 'Compare saves')).toHaveCount(0);
+    await button(page, 'More actions').click();
+    await button(page, 'Compare saves').click();
+    const choose = page.getByRole('combobox', { name: 'Saved copy' });
+    await choose.selectOption({ index: 1 });
+    expect(await download(page, 'Download other save')).toBe(spare);
+    expect(JSON.parse((await slots(page))[0]!).state.clips).toBe(4101);
+    if (fallback) expect((await slots(page))[1]).toBe(raw);
+  });
+}
+
+test('a lone pre-update record is offered without automatically importing it', async ({ page }) => {
+  await seedCopies(page, { 'before-2.0': priorRelease });
+  await page.goto('/');
+  await button(page, 'Compare saves').click();
+  await expect(page.getByRole('heading', { name: 'Pre-update copy' })).toBeVisible();
+  expect(await download(page, 'Download other save')).toBe(priorRelease);
+  await button(page, 'Keep current game').click();
+  expect(await slots(page)).toEqual([null, null]);
+  await button(page, 'Save game').click();
+  await page.reload();
+  await expect(page.locator('.header-clip-number')).toHaveText('0');
+  expect((await readCopies(page))['before-2.0']).toBe(priorRelease);
+  await expect(button(page, 'Compare saves')).toHaveCount(0);
+});
+
+test('a failed recovery transaction cannot overwrite the unexamined session on the next save', async ({ page }) => {
+  await seedCopies(page, { 'shared-session': shared });
+  await page.addInitScript(() => {
+    const remove = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete = function (key) {
+      const request = remove.call(this, key);
+      if (this.transaction.db.name === 'paperclips-recovery' && key === 'shared-session') {
+        request.onsuccess = () => {
+          document.body.dataset.failedArchive = 'yes';
+          this.transaction.abort();
+        };
+      }
+      return request;
+    };
+  });
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-failed-archive', 'yes');
+  await button(page, 'Save game').click();
+  await expect(button(page, 'Game saved')).toBeVisible();
+  expect(await readCopies(page)).toEqual({ 'shared-session': shared });
+});
+
+test('a blocked launch cannot consume the first readable pre-update checkpoint', async ({ page }) => {
+  await page.goto('/privacy.html');
+  await page.evaluate(() => localStorage.setItem('upc_v2', '{incomplete'));
+  await page.goto('/');
+  await expect(button(page, 'Download original save')).toBeVisible();
+  await button(page, 'More actions').click();
+  await button(page, 'Import save').click();
+  await expect(button(page, 'Cancel')).toBeVisible();
+  await page.goto('/privacy.html');
+  await page.evaluate(raw => localStorage.setItem('upc_v2', raw), priorRelease);
+  await page.goto('/');
+  await expect(page.locator('.header-clip-number')).toBeVisible();
+  expect((await readCopies(page))['before-2.0']).toBe(priorRelease);
 });
