@@ -119,11 +119,13 @@ for (const [pauseEvent, resumeEvent, target] of [
 }
 
 test('a browser page initially loaded in the background runs without waiting for focus', async ({ page }) => {
+  const before = await liveState(page);
   await page.addInitScript(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
   });
   await page.reload();
-  const before = await liveState(page);
+  await expect(page.getByRole('button', { name: 'Save game', exact: true })).toBeVisible();
+  expect((await liveState(page)).ticks).toBe(before.ticks);
   await page.clock.runFor(3000);
   expect((await liveState(page)).ticks).toBe(before.ticks + 300);
   await visibility(page, 'visible');

@@ -10,7 +10,7 @@ function devAsset(url: URL) {
 
 // Local and hosted Windows runners can both refuse a socket for the
 // entry script after serving the document. Reuse each worker's connections
-// to the same Vite process. No response cache, fallback content or retries.
+// to the same Vite process. Forward the original bytes without retries.
 async function forwardAsset(route: Route) {
   const request = route.request();
   if (request.method() !== 'GET' || !['script', 'stylesheet', 'font'].includes(request.resourceType())) {
@@ -24,6 +24,12 @@ async function forwardAsset(route: Route) {
   headers.delete('connection');
   headers.delete('keep-alive');
   headers.delete('transfer-encoding');
+  // Vite's no-cache header makes Chromium revalidate the same font during
+  // full-page screenshots, even after fonts.ready. Keep the downloaded face
+  // fresh within this test's isolated browser context.
+  if (request.resourceType() === 'font' && response.status === 200) {
+    headers.set('cache-control', 'private, max-age=300');
+  }
   return route.fulfill({
     status: response.status, headers: Object.fromEntries(headers), body: Buffer.from(await response.arrayBuffer()),
   });
