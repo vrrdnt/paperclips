@@ -9,7 +9,8 @@ import { HANDOFF, transfer, type Route } from './transfer';
 
 // Interpolate the ten display samples per second. There is no independent
 // production timer, and no work to catch up after a background interval.
-function useFlight(ticks: number, animate: boolean) {
+function useFlight(ticks: number, animate: boolean, expanded: boolean) {
+  const lastPaint = useRef(0);
   const current = useRef(ticks);
   const [time, setTime] = useState(ticks);
   useLayoutEffect(() => {
@@ -23,16 +24,22 @@ function useFlight(ticks: number, animate: boolean) {
       return;
     }
     const start = performance.now();
+    const frameMs = expanded ? 16 : 32;
     let id: number;
     const paint = (now: number) => {
       const fraction = Math.min(1, Math.max(0, now - start) / 100);
       current.current = from + delta * fraction;
-      setTime(current.current);
+      // The small drawing moves only a few CSS pixels between samples.
+      // Keep the enlarged view smooth and skip redundant high-refresh frames.
+      if (fraction === 1 || now - lastPaint.current >= frameMs) {
+        lastPaint.current = now;
+        setTime(current.current);
+      }
       if (fraction < 1) id = requestAnimationFrame(paint);
     };
     id = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(id);
-  }, [ticks, animate]);
+  }, [ticks, animate, expanded]);
   return animate ? time : HANDOFF;
 }
 
@@ -85,7 +92,7 @@ export const DroneLine = memo(function DroneLine({ ticks, step, ...route }: Prop
   const moving = route.harvester === 'working' || route.winder === 'working' || route.factory === 'working';
   const view = step ?? 'live';
   const animate = moving && visible && nearby && !reduced && view === 'live';
-  const time = useFlight(animate ? ticks : HANDOFF, animate);
+  const time = useFlight(animate ? ticks : HANDOFF, animate, !!step);
   return <Drawing {...route} step={step} drawing={drawing} time={time} />;
 });
 

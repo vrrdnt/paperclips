@@ -100,7 +100,9 @@ use the actual rates. Reserve changes use harvesting minus winding and
 winding minus clip output, all in units per second.
 
 `DroneLine` interpolates the existing display samples only for a visible
-live view. Reduced motion holds the exchange pose. The four close-ups fix
+live view. The small drawing targets 30 frames per second and the enlarged
+one targets 60. Both use the same simulation clock. Reduced motion holds
+the exchange pose. The four close-ups fix
 the pose while still tracking equipment, power and supply. No animation
 state is saved and inspection sends no commands to the simulation.
 

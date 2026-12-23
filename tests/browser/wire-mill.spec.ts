@@ -233,6 +233,60 @@ test('a wire probe docks in orbit, then holds the handoff pose under reduced mot
   await expect(ore).toHaveAttribute('transform', 'translate(115 56) scale(1)');
 });
 
+test('a compact line skips excess frames and only the active view animates', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const epoch = new Date('2026-09-13T00:00:00Z');
+  await page.clock.install({ time: epoch });
+  await page.clock.pauseAt(epoch);
+  await page.addInitScript(save => localStorage.setItem('upc_v2', save),
+    readFileSync('dev-saves/05-phase2-swarm.json', 'utf8'));
+  await openGame(page);
+  const line = page.locator('.wire-open .drone-line');
+  await line.scrollIntoViewIfNeeded();
+  await page.clock.runFor(320);
+
+  async function paints(selector: string) {
+    await page.locator(selector).evaluate(svg => {
+      let count = 0;
+      new MutationObserver(() => svg.setAttribute('data-frames', String(++count)))
+        .observe(svg, { attributes: true, subtree: true, attributeFilter: ['transform'] });
+    });
+    return async () => Number(await page.locator(selector).getAttribute('data-frames'));
+  }
+  const main = await paints('.wire-open .drone-line');
+  await page.clock.runFor(960);
+  expect(await main()).toBeGreaterThan(0);
+  // The test clock has 60 available frames in 960 ms. Allow an extra
+  // final frame for each 100 ms sample that lands between frames.
+  expect(await main()).toBeLessThanOrEqual(40);
+
+  await page.locator('.wire-open').click();
+  const dialog = page.locator('.wire-inspection');
+  const detail = await paints('.wire-view .drone-line');
+  await page.clock.runFor(240);
+  const parked = await main();
+  await page.clock.runFor(960);
+  expect(await main()).toBe(parked);
+  expect(await detail()).toBeGreaterThan(0);
+  await dialog.getByRole('button', { name: 'Wind', exact: true }).click();
+  await page.clock.runFor(240);
+  const fixed = await detail();
+  await page.clock.runFor(960);
+  expect(await detail()).toBe(fixed);
+  expect(await main()).toBe(parked);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('tab', { name: 'Computing', exact: true }).click();
+  await page.clock.runFor(240);
+  const hidden = await main();
+  await page.clock.runFor(960);
+  expect(await main()).toBe(hidden);
+  await page.getByRole('tab', { name: 'Production', exact: true }).click();
+  await line.scrollIntoViewIfNeeded();
+  await page.clock.runFor(960);
+  expect(await main()).toBeGreaterThan(hidden);
+});
+
 test.describe('the drone line on a phone', () => {
   test.use({ deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' });
 
