@@ -78,7 +78,10 @@ function Ejector({ pair, shaft, steel }: { pair: Transfer; shaft: number; steel:
   </>;
 }
 
-interface Props { clips: number; twin: boolean; belt: ReturnType<typeof useConveyor> }
+// The yard catches clips at a known height. Only the workshop needs a
+// DOM reference to measure when an unbounded fall has left the window.
+type Belt = ReturnType<typeof useConveyor>;
+interface Props { clips: number; twin: boolean; belt: Omit<Belt, 'ref'> & { ref?: Belt['ref'] } }
 
 export const Conveyor = memo(function Conveyor({ clips, twin, belt }: Props) {
   const id = useId();

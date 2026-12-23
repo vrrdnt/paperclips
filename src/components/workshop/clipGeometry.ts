@@ -22,7 +22,7 @@ export function gauge(twin: boolean) {
   return twin ? .69 : 1;
 }
 
-const slope = .46;
+export const slope = .46;
 const widthScale = (twin: boolean) => twin ? .53 : 1;
 export const along = (u: number, v: number, down = 0) => `translate(${u + v} ${slope * (u - v) + down})`;
 export const lane = (twin: boolean, row: number) => twin ? 29 + row * 42 : 51;

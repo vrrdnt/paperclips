@@ -93,12 +93,19 @@ drawn in the same interval, so an empty spool alone does not mean the
 factory is idle. The grid and the mill both account for a battery running
 out partway through the interval. Only changed rates update the readings.
 
-`components/wire/transfer.ts` illustrates one batch in 9.6 seconds, using
-two game ticks per animation unit. The drone frames stay fixed while the
-grippers share a single piece of matter and a rail lowers the reel. In space
-the same production signals drive a separate drawing. A probe extracts ore
-from an asteroid. The drawing ring sends full reels down the transfer axis
-to an orbital die and finished clips leave on the same axis.
+The factory yard in `components/wire/yard.ts` shows the first two whole
+machines of each type. Its near and far rows work six seconds apart on
+a twelve-second cycle. Harvesters take ore to a shared drawing drum.
+The wire drones wind reels at its two outlets and seat them on the
+factory spindles. Each press reuses the workshop's twin tooling, belt
+and falling clips, with a tray below the lip. The two rows are a sample
+of the fleet. Adding more machines changes the measured rates.
+
+In space `components/wire/transfer.ts` uses the same production signals
+for a separate 9.6-second orbit diagram. A probe extracts ore from an
+asteroid. The drawing ring sends full reels down the transfer axis to an
+orbital die and finished clips leave on the same axis. Both diagrams use
+two game ticks per animation unit.
 The press takes the strand from the incoming reel when the old core runs
 out. Each stage runs only with a whole machine and positive projected
 output. The drawing can show a single working stage using a reserve.

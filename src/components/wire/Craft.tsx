@@ -1,111 +1,117 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
+import { Block, Drum, leftFace, rightFace, lid } from '../workshop/Hardware';
 import { at, Ore, Reel } from './Cargo';
-import type { Point, Route, Transfer } from './transfer';
+import { collectorScale, magnetScale, SCALE, type Row, type RowState } from './yard';
 
-// Two fixed hover frames. The copper ribs are intake guards, the smaller
-// plate is a wire die. Only the load-bearing parts move.
-const Hull = memo(function Hull({ body, wire, running }: {
-  body: Point; wire: boolean; running: boolean;
-}) {
-  const paint = running ? 'var(--accent)' : 'currentColor';
-  return <g data-frame={wire ? 'winder' : 'collector'} transform={at(body)} stroke="currentColor" strokeWidth="1.3">
-    <path d="M-32 -4 -17 1H17L32 -4V0L17 5H-17L-32 0Z" fill="var(--mill-shade)" />
-    {[-1, 1].map(dir => <g key={dir} transform={`scale(${dir} 1)`}>
-      <path d="M31 -11v4M20 -11h22" />
-      <path d="M28 -12h6" strokeWidth="2.4" />
-      <path d="M22 -7h18l-3 7H25Z" fill="var(--chart-bg)" />
-      <path d="M24 -4h14" stroke={paint} />
-      <path d="M29 1h4" strokeWidth="2" />
-    </g>)}
-    <path d="M-12 -7v-3H9l4 3M-9 8v4H9V8" fill="var(--mill-shade)" />
-    <path d="M-19 -4 -14 -7H15L19 -3V5L15 8H-15L-19 4Z" fill="var(--chart-bg)" />
-    <path d="M-14 -4H14" stroke={paint} strokeWidth="1.8" />
+function Rotor({ x, y, paint }: { x: number; y: number; paint: string }) {
+  return <g transform={`translate(${x} ${y})`}>
+    <Drum x={0} y={4} r={8} h={3} side="var(--shade)" />
+    <Drum x={0} y={0} r={11.5} h={4} side={paint} />
+    <ellipse rx="9" ry="4" fill="var(--cut)" />
+    <path d="M-7 -1l7 1 7 1M-2 2.6l2 -2.6 2 -2.6" stroke="var(--metal)" strokeWidth="2.1" />
+    <Drum x={0} y={-1.6} r={3} h={2} />
+  </g>;
+}
+
+// Both carriers share the same chassis. The orange jaws hold rock and
+// the steel magnetic head picks up a reel by its top flange.
+const DroneHull = memo(function DroneHull({ wire, paint }: { wire: boolean; paint: string }) {
+  return <g strokeWidth="1.25">
+    <path d="M-31 -4 -14 -4 -3 1 12 -6H30V1H13L-3 9 -17 2H-31Z" fill="var(--shade)" />
+    <path d="M-29 -5h14l12 6 15 -7h16v3H13L-3 5 -16 -1H-29Z" fill="var(--edge)" />
+    <Rotor x={27} y={-6} paint={paint} />
+    <Drum x={0} y={6} r={9} h={7} side="var(--shade)" />
+    <Block x={-18} y={-5} width={19} depth={17} height={11} />
+    <g transform={leftFace(-18, -5)}>
+      <path d="M0 0H19V4H0Z" fill={paint} />
+      <path d="M4 7H14M4 9H14" />
+    </g>
+    <g transform={rightFace(1, 3.74)}>
+      <path d="M0 0H17V4H0Z" fill={paint} />
+      <path d="M3 7h10" stroke="var(--cut)" strokeWidth="4" />
+      <path d="M4 7h4" stroke={paint} strokeWidth="2" />
+    </g>
     {wire ? <>
-      <path d="M-13 0H1m-14 4H1M6 -1h7V5H6Z" />
-      <path d="M8 2h3" stroke={paint} />
-    </> : <>
-      <path d="M-14 5l3 -6m2 6 3 -6m2 6 3 -6" stroke={paint} strokeWidth="2" />
-      <path d="M4 -1h9v6H4Z" fill="var(--mill-shade)" />
-      <path d="M6 2h5" />
-    </>}
+      <Drum x={0} y={-7.5} r={7} h={2.5} top="var(--metal)" />
+      <Drum x={0} y={-10} r={4} h={2.5} side={paint} />
+      <path d="M-1 -10.5l2 1" />
+    </> : <g transform={lid(-14, -5)}>
+      <path d="M1 3H15V11H1Z" fill="var(--cut)" />
+      <path d="M4 4v6m4 -6v6m4 -6v6" stroke={paint} strokeWidth="2.2" strokeLinecap="butt" />
+    </g>}
+    <Rotor x={-28} y={-2} paint={paint} />
   </g>;
 });
 
-// Both tool heads meet on one load. A telescoping member and a ram
-// pivot beneath the chassis so the airframe can hold its position.
-function Arm({ base, tip, reverse = false, open = false, tilt = 0 }: {
-  base: Point; tip: Point; reverse?: boolean; open?: boolean; tilt?: number;
-}) {
-  const elbow = {
-    x: base.x + (tip.x - base.x) * .34 + (reverse ? -5 : -9) - 5 * tilt,
-    y: base.y + (tip.y - base.y) * .54 - 3,
-  };
-  const upper = `M${base.x} ${base.y}L${elbow.x} ${elbow.y}`;
-  const lower = `M${elbow.x} ${elbow.y}L${tip.x} ${tip.y}`;
-  return <g stroke="currentColor">
-    <path d={upper} strokeWidth="5.2" />
-    <path d={upper} stroke="var(--mill-ink)" strokeWidth="2.6" />
-    <path d={lower} strokeWidth="2.4" />
-    <path d={lower} strokeWidth="4" pathLength="10" strokeDasharray="4 6" />
-    <circle cx={elbow.x} cy={elbow.y} r="3.2" fill="var(--chart-bg)" strokeWidth="1.4" />
-    <g transform={`${at(tip)} rotate(${-90 * tilt}) scale(${reverse ? -1 : 1} ${open ? 1.25 : 1})`}>
-      <path d="M5 -7 -2 -5V5L5 7" stroke="var(--mill-ink)" strokeWidth="4" />
-      <path d="M5 -7 -2 -5V5L5 7" strokeWidth="2" />
-      <path d="M-4 -2H0V2H-4Z" fill="var(--mill-shade)" strokeWidth="1.1" />
-    </g>
-  </g>;
-}
-
-// The rollers keep their position even between deliveries. Only the wire
-// and the index marks move while the die draws a strand.
-function Rollers({ frame, drawing }: { frame: Transfer; drawing: boolean }) {
-  const { wind, ore, size, winder: body } = frame;
-  return <g transform={at(body)} stroke="currentColor" strokeWidth="1.1">
-    <path d="M-15 7h11v27h-11Z" fill="var(--chart-bg)" />
-    {drawing && <>
-      {size > 0 && <path d={`M${ore.x - body.x + size * 6} ${ore.y - body.y}L-10 26`} stroke="var(--accent)" strokeWidth="2.2" />}
-      <path d={`M-10 26q7 0 12 ${5 - 6 * wind}h9`} stroke="var(--mill-cable)" strokeWidth="1.7" />
-    </>}
-    {[-1, 1].map(side => <g key={side} transform={`translate(-10 ${26 + side * 5}) rotate(${wind * side * 180})`}>
-      <circle r="4.2" fill="var(--mill-shade)" />
-      <path d="M-2 0H2" strokeWidth="1.6" />
-    </g>)}
-  </g>;
-}
-
-function Hoist({ fork }: { fork: Point | null }) {
-  // One fixed rail above the dock, with a travelling carriage and fork.
-  const x = fork?.x ?? 186;
-  const y = fork?.y ?? 58;
-  return <g stroke="currentColor" strokeWidth="1.2">
-    <path d="M180 34h54v4h-54Z" fill="var(--mill-shade)" />
-    <path d="M190 34l10 -5h17l14 5M234 33v7" />
-    <g transform={`translate(${x} 0)`}>
-      <path d="M-6 36H6v5H-6Z" fill="var(--chart-bg)" />
-      <path d={`M0 41V${y - 13}`} strokeWidth="2.4" />
-      <path d={`M-10 ${y - 9}l4 -4H6l4 4`} strokeWidth="2" />
-    </g>
-  </g>;
-}
-
-export function Craft({ route, frame, isolate }: { route: Route; frame: Transfer; isolate: boolean }) {
-  const { t, harvester: h, winder: w, ore, size, load, wind } = frame;
-  const working = route.winder === 'working';
+function Gripper({ open }: { open: number }) {
   return <>
-    {size > 0 && <g data-cargo="matter" transform={`${at(ore)} scale(${size})`}><Ore /></g>}
-    {!isolate && route.harvester !== 'absent' && <g data-craft="harvester">
-      <Arm base={{ x: h.x, y: h.y + 9 }} tip={frame.leftGrip} open={route.harvester !== 'working' || t < 34 || t > 173} />
-      <Hull body={h} wire={false} running={route.harvester === 'working'} />
-    </g>}
-    {route.winder !== 'absent' && <g data-craft="wire">
-      {frame.carrying && <g data-cargo="wire" transform={at(load)} opacity={frame.core}>
-        <Reel fill={wind} turn={wind * 180} />
-      </g>}
-      <Hoist fork={frame.fork} />
-      <Rollers frame={frame} drawing={working && t >= 208 && t <= 281} />
-      <Arm base={{ x: w.x - 12, y: w.y + 7 }} tip={frame.rightGrip} reverse tilt={frame.tilt}
-        open={!working || t < 147 || t > 246} />
-      <Hull body={w} wire running={working} />
-    </g>}
+    <path d="M0 9V29" strokeWidth="7" />
+    <path d="M0 11V29" stroke="var(--edge)" strokeWidth="4" />
+    <rect x="-7" y="25" width="14" height="6" rx="1" fill="var(--metal)" />
+    <g transform="translate(0 28)" strokeWidth="1.6">
+      {[-1, 1].map(sign => <g key={sign} transform={`scale(${sign} 1)`}>
+        <path d="M4 0l9 7v8H7V9L-1 3Z" fill="var(--metal)" transform={`rotate(${-27 * open})`} />
+      </g>)}
+      <circle r="3.4" fill="var(--accent)" />
+    </g>
   </>;
+}
+
+export function Harvester({ row, state }: { row: Row; state: RowState }) {
+  const { claw, open } = state.ore;
+  const scale = collectorScale(row);
+  if (!state.harvester) return null;
+  return <g data-craft="harvester" data-frame="collector" transform={at(claw)}>
+    <g transform={`scale(${scale}) translate(0 -35)`}>
+      <Gripper open={open} />
+      <DroneHull wire={false} paint={state.harvesting ? 'var(--accent)' : 'var(--metal)'} />
+    </g>
+  </g>;
+}
+
+export function Matter({ state }: { state: RowState }) {
+  const { ore, size, taking } = state.ore;
+  if (!size) return null;
+  return <g data-cargo="matter" data-taking={taking} transform={at(ore)}>
+    <g transform={`scale(${1.41 * size}) rotate(15)`}><Ore /></g>
+  </g>;
+}
+
+function Winding({ row, state }: { row: Row; state: RowState }) {
+  const { fill, reel } = state.wire;
+  if (!reel || !fill || fill === 1) return null;
+  // Run into the bottom turn as the radius grows, clear of both flanges.
+  const r = 3.5 * SCALE * (4 + fill * 6);
+  const lead = row.rear ? 'M314 191Q340 185 338 157Q338 151' : 'M310 195Q340 208 315 234L281 272Q268 290';
+  const d = `${lead} ${reel.x} ${reel.y + 5 * 3.5 * SCALE + r * .46}`;
+  return <>
+    <path d={d} strokeWidth="6" />
+    <path d={d} stroke="var(--edge)" strokeWidth="3" />
+  </>;
+}
+
+export function WireDrone({ row, state }: { row: Row; state: RowState }) {
+  const mask = useId();
+  const { reel, magnet, fill, carrying, lift } = state.wire;
+  const scale = magnetScale(row);
+  if (!state.winder) return null;
+  return <g data-craft="wire">
+    {reel && <g data-cargo="wire" data-carrying={carrying} transform={at(reel)}>
+      {lift > 0 && <clipPath id={mask}><path d="M-28 -32H28V18Q0 43 -28 18Z" /></clipPath>}
+      <g clipPath={lift > 0 ? `url(#${mask})` : undefined}>
+        <g transform={`translate(0 ${52 * lift}) scale(${3.5 * SCALE})`}>
+          <Reel fill={fill} turn={20 + 720 * fill} />
+        </g>
+      </g>
+    </g>}
+    <Winding row={row} state={state} />
+    <g data-frame="winder" transform={at(magnet)}>
+      <g transform={`translate(0 -23) scale(${scale}) translate(0 -27)`}>
+        <path d="M0 10V28" strokeWidth="11" />
+        <path d="M0 10V28" stroke="var(--edge)" strokeWidth="7" />
+        <Drum x={0} y={21} r={10} h={6} top="var(--metal)" side={state.winding ? 'var(--accent)' : 'var(--shade)'} />
+        <DroneHull wire paint="var(--metal)" />
+      </g>
+    </g>
+  </g>;
 }

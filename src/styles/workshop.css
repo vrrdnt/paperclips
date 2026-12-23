@@ -1,9 +1,11 @@
-.workshop, .machine-figure {
+.workshop, .machine-figure, .workshop-art {
   --cut: #0e151b;
   --shade: #374552;
   --metal: #8497a4;
   --edge: #d8e1e3;
   --copper: #edaf70;
+}
+.workshop, .machine-figure {
   display: grid;
   place-items: center;
   position: relative;
@@ -27,7 +29,8 @@
 .workshop > svg { overflow: visible; display: block; width: 88%; max-width: 620px; }
 /* Paper's ink colors are meant for light paper. The press has dark steel
    under the enamel, indicators and number plates in every theme. */
-:root[data-theme="paper"] :is(.workshop, .machine-figure, .workshop-detail) > svg {
+:root[data-theme="paper"] :is(.workshop, .machine-figure, .workshop-detail) > svg,
+:root[data-theme="paper"] .workshop-art {
   --accent: #83bce8;
   --success: #92dda6;
   --danger: #fb8d77;

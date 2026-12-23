@@ -137,13 +137,33 @@ test('the drawing routes stored matter and wire independently of idle or missing
   await expect(diagram.locator('[data-frame]')).toHaveCount(2);
   await expect(diagram).toHaveAccessibleName(/Harvesters pass matter to the wire drones/);
   await expect(diagram.locator('[data-reserve]')).toHaveCount(0);
-  await expect(diagram.locator('[data-cargo="matter"]')).toHaveAttribute('transform', 'translate(115 56) scale(1)');
+  const rock = diagram.locator('[data-cargo="matter"]');
+  await expect(rock).toHaveAttribute('data-taking', 'false');
+  const pickup = await rock.evaluate((g: SVGGElement) => {
+    const { e, f } = g.transform.baseVal.getItem(0).matrix;
+    return [e, f];
+  });
+  expect(pickup[0]).toBe(180);
+  expect(pickup[1]).toBeCloseTo(237.9064);
+  expect(await rock.getAttribute('transform')).toBe(await diagram.locator('[data-craft="harvester"]').getAttribute('transform'));
+  await expect(diagram.locator('[data-feed]')).toHaveCount(1);
   await expect(diagram.locator('[data-cargo="wire"]')).toHaveCount(1);
   await expect(diagram.locator('[data-cargo="clip"]')).toHaveCount(1);
-  await change(page, { availableMatter: 0, acquiredMatter: 3 });
+  await diagram.scrollIntoViewIfNeeded();
+  await change(page, { availableMatter: 0, acquiredMatter: 3, ticks: 96404 });
   await states('idle', 'working', 'working');
   await expect(diagram).toHaveAccessibleName(/wire drones collect stored matter/);
-  await expect(diagram.locator('[data-cargo="matter"]')).toHaveAttribute('transform', 'translate(115 83) scale(1)');
+  await expect(diagram.locator('[data-quarry]')).toHaveCount(0);
+  await expect(rock).toHaveAttribute('data-taking', 'true');
+  // Stored ore travels toward the drum from the near tray, never from the depleted quarry.
+  const point = await rock.evaluate((g: SVGGElement) => {
+    const { e, f } = g.transform.baseVal.getItem(0).matrix;
+    return [e, f];
+  });
+  // The load is 12% of the way through its eased trip from (180, 242) to (277, 180).
+  const travel = .12 ** 2 * (3 - 2 * .12);
+  expect(point[0]).toBeCloseTo(180 + 97 * travel, 2);
+  expect(point[1]).toBeCloseTo(242 - 62 * travel, 2);
   await expect(diagram.locator('[data-reserve="matter"]')).toHaveCount(1);
   await expect(page.locator('.wire-mill dd')).toHaveText(['0', '300', '30%']);
 
@@ -159,6 +179,7 @@ test('the drawing routes stored matter and wire independently of idle or missing
   await expect(diagram.locator('[data-craft]')).toHaveCount(2);
   await expect(diagram.locator('[data-cargo]')).toHaveCount(0);
   await expect(diagram.locator('[data-reserve]')).toHaveCount(2);
+  await expect(diagram.locator('[data-feed], .finished-clip')).toHaveCount(0);
 
   await change(page, { farmLevel: 1, sliderPos: 100, factoryLevel: 0, wire: 0, availableMatter: 40 });
   await states('working', 'working', 'absent');
@@ -220,7 +241,7 @@ for (const width of [320, 1280]) {
     const dialog = page.getByRole('dialog', { name: 'Wire Production' });
     await expect(dialog.locator('dd')).toHaveText(['1K', '800', '800', '+200', '0']);
     for (const [view, text] of [
-      ['Pass', /pass matter/], ['Wind', /rollers/], ['Load', /feed wire/], ['Press', /bends the wire/], ['Live', /wire drones/],
+      ['Pass', /pass matter/], ['Wind', /drawing drum/], ['Load', /feed wire/], ['Press', /bends the wire/], ['Live', /wire drones/],
     ] as const) {
       const step = dialog.getByRole('button', { name: view, exact: true });
       await step.click();
@@ -247,6 +268,98 @@ for (const width of [320, 1280]) {
     await expect(open).toBeFocused();
   });
 }
+
+test('the two rows fill independently and keep the actual production rates', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, 390, { ...ground, farmRate: 10_000, factoryLevel: 0, wireDroneLevel: 0 });
+  const yard = page.locator('.wire-open .drone-line');
+  const counts = async (harvesters: number, wire: number, presses: number) => {
+    await expect(yard.locator('[data-craft="harvester"]')).toHaveCount(harvesters);
+    await expect(yard.locator('[data-craft="wire"]')).toHaveCount(wire);
+    await expect(yard.locator('.workshop-mega')).toHaveCount(presses);
+    await expect(yard.locator('.conveyor')).toHaveCount(presses);
+  };
+  await counts(1, 0, 0);
+  await change(page, { harvesterLevel: 100, wireDroneLevel: 1, factoryLevel: 1 });
+  await counts(2, 1, 1);
+  await change(page, { wireDroneLevel: 2 });
+  await counts(2, 2, 1);
+  await change(page, { factoryLevel: 2 });
+  await counts(2, 2, 2);
+  await expect(page.locator('.wire-mill dd')).toHaveText(['100K', '1.6K', '80%']);
+  await expect(yard.locator('[data-drum]')).toHaveCount(1);
+  await expect(yard.locator('[data-feed]')).toHaveCount(2);
+  await expect(yard.locator('[data-cargo="wire"][data-carrying="true"]')).toHaveCount(1);
+  await expect(yard.locator('[data-cargo="wire"][data-carrying="false"]')).toHaveCount(1);
+  // The small and enlarged machines must not share SVG clip paths.
+  await page.locator('.wire-open').click();
+  await expect(page.locator('.wire-inspection .workshop-mega')).toHaveCount(2);
+  expect(await page.evaluate(() => {
+    const ids = Array.from(document.querySelectorAll('.drone-line [id]'), e => e.id);
+    return ids.length > 8 && new Set(ids).size === ids.length;
+  })).toBe(true);
+  await change(page, { factoryLevel: 0, wireDroneLevel: 0, harvesterLevel: 0 });
+  await counts(0, 0, 0);
+  await expect(yard.locator('[data-cargo], [data-feed], [data-docked]')).toHaveCount(0);
+});
+
+test('the ground clips ride two sloping lanes, tip over the end and land in the tray', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await start(page, 390, ground);
+  const drawing = page.locator('.wire-open .drone-line');
+  await drawing.scrollIntoViewIfNeeded();
+  const belt = drawing.locator('.workshop-belt > g');
+  const drops = drawing.locator('.workshop-drop > g');
+  const center = (falling: boolean) => (falling ? drops.first() : belt).evaluate((g: SVGGElement) => {
+    const { e: x, f: y } = g.transform.baseVal.getItem(0).matrix;
+    return { x, y };
+  });
+  await change(page, { ticks: 97058 });
+  await expect.poll(async () => (await center(false)).x).toBeCloseTo(3.42);
+  const startPoint = await center(false);
+  await change(page, { ticks: 97118 });
+  await expect.poll(async () => (await center(false)).x).toBeCloseTo(18.62);
+  const lip = await center(false);
+  expect((lip.y - startPoint.y) / (lip.x - startPoint.x)).toBeCloseTo(.46);
+  await expect(belt.locator('.finished-clip')).toHaveCount(6);
+  await change(page, { ticks: 97125 });
+  await expect(drops).toHaveCount(2);
+  const origin = await center(true);
+  const shape = await drops.first().locator('path').first().getAttribute('d');
+  await change(page, { ticks: 97160 });
+  await expect.poll(async () => {
+    const point = await center(true);
+    return point.y - origin.y - .46 * (point.x - origin.x);
+  }).toBeGreaterThan(40);
+  expect((await center(true)).x).toBeGreaterThan(origin.x);
+  expect(await drops.first().locator('path').first().getAttribute('d')).not.toBe(shape);
+  await change(page, { ticks: 97240 });
+  await expect(drops).toHaveCount(0);
+});
+
+test('a spent core slides behind the station and a full reel goes to storage without distortion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await start(page, 390, { ticks: 96320, wire: 100 });
+  const drawing = page.locator('.wire-open .drone-line');
+  await drawing.scrollIntoViewIfNeeded();
+  const core = drawing.locator('[data-docked]');
+  // The bounding box of the rotating spokes changes with the angle.
+  // Measure the outside flange, which has a fixed diameter.
+  const flange = core.locator('ellipse').first();
+  const width = () => flange.evaluate(rim => rim.getBoundingClientRect().width);
+  const diameter = await width();
+  expect(diameter).toBeGreaterThan(10);
+  await change(page, { ticks: 96608 });
+  await expect(core).toHaveAttribute('transform', 'translate(260 56)');
+  expect(await width()).toBeCloseTo(diameter);
+  await change(page, { factoryLevel: 0 });
+  await expect(drawing).toHaveAttribute('data-press', 'absent');
+  await expect(core).toHaveAttribute('transform', 'translate(237 72.5)');
+  expect(await width()).toBeCloseTo(diameter);
+  await change(page, { ticks: 96650 });
+  await expect(core).toHaveCount(0);
+  await expect(drawing.locator('[data-reserve="wire"]')).toHaveCount(1);
+});
 
 test('a wire probe docks in orbit, then holds the handoff pose under reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });

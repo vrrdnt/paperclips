@@ -144,6 +144,9 @@ export function WireMill({ snap: s, line, complete }: Props) {
   const [open, setOpen] = useState(false);
   const route: Route = {
     orbit: s.spaceFlag === 1,
+    secondHarvester: s.harvesterLevel >= 2,
+    secondWinder: s.wireDroneLevel >= 2,
+    secondFactory: s.factoryLevel >= 2,
     harvester: activity(s.harvesterLevel, line.harvest),
     winder: activity(s.wireDroneLevel, line.winding),
     factory: activity(s.factoryLevel, line.clips),

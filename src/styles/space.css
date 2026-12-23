@@ -71,20 +71,16 @@
   .wire-view p { margin-top: 6px; }
 }
 .drone-line[data-line="orbit"] { background-image: none; }
-.drone-line {
-  --mill-ink: var(--chart-bg);
-  --mill-shade: var(--border2);
-  --mill-metal: var(--chart-neutral);
-  --mill-light: color-mix(in srgb, var(--chart-neutral) 62%, var(--text));
-  --mill-cable: var(--text);
-  --ore-glint: color-mix(in srgb, var(--accent) 55%, white);
-  --ore-shade: color-mix(in srgb, var(--accent) 72%, var(--mill-ink));
+.drone-line[data-line="surface"] {
+  background-image: radial-gradient(circle, var(--border2) .65px, transparent .95px);
+  background-size: 14px 14px;
 }
-:root[data-theme="paper"] .drone-line {
-  --mill-ink: #272d32;
-  --mill-shade: #64757e;
-  --mill-metal: #acbac1;
-  --mill-light: #fffdf6;
+.drone-line {
+  --ore-glint: color-mix(in srgb, var(--accent) 55%, white);
+  --ore-shade: color-mix(in srgb, var(--accent) 64%, var(--cut));
+}
+.workshop-art {
+  background-color: var(--panel2);
 }
 .wire-mill dt b {
   display: block;
