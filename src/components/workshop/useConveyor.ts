@@ -3,7 +3,7 @@ import { exitBounds, fall, pastEdge, PITCH } from './clipGeometry';
 import type { View } from './machine';
 
 interface Flight { start: number; speed: number; drop: ReturnType<typeof fall> }
-interface Pose { offset: number; flights: Flight[] }
+interface Pose { offset: number; flights: Flight[]; shaft?: number }
 const rest: Pose = { offset: 0, flights: [] };
 
 // The SVG can overflow into the margins of a tall workshop. Transform
@@ -58,8 +58,14 @@ export function useConveyor(angle: number, powered: boolean, twin: boolean, enab
       draw(rest);
       return;
     }
-    belt.angle = angle;
     if (delta) {
+      // Keep the first frame on the old angle while the new travel is
+      // queued. The twin press shares this clock with the two lanes.
+      if (twin && belt.pose.shaft === undefined) {
+        belt.pose = { ...belt.pose, shaft: belt.angle };
+        draw(belt.pose);
+      }
+      belt.angle = angle;
       // One indexed stroke per hand pull. Very fast clicks share a bounded
       // visual queue so the belt cannot keep running for minutes afterwards.
       const distance = powered ? delta / 90 : delta / 10;
@@ -88,11 +94,12 @@ export function useConveyor(angle: number, powered: boolean, twin: boolean, enab
         track(now - over / belt.speed * 1000, belt.speed);
         offset -= PITCH;
       }
-      belt.pose = { offset, flights };
+      const shaft = twin ? (belt.angle - belt.pending * 90 / PITCH + 360) % 360 : undefined;
+      belt.pose = { offset, flights, shaft };
       draw(belt.pose);
       frame.current = belt.pending || flights.length ? requestAnimationFrame(advance) : null;
     };
     frame.current = requestAnimationFrame(advance);
   }, [angle, powered, twin, enabled, bounds]);
-  return { ref, ...pose };
+  return { ref, ...pose, shaft: pose.shaft ?? angle };
 }

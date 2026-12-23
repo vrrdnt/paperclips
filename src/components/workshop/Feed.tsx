@@ -15,11 +15,15 @@ const Roller = memo(function Roller({ x, y }: { x: number; y: number }) {
 // Trace one wire backwards from the press, around the front of the
 // guide roller and tangent to the bottom loop. The last layer continues
 // inwards around the hub. Shortening this same path pulls the free end in.
-function wirePath(radius: number, height: number, finalLayer: boolean) {
+function wirePath(radius: number, height: number, finalLayer: boolean, twin: boolean) {
   const y = 179 - 12 * height;
   const bottom = y + 28 * height;
   const rim = 61 * radius;
-  let path = `M275 209.5H274A21 10 0 0 1 237 216C225 209 219 ${bottom} 196 ${bottom}H178` +
+  // The MegaClipper's throat is behind the two exposed rolls. Run the
+  // same strand through their contact point (310, 212.38) so the tail
+  // feeds between them even after the last turn has left the reel.
+  const inlet = twin ? 'M349 230.32L310 212.38C296 205.94 291 203.75 269 216' : 'M275 209.5H274';
+  let path = inlet + `A21 10 0 0 1 237 216C225 209 219 ${bottom} 196 ${bottom}H178` +
     `A${rim} ${28 * height} 0 0 1 ${178 - rim} ${y}`;
   if (finalLayer) {
     // Each half-turn joins the next with a common vertical tangent.
@@ -33,6 +37,7 @@ function wirePath(radius: number, height: number, finalLayer: boolean) {
 }
 
 interface StrandProps {
+  twin: boolean;
   radius: number;
   height: number;
   remaining: number;
@@ -40,9 +45,9 @@ interface StrandProps {
   annealed: boolean;
 }
 
-const Strand = memo(function Strand({ radius, height, remaining, finalLayer, annealed }: StrandProps) {
+const Strand = memo(function Strand({ twin, radius, height, remaining, finalLayer, annealed }: StrandProps) {
   if (!remaining) return null;
-  const d = wirePath(radius, height, finalLayer);
+  const d = wirePath(radius, height, finalLayer, twin);
   return <g className="workshop-wire" fill="none" strokeDasharray={`${remaining} 100`}>
     <path d={d} pathLength="100" strokeWidth="4.8" />
     <path d={d} pathLength="100" strokeWidth="2.6" stroke={annealed ? 'var(--copper)' : 'var(--edge)'} />
@@ -65,6 +70,7 @@ const Winding = memo(function Winding({ turns, annealed }: { turns: number; anne
 });
 
 interface FeedProps {
+  twin: boolean;
   turns: number;
   remaining: number;
   angle: number;
@@ -115,7 +121,7 @@ const Reel = memo(function Reel() {
   </>;
 });
 
-export function Feed({ turns, remaining, angle, extrusion, lattice, annealed, quantum, buyer }: FeedProps) {
+export function Feed({ twin, turns, remaining, angle, extrusion, lattice, annealed, quantum, buyer }: FeedProps) {
   const radius = 1 + extrusion * .07;
   const height = 1 + extrusion * .05 + (lattice ? .06 : 0);
   const spool = `translate(178 179) scale(${radius} ${height})`;
@@ -126,7 +132,7 @@ export function Feed({ turns, remaining, angle, extrusion, lattice, annealed, qu
       {turns > 1 && <Winding turns={turns} annealed={annealed} />}
     </g>
     <Roller x={253} y={245} />
-    <Strand radius={radius} height={height} remaining={remaining} finalLayer={turns === 1} annealed={annealed} />
+    <Strand twin={twin} radius={radius} height={height} remaining={remaining} finalLayer={turns === 1} annealed={annealed} />
     <g transform={spool}>
       {turns <= 1 && <path d="M-23 -9v-87h46v87a23 11 0 0 1-46 0" fill="var(--shade)" />}
       {lattice && <g className="workshop-lattice" fill="none" stroke="var(--metal)" strokeWidth="3">

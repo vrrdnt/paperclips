@@ -10,13 +10,16 @@ credited to their creators below.
 
 ## The workshop in 2.0
 
-| Hand crank | Powered drive | Twin press |
+| Hand crank | Powered drive | MegaClipper |
 | --- | --- | --- |
 | ![Crank, full wire reel and one conveyor](tests/browser/workshop.spec.ts-snapshots/machine-crank-win32.png) | ![Motor, belt tensioner and AutoClipper counter](tests/browser/workshop.spec.ts-snapshots/machine-motor-win32.png) | ![WireBuyer arm, annealed wire, hydraulic press and two conveyor lanes](tests/browser/workshop.spec.ts-snapshots/machine-press-win32.png) |
 
-The first AutoClipper replaces the crank with a motor. The two counters on
-the base track AutoClippers and MegaClippers. Research fits the mounting rail,
-and buying the first MegaClipper adds the press and a second conveyor lane.
+The first AutoClipper replaces the crank with a motor. Research fits the
+mounting rail. Buying the [first MegaClipper](tests/browser/workshop.spec.ts-snapshots/machine-first-mega-win32.png)
+replaces the whole press. Saved games with a MegaClipper open with it
+already installed. Two rollers pull wire into the cabinet. The twin dies stamp a clip for each
+conveyor lane. Later upgrades add collars, hydraulic lines and braces.
+The counters on the base track both kinds of clipper.
 
 Select the machine to inspect **Wire**, **Drive**, **Press** or **Belt**.
 On a tall [tablet drawing](tests/browser/workshop.spec.ts-snapshots/workshop-800-win32.png),

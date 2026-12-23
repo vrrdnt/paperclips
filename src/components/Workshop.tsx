@@ -7,12 +7,14 @@ import { gearFor, machine, reelFill, type InspectionRequest, type View } from '.
 import { useKeyboardRecovery } from '../hooks/useKeyboardRecovery';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { DisplaySnapshot } from '../store/useGameStore';
+import { useConveyor } from './workshop/useConveyor';
 import { Conveyor } from './workshop/Conveyor';
 import { Counter } from './workshop/Counter';
 import { Details } from './workshop/Details';
 import { Drive } from './workshop/Drive';
 import { Feed } from './workshop/Feed';
-import { FormingDie, Gantry } from './workshop/Gantry';
+import { MegaClipper, MegaTools } from './workshop/MegaClipper';
+import { FormingDie, MountingRail } from './workshop/Gantry';
 
 // The drawing uses the same two slopes throughout (±0.46). Keep the stock
 // and the output separate from the press so a click only redraws moving parts.
@@ -75,30 +77,47 @@ const windows: Record<View, string> = {
   belt: '365 197 296 222',
 };
 
+const megaWindows = { ...windows, drive: '196 63 244 247', press: '296 0 290 275' };
+
 type DrawingProps = ReturnType<typeof machine> & { focus?: View; moving: boolean; detailId?: string };
 
-export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
+// Keep the hardware and wire off the animation loop. Only new output,
+// a purchase or a new view needs another pass through this drawing.
+const MachineBody = memo(function MachineBody({ view }: { view: DrawingProps }) {
   const { auto, mega, angle, supplied, annealed } = view;
   const twin = mega > 0;
-  const lift = 3 * (1 - Math.cos(angle * Math.PI / 180));
+  const feed = <Feed twin={twin} turns={view.turns} remaining={view.remaining} angle={angle}
+    extrusion={view.extrusion} lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />;
 
-  return <svg aria-hidden="true" viewBox={windows[view.focus ?? 'whole']} stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
-    <g id={view.detailId}>
-      <Bed />
-      {auto > 0 && <Counter count={auto} />}
-      {twin && <Counter count={mega} mega />}
-      <Feed turns={view.turns} remaining={view.remaining} angle={angle} extrusion={view.extrusion}
-        lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />
+  return <>
+    <Bed />
+    {auto > 0 && <Counter count={auto} />}
+    {twin && <Counter count={mega} mega />}
+    {twin ? <MegaClipper feed={feed} stage={view.megaStage} drive={view.autoStage}
+      diagrams={view.diagrams} supplied={supplied} /> : <g className="workshop-single">
+      {feed}
       <Press supplied={supplied} />
       <path d="M272 200l9 4v16l-9 -4Z" fill="var(--shade)" />
       <path d="M272 204l5 2v9l-5 -2Z" fill="var(--cut)" />
       <Drive count={auto} stage={view.autoStage} angle={angle} />
-      {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
-      {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
+      {view.mounting && <MountingRail stage={view.megaStage} />}
+      {view.diagrams && <FormingDie />}
+    </g>}
+  </>;
+});
+
+export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
+  const twin = view.mega > 0;
+  const showBelt = view.focus !== 'wire';
+  const full = view.clips === (twin ? 6 : 3);
+  const belt = useConveyor(view.angle, view.auto > 0 || twin, twin, view.moving && full && showBelt, view.focus);
+  const crops = twin ? megaWindows : windows;
+  return <svg aria-hidden="true" viewBox={crops[view.focus ?? 'whole']} stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+    <g id={view.detailId}>
+      <MachineBody view={view} />
+      {twin && <MegaTools stage={view.megaStage} drive={view.autoStage} angle={belt.shaft} />}
     </g>
-    {view.focus !== 'wire' &&
-      <Conveyor clips={view.clips} twin={twin} angle={angle} powered={auto > 0 || twin}
-        moving={view.moving} focus={view.focus} />}
+    {showBelt && <Conveyor clips={view.clips} twin={twin} belt={belt} />}
   </svg>;
 });
 

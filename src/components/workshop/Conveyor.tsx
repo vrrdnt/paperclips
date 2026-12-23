@@ -1,7 +1,6 @@
 import { memo, useId } from 'react';
 import { along, clipPath, EDGE, gauge, lane, PITCH } from './clipGeometry';
-import type { View } from './machine';
-import { useConveyor } from './useConveyor';
+import type { useConveyor } from './useConveyor';
 
 function Clip({ d, size, steel }: { d: string; size: number; steel: string }) {
   // Project the wire first, then shade it in screen space. This keeps the
@@ -55,13 +54,12 @@ const Frame = memo(function Frame({ steel, mouth, surface }: { steel: string; mo
   </>;
 });
 
-interface Props { clips: number; twin: boolean; powered: boolean; angle: number; moving: boolean; focus?: View }
+interface Props { clips: number; twin: boolean; belt: ReturnType<typeof useConveyor> }
 
-export const Conveyor = memo(function Conveyor({ clips, twin, powered, angle, moving, focus }: Props) {
+export const Conveyor = memo(function Conveyor({ clips, twin, belt }: Props) {
   const id = useId();
   const steel = id + '-steel', surface = id + '-surface', mouth = id + '-mouth';
-  const full = clips === (twin ? 6 : 3);
-  const { ref, offset, flights } = useConveyor(angle, powered, twin, full && moving, focus);
+  const { ref, offset, flights } = belt;
   const load = { clips, twin, steel, incoming: offset > 2 };
   const motion = along(offset, 0);
 

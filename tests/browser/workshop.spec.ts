@@ -25,7 +25,7 @@ test.describe('machine close-ups', () => {
 
 test.describe('production equipment', () => {
   test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
-  for (const stage of ['crank', 'motor', 'press']) {
+  for (const stage of ['crank', 'motor', 'first-mega', 'press']) {
     test(`the ${stage} assembly`, async ({ page }) => {
       const s = makeInitialState(20);
       Object.assign(s, {
@@ -37,10 +37,13 @@ test.describe('production equipment', () => {
         const count = stage === 'motor' ? 8 : 75;
         for (let i = 0; i < count; i++) makeClipper(s);
         for (const id of [1, 7]) expect(purchaseProject(s, id)).toBe(true);
-        if (stage === 'press') {
+        if (stage === 'press' || stage === 'first-mega') {
           s.projectFlags[15] = 1;
-          for (const id of [4, 5, 8, 9, 10, 16, 22, 23, 24, 25, 26, 1001]) expect(purchaseProject(s, id)).toBe(true);
-          for (let i = 0; i < 6; i++) makeMegaClipper(s);
+          const fittings = stage === 'press' ? [4, 5, 8, 9, 10, 16, 22, 23, 24, 25, 26, 1001] : [22];
+          for (const id of fittings) expect(purchaseProject(s, id)).toBe(true);
+          const quantity = stage === 'press' ? 6 : 1;
+          for (let i = 0; i < quantity; i++) makeMegaClipper(s);
+          expect(s.megaClipperLevel).toBe(quantity);
         }
         buyWire(s);
         clipClick(s, s.wireSupply / 4);

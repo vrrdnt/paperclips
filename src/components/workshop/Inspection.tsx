@@ -28,16 +28,18 @@ type FittingsProps = {
   view: View;
   flags: DisplaySnapshot['projectFlags'];
   arm: number;
+  twin: boolean;
 };
 
-const Fittings = memo(function Fittings({ view, flags, arm }: FittingsProps) {
+const Fittings = memo(function Fittings({ view, flags, arm, twin }: FittingsProps) {
   useLocale();
   const installed = fittings[view].filter(id => flags[id]);
   if (!installed.length) return null;
   return <dl className="machine-fittings">
     {installed.map(id => <div key={id}>
       <dt>{tr(`projects.${id}.title`).trim()}</dt>
-      <dd>{id === 26 ? tr(arm ? 'workshop.armOn' : 'workshop.armOff') : tr(`workshop.part.${id}`)}</dd>
+      <dd>{id === 26 ? tr(arm ? 'workshop.armOn' : 'workshop.armOff') :
+        id === 1 && twin ? tr('workshop.rolls') : tr(`workshop.part.${id}`)}</dd>
     </div>)}
   </dl>;
 });
@@ -49,7 +51,7 @@ function description(view: View, s: DisplaySnapshot) {
     if (s.megaClipperLevel) return tr('workshop.ram');
     return tr(s.megaClipperFlag ? 'workshop.mount' : 'workshop.single');
   }
-  if (view === 'whole' && s.megaClipperLevel) return tr('workshop.twin');
+  if (s.megaClipperLevel) return tr(view === 'drive' ? 'workshop.rollers' : 'workshop.twin');
   return tr(s.clipmakerLevel ? 'workshop.powered' : 'workshop.manual');
 }
 
@@ -129,7 +131,7 @@ export function Inspection({ snap, gear, initialView, onClose }: Props) {
           {tr(view === 'wire' ? 'workshop.noWire' : 'workshop.empty')}
         </p>}
         <p>{description(view, snap)}</p>
-        <Fittings view={view} flags={snap.projectFlags} arm={snap.wireBuyerStatus} />
+        <Fittings view={view} flags={snap.projectFlags} arm={snap.wireBuyerStatus} twin={snap.megaClipperLevel > 0} />
       </div>
     </div>
   </Dialog>;

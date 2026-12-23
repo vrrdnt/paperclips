@@ -125,6 +125,54 @@ test('a close-up stops drawing clips outside the frame and follows the next came
   await expect(drop).toHaveCount(1);
 });
 
+test('a saved MegaClipper feeds one strand through opposite rolls and stamps both lanes on the belt clock', async ({ page }) => {
+  await openPausedWorkshop(page, { clips: 6, megaClipperLevel: 1, wire: 180 });
+  const shop = page.locator('.workshop');
+  await expect(shop.locator('.workshop-ram')).toHaveCount(2);
+  await expect(shop.locator('.workshop-single')).toHaveCount(0);
+  const strand = shop.locator('.workshop-wire');
+  const wire = await strand.locator('path').first().evaluate(path => {
+    const line = path as SVGPathElement;
+    const rolls = document.querySelectorAll<SVGGElement>('.workshop-rollers > g');
+    const point = (roll: SVGGElement) => new DOMPoint().matrixTransform(roll.getCTM()!);
+    const [a, b] = [point(rolls[0]), point(rolls[1])];
+    const center = new DOMPoint((a.x + b.x) / 2, (a.y + b.y) / 2).matrixTransform(line.getCTM()!.inverse());
+    const points = Array.from({ length: 230 }, (_, i) => line.getPointAtLength(i));
+    return { contact: points.some(p => Math.hypot(p.x - center.x, p.y - center.y) < 1),
+      guide: points.some(p => Math.hypot(p.x - 253, p.y - 219.5) < 1),
+      reel: points.some(p => Math.hypot(p.x - 178, p.y - 195) < 1) };
+  });
+  expect(wire).toEqual({ contact: true, guide: true, reel: true });
+  const pose = () => shop.evaluate(el => {
+    const rolls = Array.from(el.querySelectorAll('.workshop-rollers > g'), roll =>
+      Number(roll.getAttribute('transform')!.match(/rotate\((.+)\)/)![1]));
+    return { rolls, ram: el.querySelector('.workshop-die')!.getAttribute('transform'),
+      belt: el.querySelector('.workshop-belt > g')!.getAttribute('transform') };
+  });
+  const start = await pose();
+  await make(page, 180);
+  await expect(strand).toHaveCount(0);
+  await expect(shop.locator('.workshop-winding')).toHaveCount(0);
+  await page.clock.runFor(48);
+  const mid = await pose();
+  await page.clock.runFor(48);
+  const next = await pose();
+  for (const step of [mid, next]) {
+    expect(step.rolls[0]).toBe(-step.rolls[1]);
+    expect(step.ram).not.toBe(start.ram);
+  }
+  expect(next.rolls).not.toEqual(mid.rolls);
+  expect(next.ram).not.toBe(mid.ram);
+  expect(next.belt).not.toBe(mid.belt);
+  await page.clock.runFor(600);
+  const idle = await pose();
+  await page.clock.runFor(600);
+  expect(await pose()).toEqual(idle);
+  await page.getByRole('button', { name: /^Buy wire / }).click();
+  await expect(strand).toHaveCount(1);
+  expect(await pose()).toEqual(idle);
+});
+
 test('twin presses discharge two distinct clips and reduced motion clears both immediately', async ({ page }) => {
   await openPausedWorkshop(page, { clips: 6, megaClipperFlag: 1, megaClipperLevel: 1 });
   await make(page, 180);

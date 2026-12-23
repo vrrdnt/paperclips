@@ -69,8 +69,14 @@ for (const width of [320, 1280]) {
     if (small) await tab('Production');
     await expect(page.locator('.workshop-sockets')).toBeVisible();
     await expect(page.locator('.workshop-gantry')).toHaveCount(0);
+    await expect(shop.locator('.workshop-single')).toBeVisible();
+    await expect(shop.locator('.workshop-rollers')).toHaveCount(0);
     await page.getByRole('button', { name: /^Buy MegaClipper / }).click();
     await expect(page.locator('.workshop-sockets')).toHaveCount(0);
+    await expect(shop.locator('.workshop-single, .workshop-crank, .workshop-motor')).toHaveCount(0);
+    await expect(shop.locator('.workshop-rollers > g')).toHaveCount(2);
+    await expect(shop.locator('.workshop-ram')).toHaveCount(2);
+    await expect(shop.locator('.workshop-belt .finished-clip')).toHaveCount(6);
     await expect(page.locator('.workshop-gantry')).toBeVisible();
     await expect(page.locator('.workshop-braces')).toBeVisible();
     await expect(page.locator('.workshop-counter').last()).toHaveAttribute('data-count', '1');
@@ -78,6 +84,9 @@ for (const width of [320, 1280]) {
     await page.getByRole('button', { name: 'Save game', exact: true }).click();
     await page.reload();
     await expect(page.locator('.workshop-hydraulics')).toBeVisible();
+    await expect(shop.locator('.workshop-ram')).toHaveCount(2);
+    await expect(shop.locator('.workshop-single')).toHaveCount(0);
+    await expect(shop.locator('.workshop-counter').last()).toHaveAttribute('data-count', '1');
     await expect(loader).toHaveAttribute('data-enabled', 'false');
     await expect(page.locator('.workshop-counter')).toHaveCount(2);
     await toggle.click();
