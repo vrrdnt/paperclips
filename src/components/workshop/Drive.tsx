@@ -79,7 +79,9 @@ function Pulley({ angle, toothed }: { angle: number; toothed: boolean }) {
 }
 
 export function Drive({ count, stage, angle }: { count: number; stage: number; angle: number }) {
-  if (count === 0) return <HandCrank angle={angle} />;
+  // The hand lever takes a quarter turn per clip. The larger supply reel
+  // advances much less with each stroke.
+  if (count === 0) return <HandCrank angle={angle * 9} />;
   return <>
     <Motor count={count} stage={stage} />
     <Transmission stage={stage} />

@@ -32,8 +32,11 @@ for (const width of [320, 1280]) {
     const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
     const research = (id: number) => page.locator(`[data-reveal-id="project:${id}"] button`).click();
     const original = await shop.boundingBox();
+    const reel = page.locator('.workshop-reel');
+    const angle = await reel.getAttribute('transform');
     await buy.click();
     await expect(motor).toBeVisible();
+    await expect(reel).toHaveAttribute('transform', angle!);
     await expect(page.locator('.workshop-crank')).toHaveCount(0);
     await expect(page.locator('.workshop-counter')).toHaveAttribute('data-count', '1');
 
@@ -104,4 +107,47 @@ test('reduced motion stops the machinery and leaves stock and finished clips liv
   await expect(page.locator('.workshop-winding')).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(reel).not.toHaveAttribute('transform', 'rotate(0)');
+});
+
+test('below the viewport the drawing rests until the current stock is visible again', async ({ page }) => {
+  await openShop(page, 320);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole('button', { name: /^Buy AutoClipper / }).click();
+  const shop = page.locator('.workshop');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(shop).not.toBeInViewport();
+  expect((await shop.boundingBox())!.y).toBeGreaterThan(568 + 80);
+  const reel = page.locator('.workshop-reel');
+  const winding = page.locator('.workshop-winding > ellipse[rx="61"]');
+  const before = await reel.getAttribute('transform');
+  await expect(winding).toHaveCount(20);
+  const result = await shop.evaluate(async el => {
+    // Let the intersection notification commit before advancing the game.
+    await new Promise<void>((resolve, reject) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        if (entry.isIntersecting) return reject(new Error('Machine is still in view'));
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }, { rootMargin: '80px 0px' });
+      observer.observe(el);
+    });
+    const path = '/src/game/runtime.ts', actions = '/src/game/actions.ts';
+    const { game } = await import(path);
+    const { clipClick } = await import(actions);
+    let changes = 0;
+    const observer = new MutationObserver(records => { changes += records.length; });
+    observer.observe(el, { subtree: true, childList: true, attributes: true });
+    for (let i = 0; i < 20; i++) {
+      game.act(clipClick, 25);
+      await Promise.resolve();
+    }
+    await new Promise(requestAnimationFrame);
+    observer.disconnect();
+    return { changes, wire: game.state.wire, clips: game.state.clips };
+  });
+  expect(result).toEqual({ changes: 0, wire: 500, clips: 520 });
+  await expect(reel).toHaveAttribute('transform', before!);
+  await shop.scrollIntoViewIfNeeded();
+  await expect(winding).toHaveCount(10);
+  await expect(reel).not.toHaveAttribute('transform', before!);
 });

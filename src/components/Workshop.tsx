@@ -1,5 +1,5 @@
-import { memo, useId } from 'react';
-import { machine } from './workshop/machine';
+import { memo, useEffect, useId, useRef, useState } from 'react';
+import { gearFor, machine } from './workshop/machine';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { DisplaySnapshot } from '../store/useGameStore';
 import { Counter } from './workshop/Counter';
@@ -116,29 +116,60 @@ const Drawing = memo(function Drawing(view: ReturnType<typeof machine>) {
   const lift = 3 * (1 - Math.cos(angle * Math.PI / 180));
   const travel = auto || mega ? (angle % 180) * 38 / 180 : null;
 
-  return <div className="workshop" aria-hidden="true">
-    <svg viewBox="0 0 640 405" stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
-      <Bed />
-      {auto > 0 && <Counter count={auto} />}
-      {twin && <Counter count={mega} mega />}
-      <Feed turns={view.turns} angle={angle} extrusion={view.extrusion}
-        lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />
-      <Roller x={304} y={222} />
-      {supplied && <g fill="none" className="workshop-wire">
-        <path d="M142 183Q179 165 206 182L332 240" strokeWidth="6" />
-        <path d="M142 183Q179 165 206 182L332 240" stroke={annealed ? 'var(--copper)' : 'var(--edge)'} strokeWidth="3" />
-      </g>}
-      <Roller x={253} y={245} />
-      <Press supplied={supplied} />
-      <Drive count={auto} stage={view.autoStage} angle={angle} />
-      {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
-      {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
-      <Conveyor clips={view.clips} twin={twin} travel={travel} />
-    </svg>
-  </div>;
+  return <svg viewBox="0 0 640 405" stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+    <Bed />
+    {auto > 0 && <Counter count={auto} />}
+    {twin && <Counter count={mega} mega />}
+    <Feed turns={view.turns} angle={angle} extrusion={view.extrusion}
+      lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />
+    <Roller x={304} y={222} />
+    {supplied && <g fill="none" className="workshop-wire">
+      <path d="M142 183Q179 165 206 182L332 240" strokeWidth="6" />
+      <path d="M142 183Q179 165 206 182L332 240" stroke={annealed ? 'var(--copper)' : 'var(--edge)'} strokeWidth="3" />
+    </g>}
+    <Roller x={253} y={245} />
+    <Press supplied={supplied} />
+    <Drive count={auto} stage={view.autoStage} angle={angle} />
+    {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
+    {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
+    <Conveyor clips={view.clips} twin={twin} travel={travel} />
+  </svg>;
 });
 
-export function Workshop({ snap }: { snap: DisplaySnapshot }) {
+type ShopFrame = { snap: DisplaySnapshot; nearby: boolean };
+
+// Skip continuous movement out of view, but still install a purchase, switch
+// the loader and connect or disconnect the feed immediately. Both visibility
+// transitions render the live frame, including any wire drawn while away.
+function unchangedOffscreen(before: ShopFrame, after: ShopFrame) {
+  if (before.nearby || after.nearby) return false;
+  const a = before.snap, b = after.snap;
+  return a.projectFlags === b.projectFlags && a.activeArtifacts === b.activeArtifacts &&
+    a.clipmakerLevel === b.clipmakerLevel && a.megaClipperLevel === b.megaClipperLevel &&
+    a.wireBuyerStatus === b.wireBuyerStatus && (a.wire >= 1) === (b.wire >= 1);
+}
+
+const Assembly = memo(function Assembly({ snap }: ShopFrame) {
   const reduced = useReducedMotion();
-  return <Drawing {...machine(snap, reduced)} />;
+  const [gear, shift] = useState(() => gearFor(snap));
+  const next = gearFor(snap, gear);
+  if (gear !== next) shift(next);
+  return <Drawing {...machine(snap, reduced, next)} />;
+}, unchangedOffscreen);
+
+export function Workshop({ snap }: { snap: DisplaySnapshot }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [nearby, setNearby] = useState(true);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => {
+      setNearby(entries[entries.length - 1].isIntersecting);
+    }, { rootMargin: '80px 0px' });
+    observer.observe(frame.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div className="workshop" ref={frame} aria-hidden="true">
+    <Assembly snap={snap} nearby={nearby} />
+  </div>;
 }

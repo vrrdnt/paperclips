@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { machine } from '../src/components/workshop/machine';
+import { gearFor, machine } from '../src/components/workshop/machine';
 import { buyWire, clipClick, makeClipper, makeMegaClipper, toggleWireBuyer } from '../src/game/actions';
 import { A } from '../src/game/artifacts';
 import { autoClipperOutput, megaClipperOutput, produceClips } from '../src/game/production';
@@ -87,4 +87,38 @@ test('actual output drives the shaft, including artifacts, empty wire and reduce
   produceClips(s, 1000);
   expect(machine(s, false)).toEqual(stopped);
   expect(JSON.stringify(s)).toBe(saved);
+});
+
+test('switching gears never moves an idle machine, even after a long run', () => {
+  const s = workshop();
+  s.clips = 2_674_483_015;
+  s.wire = 0;
+  let gear = gearFor(s);
+  const stopped = machine(s, false, gear).angle;
+  for (let i = 0; i < 75; i++) {
+    makeClipper(s);
+    gear = gearFor(s, gear);
+    expect(machine(s, false, gear).angle).toBe(stopped);
+    expect(gearFor(s, gear)).toBe(gear);
+  }
+  expect(purchaseProject(s, 22)).toBe(true);
+  makeMegaClipper(s);
+  gear = gearFor(s, gear);
+  expect(machine(s, false, gear).angle).toBe(stopped);
+  buyWire(s);
+  produceClips(s, megaClipperOutput(s));
+  expect(machine(s, false, gear).angle).not.toBe(stopped);
+});
+
+test('legacy values outside the normal upgrade range keep one stable gear', () => {
+  const s = workshop();
+  makeClipper(s);
+  s.clips = 9e307;
+  for (const boost of [-3, 0, 1e308]) {
+    s.clipperBoost = boost;
+    const gear = gearFor(s);
+    expect(gearFor(s, gear)).toBe(gear);
+    expect(machine(s, false, gear).angle).toBeGreaterThanOrEqual(0);
+    expect(machine(s, false, gear).angle).toBeLessThan(360);
+  }
 });
