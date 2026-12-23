@@ -106,10 +106,10 @@ describe('orbital fleet and production clocks', () => {
       }
       expect(Math.min(...positions)).toBeGreaterThanOrEqual(0);
       expect(Math.max(...positions)).toBeLessThan(CYCLE);
-      expect(positions.size).toBeGreaterThan(120);
+      expect(positions.size).toBe(CYCLE / 2);
+      expect(viewTime(CYCLE, step, true)).toBe(viewTime(0, step, true));
+      expect(viewTime(CYCLE - 1, step, true)).toBe(CYCLE - 1);
     }
     expect(viewTime(0, 'live', false)).toBe(HANDOFF);
-    expect(viewTime(301, 'wind', true)).toBe(viewTime(0, 'wind', true));
-    expect(viewTime(275, 'pass', true)).toBe(viewTime(0, 'pass', true));
   });
 });

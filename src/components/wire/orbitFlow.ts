@@ -4,11 +4,11 @@ import type { ProductionForecast } from '../../game/systems/space';
 import { CYCLE, HANDOFF } from './transfer';
 
 export const orbitViews = {
-  live: { box: '-10 -43 396 170', still: HANDOFF },
-  pass: { box: '-10 -10 204 132', still: HANDOFF },
-  wind: { box: '65 -10 163 132', still: 233 },
-  load: { box: '121 -10 216 132', still: 341 },
-  press: { box: '207 -9 179 129', still: 68 },
+  live: { box: '-13 -92 446 306', still: HANDOFF },
+  pass: { box: '-11 -48 190 176', still: HANDOFF },
+  wind: { box: '78 -16 161 151', still: 233 },
+  load: { box: '129 -58 202 186', still: 325 },
+  press: { box: '214 -16 218 163', still: 68 },
 };
 export type Step = keyof typeof orbitViews;
 
@@ -80,16 +80,13 @@ export function advanceOrbit(from: OrbitClock, time: number, speed: number, crui
 // Start a newly opened step just before the action that gives it its name.
 export function startingPhase(view: Step, time: number) {
   if (view === 'pass') return 28;
-  if (view === 'wind') return 119;
+  if (view === 'wind') return 183;
   if (view === 'load') return 262;
   if (view === 'press') return 378;
   return time % CYCLE;
 }
 
-// Replay only the useful part of a transfer in the first two close-ups.
-// Each loop begins and ends with the cargo outside the view or consumed.
+// Follow the return flights too so a probe never jumps back to its berth.
 export function viewTime(work: number, view: Step, running: boolean) {
-  if (!running) return orbitViews[view].still;
-  const length = view === 'pass' ? 275 : view === 'wind' ? 301 : CYCLE;
-  return (view === 'wind' ? 64 : 0) + ((work % length) + length) % length;
+  return running ? ((work % CYCLE) + CYCLE) % CYCLE : orbitViews[view].still;
 }

@@ -73,9 +73,13 @@ for (const stage of releasedStages) {
         await expect(mill.locator('[data-craft="harvester"]')).toHaveCount(2);
         await expect(mill.locator('[data-craft="wire"]')).toHaveCount(2);
         await expect(mill.locator('.workshop-mega')).toHaveCount(2);
+        await expect(mill.locator('[data-supply]')).toHaveCount(1);
+      } else {
+        await expect(mill.locator('[data-platform]')).toHaveCount(1);
+        await expect(mill.locator('[data-craft="harvester"], [data-craft="wire"]')).toHaveCount(2);
       }
       await dialog.getByRole('button', { name: 'Press', exact: true }).click();
-      await expect(dialog.getByRole('status')).toHaveText(stage === 'swarm' ? /fall into the tray/ : /outer collar/);
+      await expect(dialog.getByRole('status')).toHaveText(stage === 'swarm' ? /fall into the tray/ : /launch rails/);
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(open).toBeFocused();
     }

@@ -346,50 +346,81 @@ test('the ground clips ride two sloping lanes, tip over the end and land in the 
   await expect(tray.locator('[data-finished-clip], .finished-clip')).toHaveCount(0);
 });
 
-// Measure the shared quarter-turn in screen coordinates. The lower coil
-// and the lead can belong to differently scaled parts of the drawing.
-async function expectJoined(svg: Locator, coil: string, feed: string, end = false) {
-  const join = await svg.evaluate((root, { coil, feed, end }) => {
-    const ring = root.querySelector<SVGPathElement>(coil + ' > path')!;
-    const path = root.querySelector<SVGPathElement>(feed + ' > path')!;
+// Compare the actual painted strand with the next turn in reel space.
+// The bottom turn must be missing from the stack. A second wire on top
+// of a complete ring would pass an endpoint-only check.
+async function expectThread(svg: Locator, selector: string, winding = false) {
+  const result = await svg.locator(selector).first().evaluate((group, winding) => {
+    const stack = group.closest('[data-coil]')!;
+    const lid = stack.parentNode!.querySelector('[data-reel-top]')!;
+    const ring = stack.querySelector<SVGPathElement>(':scope > path')!;
+    const wire = group.querySelectorAll<SVGPathElement>('path')[1];
+    const a = ring.getScreenCTM()!, b = wire.getScreenCTM()!;
     const scale = (m: DOMMatrix) => Math.hypot(m.a, m.b);
-    const a = ring.getScreenCTM()!, b = path.getScreenCTM()!;
-    const arc = ring.getTotalLength() / 2;
-    const distance = arc * scale(a) / scale(b);
-    const tangent = ring.getPointAtLength(arc).matrixTransform(a);
-    const strand = path.getPointAtLength(end ? path.getTotalLength() - distance : distance).matrixTransform(b);
+    const length = ring.getTotalLength() * scale(a) / (2 * scale(b));
+    const at = (d: number) => wire.getPointAtLength(winding ? wire.getTotalLength() - d : d)
+      .matrixTransform(b).matrixTransform(a.inverse());
+    const next = ring.getPointAtLength(ring.getTotalLength() / 2);
     return {
-      gap: Math.hypot(tangent.x - strand.x, tangent.y - strand.y),
-      inFront: !!(ring.compareDocumentPosition(path) & Node.DOCUMENT_POSITION_FOLLOWING),
+      offset: at(length).y - next.y,
+      center: at(length).x - next.x,
+      tangent: Math.abs(at(length + .25).y - at(length - .25).y),
+      width: parseFloat(getComputedStyle(wire).strokeWidth) * scale(b) / scale(a),
+      gauge: parseFloat(getComputedStyle(ring).strokeWidth),
+      shaded: !!(group.compareDocumentPosition(lid) & Node.DOCUMENT_POSITION_FOLLOWING),
+      sameFinish: getComputedStyle(wire).stroke === getComputedStyle(ring).stroke,
     };
-  }, { coil, feed, end });
-  expect(join.inFront).toBe(true);
-  expect(join.gap).toBeLessThan(.25);
+  }, winding);
+  const space = await svg.getAttribute('data-line') === 'orbit';
+  expect(result.offset).toBeCloseTo(space ? 2.9 : 1.8, 1);
+  expect(Math.abs(result.center)).toBeLessThan(.1);
+  expect(result.tangent).toBeLessThan(.06);
+  expect(result.width).toBeCloseTo(result.gauge, 2);
+  expect(result.shaded && result.sameFinish).toBe(true);
 }
 
-test('each wire wraps its bottom turn through winding, approach and touchdown', async ({ page }) => {
+test('the last winding runs through the guide and into the press before rethreading', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await start(page, 390, ground);
   const svg = page.locator('.wire-open .drone-line');
   await svg.scrollIntoViewIfNeeded();
-  const seated = '[data-docked] [data-coil]';
-  const carried = '[data-cargo="wire"] [data-coil]';
   const press = '[data-feed="press"]';
-  await expectJoined(svg, carried, press);
+  const incoming = svg.locator('[data-cargo="wire"]');
+  await expect(incoming.locator(press)).toHaveCount(0);
+  await expect(svg.locator(press)).toHaveAttribute('stroke-dashoffset', /^-/);
+  await change(page, { ticks: 96428 }); // Empty socket, just before touchdown.
+  await expect(svg.locator(press)).toHaveCount(0);
+  await expect(incoming).toHaveCount(1);
   await change(page, { ticks: 96488 });
-  await expectJoined(svg, seated, press);
+  await expect(svg.locator(press)).toHaveAttribute('stroke-dashoffset', /^0\./);
+  await change(page, { ticks: 96560 });
+  await expectThread(svg, press);
+  await expect(svg.locator(press)).not.toHaveAttribute('stroke-dashoffset');
   await change(page, { ticks: 96896 });
-  await expectJoined(svg, '[data-drawing-coil]', '[data-winding-feed]');
-  await expectJoined(svg, carried, '[data-winding-feed]', true);
-  await expectJoined(svg, seated, press);
-  await change(page, { spaceFlag: 1, ticks: 96466 });
-  await expect(svg).toHaveAttribute('data-line', 'orbit');
-  await expectJoined(svg, carried, '[data-feed="wind"]', true);
-  await expectJoined(svg, seated, press);
-  await change(page, { ticks: 96626 });
-  await expectJoined(svg, carried, press);
-  await change(page, { ticks: 96758 });
-  await expectJoined(svg, seated, press);
+  await expectThread(svg, '[data-winding-feed]', true);
+  await expectThread(svg, press);
+  const supply = svg.locator('[data-supply] path').last();
+  const attached = await supply.getAttribute('d');
+  const shear = svg.locator('[data-shear]');
+  await expect(shear).toHaveAttribute('transform', 'translate(16 0)');
+  const lead = svg.locator('[data-winding-feed] path').first();
+  const length = () => lead.evaluate((path: SVGPathElement) => path.getTotalLength());
+  await change(page, { ticks: 96974 }); // t = .955, cutter closes
+  await expect(shear).toHaveAttribute('transform', 'translate(7 0)');
+  await expect(supply).toHaveAttribute('d', attached!);
+  const full = await length();
+  await change(page, { ticks: 97016 }); // t = .99, half the span is wound up
+  await expect(shear).toHaveAttribute('transform', 'translate(16 0)');
+  await expect(supply).toHaveAttribute('d', attached!);
+  await expect.poll(length).toBeLessThan(full * .8);
+  expect(await length()).toBeGreaterThan(full * .5);
+  await change(page, { ticks: 97040 }); // t = .01, same coil in the next shift
+  await expect.poll(length).toBeLessThan(full * .48);
+  await expect(supply).toHaveAttribute('d', attached!);
+  expect(await length()).toBeGreaterThan(full * .2);
+  await change(page, { ticks: 97100 });
+  await expect(lead).toHaveCount(0);
+  await expect(supply).toHaveAttribute('d', attached!);
 });
 
 test('the yard keeps its descending lid under the replacement from the drone', async ({ page }) => {
@@ -403,11 +434,11 @@ test('the yard keeps its descending lid under the replacement from the drone', a
   const y = () => top.evaluate((node: SVGGElement) => node.transform.baseVal.getItem(0).matrix.f);
   const startY = await y();
   const startTurn = await rotor.getAttribute('transform');
-  const full = await dock.locator('[data-coil] path').count();
+  const full = await dock.locator('[data-coil] > *').count();
   await change(page, { ticks: 97020 });
   await expect(rotor).not.toHaveAttribute('transform', startTurn!);
   expect(await y()).toBeGreaterThan(startY);
-  expect(await dock.locator('[data-coil] path').count()).toBeLessThan(full);
+  expect(await dock.locator('[data-coil] > *').count()).toBeLessThan(full);
   await change(page, { ticks: 97520 });
   await expect(dock.locator('[data-coil]')).toHaveCount(0);
   await expect(top).toHaveAttribute('transform', 'translate(0 6)');
@@ -415,8 +446,38 @@ test('the yard keeps its descending lid under the replacement from the drone', a
   await expect(svg.locator('[data-carrying="true"]')).toHaveCount(1);
   await change(page, { ticks: 97668 });
   await expect(top).toHaveAttribute('transform', 'translate(0 -8)');
-  await expect(dock.locator('[data-coil] path')).toHaveCount(7);
+  await expect(dock.locator('[data-coil] > *')).toHaveCount(7);
   await expect(svg.locator('[data-carrying="true"]')).toHaveCount(0);
+});
+
+test('probes carry ore and reels across the deck and only the seated reel feeds the press', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await start(page, 390, { ticks: 96192 });
+  const svg = page.locator('.wire-open .drone-line');
+  await svg.scrollIntoViewIfNeeded();
+  await expect(svg.locator('[data-platform]')).toHaveCount(1);
+  const harvester = svg.locator('[data-craft="harvester"]');
+  const ore = svg.locator('[data-cargo="matter"]');
+  const pickup = await harvester.getAttribute('transform');
+  await expect(ore).toHaveAttribute('transform', `${pickup} scale(1)`);
+  await change(page, { ticks: 96320 });
+  await expect(harvester).toHaveAttribute('transform', 'translate(109 73)');
+  await expect(ore).toHaveAttribute('transform', 'translate(109 73) scale(1)');
+  expect(await harvester.getAttribute('transform')).not.toBe(pickup);
+  await change(page, { ticks: 96466 });
+  await expectThread(svg, '[data-feed="wind"]', true);
+  await expectThread(svg, '[data-feed="press"]');
+  await change(page, { ticks: 96650 });
+  const magnet = svg.locator('[data-craft="wire"]');
+  const cargo = svg.locator('[data-cargo="wire"]');
+  await expect(svg.locator('[data-feed]')).toHaveCount(0);
+  const flight = await magnet.getAttribute('transform');
+  await expect(cargo).toHaveAttribute('transform', flight!);
+  expect(await cargo.evaluate((node: SVGGElement) => node.transform.baseVal.getItem(0).matrix.f)).toBeLessThan(45);
+  await change(page, { ticks: 96810 });
+  await expect(cargo).toHaveCount(0);
+  await expect(magnet).not.toHaveAttribute('transform', flight!);
+  await expectThread(svg, '[data-docked] [data-feed="press"]');
 });
 
 test('the empty orbital lid stays on its spindle while an unused full reel goes to storage', async ({ page }) => {
@@ -438,13 +499,13 @@ test('the empty orbital lid stays on its spindle while an unused full reel goes 
   const diameter = await width();
   expect(diameter).toBeGreaterThan(10);
   await change(page, { ticks: 96608 });
-  await expect(core).toHaveAttribute('transform', 'translate(245 56)');
+  await expect(core).toHaveAttribute('transform', 'translate(249 78)');
   await expect(core.locator('[data-reel-top]')).toHaveAttribute('transform', 'translate(0 10)');
   await expect(core.locator('[data-coil]')).toHaveCount(0);
   expect(await width()).toBeCloseTo(diameter);
   await change(page, { factoryLevel: 0 });
   await expect(drawing).toHaveAttribute('data-press', 'absent');
-  await expect(core).toHaveAttribute('transform', 'translate(237 72.5)');
+  await expect(core).toHaveAttribute('transform', 'translate(249 101)');
   expect(await width()).toBeCloseTo(diameter);
   await change(page, { ticks: 96650 });
   await expect(core).toHaveCount(0);
@@ -459,7 +520,7 @@ test('exploration and mill activity scale independently without moving cargo on 
   const ships = svg.locator('[data-scout]');
   const ore = svg.locator('[data-cargo="matter"]');
   await expect(ships).toHaveCount(1);
-  await expect(ore).toHaveAttribute('transform', 'translate(115 56) scale(1)');
+  await expect(ore).toHaveAttribute('transform', 'translate(109 73) scale(1)');
   const old = await ships.first().getAttribute('transform');
   await change(page, { ticks: 96328 });
   await expect(ships.first()).not.toHaveAttribute('transform', old!);
@@ -517,9 +578,9 @@ test('each orbital close-up animates the selected work and respects reduced moti
   await expect(wheel).not.toHaveAttribute('transform', angle!);
   await select('Load');
   const reel = svg.locator('[data-cargo="wire"]');
-  await expect(reel).toHaveAttribute('transform', 'translate(196 56)');
+  await expect(reel).toHaveAttribute('transform', 'translate(189 89)');
   await change(page, { ticks: 96798 });
-  await expect(reel).not.toHaveAttribute('transform', 'translate(196 56)');
+  await expect(reel).not.toHaveAttribute('transform', 'translate(189 89)');
   await expect(svg.locator('[data-docked] [data-reel-top]')).toHaveAttribute('transform', 'translate(0 10)');
   await expect(svg.locator('[data-docked] [data-coil]')).toHaveCount(0);
   await select('Press');
@@ -556,15 +617,15 @@ test('a wire probe docks in orbit, then holds the handoff pose under reduced mot
   await change(page, { ticks: 96824 });
   await expect(view.locator('[data-docked]')).toHaveCount(1);
   await expect(view.locator('[data-docked] [data-reel-top]')).toHaveAttribute('transform', 'translate(0 -12)');
-  await expect(view.locator('[data-docked] [data-coil] path')).toHaveCount(7);
+  await expect(view.locator('[data-docked] [data-coil] > *')).toHaveCount(7);
   await expect(view.locator('[data-cargo="wire"]')).toHaveCount(0);
   await expect(view.locator('[data-punch]')).toHaveAttribute('transform', 'translate(0 18)');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const ore = view.locator('[data-cargo="matter"]');
-  await expect(ore).toHaveAttribute('transform', 'translate(115 56) scale(1)');
+  await expect(ore).toHaveAttribute('transform', 'translate(109 73) scale(1)');
   await change(page, { ticks: 97000, harvesterRate: 4 });
   await expect(page.locator('.wire-mill dd')).toHaveText(['400', '400', '40%']);
-  await expect(ore).toHaveAttribute('transform', 'translate(115 56) scale(1)');
+  await expect(ore).toHaveAttribute('transform', 'translate(109 73) scale(1)');
 });
 
 test('the orbital line has its own production steps and uses reserves without an active harvester', async ({ page }) => {
@@ -576,7 +637,7 @@ test('the orbital line has its own production steps and uses reserves without an
   const figure = dialog.getByRole('img');
   for (const [step, description] of [
     ['Pass', /wire probes/], ['Wind', /central die/], ['Load', /factory port/],
-    ['Press', /outer collar/], ['Live', /orbital factory/],
+    ['Press', /launch rails/], ['Live', /orbital factory/],
   ] as const) {
     await dialog.getByRole('button', { name: step, exact: true }).click();
     await expect(figure).toHaveAccessibleName(description);

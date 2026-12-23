@@ -73,22 +73,34 @@ export function deliver(row: Row, t: number, working: boolean, pressing: boolean
   const carrying = working && t < .53;
   const winding = working && t >= .645;
   const lift = winding ? 1 - ease(t, .645, .78) : 0;
-  const fill = winding ? ease(t, engage, .98) : 0;
+  const fill = winding ? ease(t, .82, .955) : 0;
+  // The tail finishes winding across the shift boundary. The magnet
+  // holds both flanges on the spindle until the last wrap is complete.
+  const spoolTime = t < .055 ? t + 1 : t;
+  const threading = working && spoolTime > .78 && spoolTime < (row.rear ? 1.025 : 1.05);
+  const extend = ease(spoolTime, .78, .82);
+  const cut = working ? ease(spoolTime, .93, .955) - ease(spoolTime, .965, .99) : 0;
+  const takeUp = ease(spoolTime, .955, 1.025);
+  const close = ease(spoolTime, 1.025, 1.05);
+  const draw = winding ? 90 * extend + 270 * fill : 0;
+  const turn = working && (winding || spoolTime >= 1)
+    ? 20 + 540 * (carrying ? 1 : fill) + 144 * takeUp + 36 * close : 20;
   const reel = carrying ? magnet : winding ? source : null;
   const eject = carrying && !pressing ? ease(t, .32, .43) : 0;
-  const draining = 1 - ease((t + .47) % 1, .025, .79);
-  // Hold the empty top plate at the spindle until the next magnet
-  // touches down. Reserve reels rise through the socket when unserved.
-  const reserve = !working && t >= .32 && t < .53;
-  const stock = pressing ? (reserve ? ease(t, .39, .53) : draining) : 1;
+  // Only a seated reel feeds the guide. Pull its last turn into the
+  // rollers, let the incoming reel settle, then thread the same groove.
+  const age = (t + .47) % 1;
+  const draining = Math.min(1, Math.max(0, (.87 - age) / .805));
+  const reserve = !working && t >= .4 && t < .53;
+  const stock = pressing ? (reserve ? ease(t, .41, .53) : draining) : 1;
   const seated = pressing || ((stored || (working && !carrying)) && eject < 1);
   const core = { x: dock.x, y: dock.y + 42 * eject };
-  // Thread the next reel before the handoff. With an idle press the
-  // full reel goes down into storage and the strand stays disconnected.
-  const incoming = carrying && t >= .32;
-  const lead = pressing && carrying && !incoming ? ease(t, .25, .32) : 0;
-  const feed = pressing ? (incoming ? magnet : dock) : null;
-  return { magnet, reel, dock, core, seated, stock, feed, lead, incoming, carrying, lift, fill: carrying ? 1 : fill };
+  const offset = .8 * (1 - ease(age, 0, .065)) - ease(age, .82, .94);
+  const feedOffset = pressing && offset > -1 ? offset : null;
+  return {
+    magnet, reel, dock, core, seated, stock, feedOffset, carrying, lift,
+    fill: carrying ? 1 : fill, threading, extend, cut, takeUp, close, turn, draw,
+  };
 }
 
 export function rowState(row: Row, time: number, route: Route) {

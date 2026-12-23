@@ -4,7 +4,7 @@ import { Block, Drum, leftFace, lid, rightFace } from '../workshop/Hardware';
 import { MegaClipper, MegaTools } from '../workshop/MegaClipper';
 import { at, Reel } from './Cargo';
 import { Carrier } from './Craft';
-import { contactHeight, unwind, yardRig } from './reel';
+import { payOut, span, tangent, yardRig } from './reel';
 import { Stripes } from './YardFloor';
 import { SCALE, type Row, type RowState } from './yard';
 
@@ -54,45 +54,45 @@ const Tray = memo(function Tray({ rear }: { rear: boolean }) {
   </g>;
 });
 
+const feedScale = 3.5;
+const outlet = { x: 196, y: 195 + feedScale * yardRig.bottom, r: feedScale * yardRig.full };
+// Leave the idler on the exact line through the MegaClipper's pinch
+// rolls (310, 212.38). Only the parts touching steel can curve.
+const guide = { x: 269, y: 212.38 - 41 * .46 + Math.SQRT2 * 11 * .46, r: -11 };
+const run = tangent(outlet, guide);
+const throat = payOut(outlet, run.from) + span(run.to)
+  + `A11 5.06 0 0 1 ${guide.x + 11 * Math.SQRT1_2} ${guide.y - 5.06 * Math.SQRT1_2}`
+  + 'L349 230.32';
+
+// The back wrap is hidden by the axle, like a real guide roller.
+const Guide = memo(function Guide() {
+  return <g transform={at(guide)}>
+    <Drum x={0} y={36} r={16} h={7} top={metal} side={shade} />
+    <Drum x={0} y={-14} r={11} h={50} />
+    <path d="M-7 -10v47M-3 -9v49M5 -9v48" stroke={edge} strokeWidth="1.7" />
+    <path d="M-11 -5a11 5.06 0 0 0 22 0V5a11 5.06 0 0 1-22 0Z" fill="var(--cut)" />
+    <ellipse cy="-14" rx="6.5" ry="3" fill={metal} />
+    <ellipse cy="-14" rx="2.5" ry="1.2" fill="var(--cut)" />
+  </g>;
+});
+
 function Dock({ row, state }: { row: Row; state: RowState }) {
   const mask = useId();
-  const { core, stock, seated } = state.wire;
+  const { core, stock, seated, feedOffset } = state.wire;
   const y = (core.y - row.plant.y) / SCALE;
   return <>
     {seated && <g>
       <clipPath id={mask}>
         <path d="M150 80H242V230Q196 268 150 230Z" />
       </clipPath>
-      <g clipPath={`url(#${mask})`}>
-        <g data-docked="" transform={`translate(196 ${y}) scale(3.5)`}>
-          <Reel seated fill={stock} />
+      <g clipPath={state.pressing ? undefined : `url(#${mask})`}>
+        <g data-docked="" transform={`translate(196 ${y}) scale(${feedScale})`}>
+          <Reel seated fill={stock} thread={feedOffset === null ? undefined
+            : { stage: 'press', d: throat, x: 196, y, scale: feedScale, offset: feedOffset }} />
         </g>
       </g>
     </g>}
-    {state.factory && <Drum x={268} y={205} r={12} h={12} />}
-  </>;
-}
-
-function Supply({ row, state }: { row: Row; state: RowState }) {
-  const { feed, magnet, lead, incoming, stock } = state.wire;
-  // Project the same lower winding into the press coordinates, even
-  // while its center is moving. Wrap the guide before entering the jaws.
-  function strand(x: number, y: number) {
-    const start = (x - row.plant.x) / SCALE;
-    const bottom = (y - row.plant.y) / SCALE + 3.5 * contactHeight(yardRig, 1);
-    const loop = unwind(start, bottom, 3.5 * yardRig.full);
-    return `${loop}C${start + 28} ${bottom} 244 206 259 213.65A12 5.52 0 0 0 277 213.65`
-      + 'C289 207.39 294 205.02 310 212.38L349 230.32';
-  }
-  const thread = feed && (incoming || stock > 0) && strand(feed.x, feed.y);
-  return <>
-    {lead > 0 && <path d={strand(magnet.x, magnet.y)} stroke={edge} strokeWidth="4.5"
-      pathLength="1" strokeDasharray={`${lead} 1`} />}
-    {thread && <g data-feed="press">
-      <path d={thread} strokeWidth="8.5" />
-      <path d={thread} stroke={edge} strokeWidth="4.5" />
-      <path d={thread} stroke="white" strokeWidth="1.26" opacity=".72" transform="translate(0 -1)" />
-    </g>}
+    {state.factory && <Guide />}
   </>;
 }
 
@@ -107,9 +107,8 @@ export function Station({ row, state }: { row: Row; state: RowState }) {
       <Bed built={state.factory} />
       <Dock row={row} state={state} />
     </g>
-    <Carrier state={state} />
+    <Carrier row={row} state={state} />
     <g transform={frame}>
-      <Supply row={row} state={state} />
       {state.factory && <g data-punch="" data-cargo={state.pressing ? 'clip' : undefined}>
         <MegaTools stage={0} drive={0} angle={belt.shaft} supplied={state.pressing} />
         <Conveyor belt={belt} clips={state.pressing ? 6 : 0} twin />

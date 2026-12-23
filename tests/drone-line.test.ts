@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { contactHeight, orbitalRig, topPose } from '../src/components/wire/reel';
-import { activity, BIN, CYCLE, HANDOFF, SPACE_PORT, TICKS_PER_UNIT, transfer, type Route } from '../src/components/wire/transfer';
+import { orbitalRig, socket, tangent, topPose } from '../src/components/wire/reel';
+import {
+  activity, BIN, CYCLE, DIE, HANDOFF, ROCK, SPACE_PORT, SPOOL, TICKS_PER_UNIT, transfer, type Route,
+} from '../src/components/wire/transfer';
 
 const running: Route = {
   harvester: 'working', winder: 'working', factory: 'working',
@@ -17,10 +19,10 @@ describe('orbital handoffs', () => {
 
   it('brings a single piece of matter from the asteroid to the drawing rollers', () => {
     const pickup = transfer(45, running);
-    expect(pickup.ore).toEqual({ x: 45, y: SPACE_PORT.y });
+    expect(pickup.ore).toEqual(ROCK);
     for (const t of [151, HANDOFF, 174]) {
       const f = transfer(t, running);
-      expect(f.ore).toEqual({ x: 115, y: 56 });
+      expect(f.ore).toEqual(BIN);
       expect(f.size).toBe(1);
     }
   });
@@ -31,7 +33,7 @@ describe('orbital handoffs', () => {
     const done = transfer(281, running);
     expect(start.wind).toBe(0);
     expect(start.size).toBe(1);
-    expect(drawing.ore.y).toBe(SPACE_PORT.y);
+    expect(drawing.ore.y).toBe(61);
     expect(drawing.ore.x).toBeGreaterThan(start.ore.x);
     expect(drawing.ore.x).toBeLessThan(done.ore.x);
     expect(drawing.size).toBeGreaterThan(0);
@@ -42,94 +44,91 @@ describe('orbital handoffs', () => {
     expect(done.wind).toBe(1);
   });
 
-  it('connects the incoming wire to the press and releases the reel at the cradle', () => {
-    for (const t of [285, 327, 343, 364.99]) {
+  it('winds the free end onto the reel before lifting and travels with the magnet', () => {
+    expect(transfer(255, running)).toMatchObject({ wind: 1, takeUp: 0, close: 0, load: SPOOL });
+    expect(transfer(264, running).takeUp).toBeCloseTo(.5);
+    expect(transfer(273, running)).toMatchObject({ takeUp: 1, close: 0, load: SPOOL });
+    expect(transfer(276.5, running).close).toBeCloseTo(.5);
+    expect(transfer(280, running)).toMatchObject({ close: 1, load: SPOOL });
+    for (let t = 280; t < 365; t++) {
       const f = transfer(t, running);
-      expect(f.carrying).toBe(true);
-      expect(f.feed.x).toBe(f.load.x);
-      expect(f.feed.y).toBeCloseTo(f.load.y + 10 + 14.5 * .46);
-      expect(f.docked).toBe(true);
+      expect(f.load).toEqual(f.magnet);
+      expect(f.carrying && f.docked).toBe(true);
       expect(f.eject).toBe(0);
-      expect(f.fill).toBe(0);
+      if (t >= 285) expect(f.fill).toBe(0);
+      if (t <= 293) expect(f.load.x).toBe(SPOOL.x);
+      if (t >= 340) {
+        expect(f.load.x).toBe(SPACE_PORT.x);
+        expect(transfer(t + 1, running).load.y).toBeGreaterThan(f.load.y);
+      }
     }
-    const lead = transfer(277, running).lead;
-    expect(lead).toBeGreaterThan(0);
-    expect(lead).toBeLessThan(1);
-    const release = transfer(365, running);
-    expect(release.carrying).toBe(false);
-    expect(release.docked).toBe(true);
-    expect(release.load).toEqual(SPACE_PORT);
-    const clear = transfer(380, running);
-    expect(clear.docked && !clear.carrying).toBe(true);
-    expect(release.feed.x).toBe(SPACE_PORT.x);
-    expect(release.feed.y).toBeCloseTo(SPACE_PORT.y + 10 + 14.5 * .46);
+    expect(transfer(340, running).load.y).toBe(SPACE_PORT.y - 47);
+    expect(transfer(364.99, running).load.y).toBeCloseTo(SPACE_PORT.y, 4);
+    expect(transfer(365, running)).toMatchObject({ carrying: false, docked: true, load: SPACE_PORT, fill: 1 });
   });
 
-  it('lowers the spinning top flush and seats the incoming reel on it at every scale', () => {
+  it('draws the last turn into the press and only threads a replacement once seated', () => {
+    expect(transfer(263, running).feedOffset).toBeCloseTo(0);
+    expect(transfer(290.5, running).feedOffset).toBeCloseTo(-.5);
+    for (let t = 318; t < 365; t++) expect(transfer(t, running).feedOffset).toBeNull();
+    expect(transfer(365, running).feedOffset).toBe(.75);
+    expect(transfer(380.5, running).feedOffset).toBeCloseTo(.375);
+    expect(transfer(396, running).feedOffset).toBe(0);
+    expect(transfer(400, { ...running, factory: 'idle' }).feedOffset).toBeNull();
+  });
+
+  it('lowers the spinning lid flush and keeps the bottom strand tangent at every batch size', () => {
+    const full = transfer(45, running), partial = transfer(165, running), flat = transfer(285, running);
+    expect(partial.fill).toBeCloseTo(.5);
+    const cap = (fill: number) => topPose(orbitalRig, fill);
+    expect(cap(full.fill).y).toBeLessThan(cap(partial.fill).y);
+    expect(cap(partial.fill).y).toBeLessThan(cap(flat.fill).y);
+    expect(cap(flat.fill)).toEqual({ y: orbitalRig.base, turn: orbitalRig.index + 720 });
     for (const scale of [.86, .96, 1.06]) {
-      const full = transfer(45, running, scale);
-      const partial = transfer(165, running, scale);
-      const flat = transfer(285, running, scale);
-      expect(partial.fill).toBeCloseTo(.5);
-      const cap = (fill: number) => topPose(orbitalRig, fill);
-      expect(cap(full.fill).y).toBeLessThan(cap(partial.fill).y);
-      expect(cap(partial.fill).y).toBeLessThan(cap(flat.fill).y);
-      expect(cap(flat.fill)).toEqual({ y: orbitalRig.base, turn: orbitalRig.index + 720 });
-      const contact = contactHeight(orbitalRig, 1, scale);
-      expect(partial.feed.y - SPACE_PORT.y).toBeCloseTo(contact);
-      let previous = transfer(340, running, scale).load.y;
-      expect(previous).toBeLessThan(SPACE_PORT.y);
-      for (let t = 341; t <= 365; t++) {
-        const f = transfer(t, running, scale);
-        expect(f.load.x).toBe(SPACE_PORT.x);
-        expect(f.load.y).toBeGreaterThan(previous);
-        expect(f.feed.y - f.load.y).toBeCloseTo(contact);
-        previous = f.load.y;
-      }
-      expect(previous).toBe(SPACE_PORT.y);
+      const y = SPACE_PORT.y + socket * (1 - scale) + orbitalRig.bottom * scale;
+      const r = orbitalRig.full * scale;
+      const inlet = { x: 297, y: 60, r: 0 };
+      const { from, to } = tangent({ x: SPACE_PORT.x, y, r }, inlet);
+      const dx = from.x - SPACE_PORT.x, dy = (from.y - y) / .46;
+      expect(Math.hypot(dx, dy)).toBeCloseTo(r);
+      expect(dx * (to.x - from.x) + dy * (to.y - from.y) / .46).toBeCloseTo(0);
+      expect(to).toEqual({ x: inlet.x, y: inlet.y });
     }
-    const reserve = { ...running, winder: 'absent' as const, wire: true };
+    const reserve: Route = { ...running, winder: 'absent', wire: true };
     expect(transfer(302, reserve).fill).toBe(0);
     expect(transfer(345, reserve).fill).toBeGreaterThan(0);
     expect(transfer(365, reserve).fill).toBe(1);
   });
 
-  it('stamps after delivery and clears the die before releasing each clip', () => {
+  it('stamps after delivery and accelerates the batch along the launch rails', () => {
     const stamp = transfer(411, running);
     expect(stamp.press).toBe(1);
     expect(stamp.clip).toBeNull();
-    expect(transfer(421, running).clip).toEqual({ x: 289, y: 56, angle: 0 });
-    expect(transfer(440, running).clip).toEqual({ x: 289, y: 56, angle: 0 });
-    expect(transfer(100, running).clip).toEqual({ x: 334, y: 56, angle: 0 });
-    expect(transfer(220, running).clip!.x).toBeGreaterThan(334);
-    // The trailing edge is off the artboard before recycling the batch.
-    expect(transfer(264.99, running).clip!.x - 20).toBeGreaterThan(386);
+    expect(transfer(421, running).clip).toEqual(DIE);
+    expect(transfer(440, running).clip).toEqual(DIE);
+    const step = (t: number) => transfer(t + 1, running).clip!.x - transfer(t, running).clip!.x;
+    expect(step(50)).toBeGreaterThan(step(441));
+    expect(step(100)).toBeGreaterThan(step(50));
+    expect(step(220)).toBeCloseTo(step(180));
+    // Even the third clip has cleared the edge before the batch recycles.
+    expect(transfer(264.99, running).clip!.x - 34 - 20).toBeGreaterThan(433);
     expect(transfer(265, running).clip).toBeNull();
     expect(transfer(CYCLE, running)).toEqual(transfer(0, running));
   });
 
-  it('keeps ore and clips on the rail while the reel clears the receiving plate', () => {
+  it('keeps cargo attached and the two flight paths clear through a complete orbit', () => {
     expect(CYCLE * TICKS_PER_UNIT).toBe(960);
-    const space = running;
-    expect(transfer(HANDOFF, space).ore).toEqual({ x: 115, y: SPACE_PORT.y });
+    expect(transfer(117.5, running).ore.y).toBe(BIN.y - 43);
     for (let t = 0; t < CYCLE; t++) {
-      const f = transfer(t, space);
-      if (f.size > 0) expect(f.ore.y).toBe(SPACE_PORT.y);
-      if (f.carrying) {
-        expect(f.load.y).toBeLessThanOrEqual(SPACE_PORT.y);
-        expect(f.load.y).toBeGreaterThanOrEqual(SPACE_PORT.y - 12);
+      const f = transfer(t, running);
+      expect(f.magnet.x - f.collector.x).toBeGreaterThanOrEqual(80);
+      if (t >= 45 && t <= 148) {
+        expect(f.ore).toEqual(f.collector);
+        expect(f.grapple).toBe(1);
       }
       if (t >= 112 && t < 365) expect(f.carrying).toBe(true);
-      if (f.clip) expect(f.clip).toMatchObject({ y: SPACE_PORT.y, angle: 0 });
+      if (f.clip) expect(f.clip.y).toBeCloseTo(DIE.y + .46 * (f.clip.x - DIE.x));
     }
-    expect(transfer(364.99, space).load.x).toBeCloseTo(SPACE_PORT.x, 4);
-    const docked = transfer(365, space);
-    expect(docked.load).toEqual(SPACE_PORT);
-    expect(docked.carrying).toBe(false);
-    expect(docked.docked).toBe(true);
-    expect(transfer(220, space).clip!.x).toBeGreaterThan(transfer(100, space).clip!.x);
-    expect(transfer(HANDOFF, { ...space, harvester: 'idle', matter: true }).ore).toEqual(BIN);
-    expect(transfer(203, { ...space, winder: 'absent' }).ore).toEqual(BIN);
   });
 
   it('stores excess matter and can resume independently from either reserve', () => {

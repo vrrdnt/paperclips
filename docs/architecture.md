@@ -94,32 +94,40 @@ factory is idle. The grid and the mill both account for a battery running
 out partway through the interval. Only changed rates update the readings.
 
 The factory yard in `components/wire/yard.ts` shows the first two whole
-machines of each type. Its near and far rows work six seconds apart on
-a twelve-second cycle. Harvesters drop ore into two furnaces. Each
-furnace sends a molten charge down a conduit to the shared drawing drum.
-The wire drones wind reels at its two outlets and seat them on the
-factory spindles. Each press reuses the workshop's twin tooling, belt
-and falling clips. Clips disappear inside the receiving chutes. The two
-rows are a sample of the fleet. Adding more machines changes the measured rates.
+machines of each type. The rows work six seconds apart on a twelve-second
+cycle. Harvesters drop ore into furnaces. Each furnace sends a molten
+charge to the shared drawing drum. The drum stays threaded to a fixed
+guide while a cutter releases the free span. The small reel finishes
+winding that tail before a drone lifts it. The presses use the workshop's
+twin tooling, belts and falling clips. Clips leave through receiving chutes.
+The rows sample the fleet. Adding machines changes the measured rates.
 
-In space `components/wire/transfer.ts` follows a batch of ore through the
-rollers, onto a reel and into an orbital press. The base cycle takes 9.6
-seconds at two simulation ticks per animation unit. `orbitFlow.ts` groups
-whole machines into batches. Active stations share a cycle so their
-handoffs stay aligned. The clock responds to projected throughput and
-machine counts, with a 3.25× cap. Each change starts from the current
-position. Close-ups follow the speed of the selected stage.
-Exploration has a separate clock. At most twelve distant probes represent
-the fleet, using its whole count and effective Speed and Exploration.
+In space `components/wire/transfer.ts` moves the harvester and wire probes
+above a factory platform. The harvester carries ore from the asteroid to
+the intake. Rollers draw the metal into wire. A second probe lifts a full
+reel, flies it to the press and lowers it onto the spindle. Finished clips
+accelerate along the launch rails and coast off the deck. The cargo and
+coupler share a position during each flight. Every view includes the
+return trip.
+
+The base orbit cycle takes 9.6 seconds at two simulation ticks per animation
+unit. `orbitFlow.ts` groups whole machines into batches. Active stations
+share a cycle so handoffs stay aligned. The clock responds to projected
+throughput and machine counts, with a 3.25× cap. Each speed change starts
+from the current position. Close-ups follow the selected stage.
+Exploration has a separate clock. Up to twelve distant probes represent
+the fleet using its whole count and effective Speed and Exploration.
 They stop when exploration stops, even if the mill still has stock.
 
-Both lines use the reel geometry in `components/wire/reel.ts`. The
-press draws wire from the bottom turn as the rotating top descends.
-The last quarter-turn and the free strand share one path, painted over
-the carrier as it moves. The hub retracts flush to form the next seat. The incoming reel lowers
-onto that plate. Only unused full reels move into storage. Each stage
-runs only with a whole machine and positive projected output. A press
-can also reload from reserves when its winder stops. The readings below the drawing
+Both lines use `components/wire/reel.ts` to compute tangents on the
+projected deck. The bottom turn and the straight run to the next guide
+are one path under the flange. The press takes the last length of wire
+as the lid spins down and the hub retracts. The new reel lands on that
+plate before feeding the rollers. Unused full reels move into storage.
+Each stage needs a whole machine and positive projected output. A press
+can also reload from reserves when its winder stops.
+
+The readings below the drawing
 use the actual rates. Reserve changes use harvesting minus winding and
 winding minus clip output, all in units per second. The inspection
 distinguishes projected factory output from the main counter's last measured

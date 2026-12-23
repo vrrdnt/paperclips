@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { clipPath } from '../workshop/clipGeometry';
 import { Drum } from '../workshop/Hardware';
-import { orbitalRig, socket, topPose, windingRadius, yardRig } from './reel';
+import { coilTurns, orbitalRig, socket, topPose, windingRadius, yardRig, type Thread } from './reel';
 import type { Point } from './transfer';
 
 export const at = (p: Point) => `translate(${p.x} ${p.y})`;
@@ -31,35 +31,60 @@ const Plate = memo(function Plate({ orbit, turn, hub }: { orbit: boolean; turn: 
   </>;
 });
 
+// As on the AutoClipper, one path winds around the spool and continues
+// into the throat. Draw it under the flange, in place of the bottom ring.
+// Invert the reel's placement to keep the far end fixed to the machine.
+function BottomTurn({ thread, gauge, finish, orbit }: {
+  thread: Thread; gauge: number; finish: string; orbit: boolean;
+}) {
+  const { d, stage, x, y, scale, offset = 0 } = thread;
+  const width = gauge * scale;
+  const winding = stage === 'wind' && !orbit;
+  return <g data-feed={winding ? undefined : stage} data-winding-feed={winding ? '' : undefined}
+    transform={`scale(${1 / scale}) translate(${-x} ${-y})`}
+    strokeDasharray={offset ? '1 1' : undefined} strokeDashoffset={offset || undefined}>
+    <path d={d} pathLength="1" stroke="var(--cut)" strokeWidth={width * 1.78} />
+    <path d={d} pathLength="1" stroke={finish} strokeWidth={width} />
+    <path d={d} pathLength="1" stroke="white" strokeWidth={width * .28} opacity=".55"
+      transform={`translate(0 ${-width * .22})`} />
+  </g>;
+}
+
 interface ReelProps {
   fill: number;
   turn?: number;
   orbit?: boolean;
   seated?: boolean;
   scale?: number;
+  thread?: Thread;
 }
 
 // A carrier winds outward on a fixed spindle. At the press the same
 // full reel pays out vertically. Its rotating lid settles flush and
 // stays visible as the next reel's base, with the marks lined up.
-export const Reel = memo(function Reel({ fill, turn, orbit = false, seated = false, scale = 1 }: ReelProps) {
+export const Reel = memo(function Reel({ fill, turn, orbit = false, seated = false, scale = 1, thread }: ReelProps) {
   const rig = orbit ? orbitalRig : yardRig;
   const r = windingRadius(rig, seated ? 1 : fill);
   const cap = topPose(rig, seated ? fill : 1);
   const start = Math.min(rig.base, cap.y + rig.lip / 2);
-  const turns = seated ? 7 * fill : 14 * fill;
+  const turns = coilTurns(fill, seated);
+  const first = thread && !thread.behind ? 1 : 0;
+  const finish = orbit ? 'var(--strand)' : 'var(--edge)';
   return <g strokeWidth={orbit ? 1.2 : 1.15}
     transform={scale === 1 ? undefined : `translate(0 ${socket}) scale(${scale}) translate(0 ${-socket})`}>
     <g data-reel-base="" transform={`translate(0 ${rig.base})`}>
-      {seated ? <Plate orbit={orbit} turn={rig.index} hub={0} />
-        : <Drum x={0} y={0} r={rig.rim} h={rig.lip} side="var(--shade)" />}
+      {seated && fill === 0 ? <Plate orbit={orbit} turn={rig.index} hub={0} />
+        : <Drum x={0} y={0} r={rig.rim} h={rig.lip} side="var(--shade)" top="var(--metal)" />}
     </g>
     {start < rig.base && <Drum x={0} y={start} r={r} h={rig.base - start}
       side={fill ? 'var(--cut)' : 'var(--metal)'} />}
-    {fill > 0 && <g data-coil="" stroke={orbit ? 'var(--strand)' : 'var(--edge)'} strokeWidth={orbit ? 1.45 : .95}>
-      {Array.from({ length: Math.min(7, Math.ceil(turns)) }, (_, i) =>
-        <path key={i} opacity={Math.min(1, turns - i)}
-          d={`M${-r} ${rig.bottom - rig.pitch * i}a${r} ${r * .46} 0 0 0 ${2 * r} 0`} />)}
+    {(turns > 0 || thread) && <g data-coil={turns ? '' : undefined} stroke={finish} strokeWidth={rig.gauge}>
+      {thread && <BottomTurn thread={thread} gauge={rig.gauge} finish={finish} orbit={orbit} />}
+      {Array.from({ length: Math.max(0, Math.ceil(turns) - first) }, (_, index) => {
+        const i = first + index;
+        return <path key={i} opacity={Math.min(1, turns - i)}
+          d={`M${-r} ${rig.bottom - rig.pitch * i}a${r} ${r * .46} 0 0 0 ${2 * r} 0`} />;
+      })}
     </g>}
     <g data-reel-top="" transform={`translate(0 ${cap.y})`}>
       <Plate orbit={orbit} turn={turn ?? cap.turn} hub={Math.min(3, rig.base - cap.y)} />

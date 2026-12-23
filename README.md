@@ -77,19 +77,24 @@ in a preview.
 
 Tap the [drawing in Wire Production](tests/browser/wire-mill.spec.ts-snapshots/drone-line-win32.png) to follow one batch.
 **Live** shows each stage that can run right now. Pick a close-up to
-see a particular step while the game keeps running. The drones hold
-position while their arms and hoist move. In space, follow the
-[orbital line](tests/browser/wire-mill.spec.ts-snapshots/orbital-line-win32.png)
-from the asteroid through the wire ring to the orbital factory.
+see a particular step while the game keeps running. In the yard,
+harvesters drop ore into furnaces. The drawing drum feeds wire through
+a guide. When the cutter closes, the loaded reel winds in the last
+length of wire before a drone lifts it to the press.
+
+On the [orbital platform](tests/browser/wire-mill.spec.ts-snapshots/orbital-line-win32.png),
+one probe ferries ore from an asteroid and another delivers reels to the
+factory. Finished clips leave on launch rails. Larger fleets move bigger
+batches. The machines speed up as production rises. The distant probes
+show exploration activity.
 
 | Pass | Wind |
 | --- | --- |
-| ![The harvester and wire drone grip opposite sides of a piece of matter](tests/browser/wire-mill.spec.ts-snapshots/drone-pass-win32.png) | ![A wire drone feeds the matter between two rollers and winds the strand onto a reel](tests/browser/wire-mill.spec.ts-snapshots/drone-wind-win32.png) |
+| ![A harvester lowers ore into a furnace](tests/browser/wire-mill.spec.ts-snapshots/drone-pass-win32.png) | ![A fresh reel winds wire from the shared drawing drum](tests/browser/wire-mill.spec.ts-snapshots/drone-wind-win32.png) |
 | **Load** | **Press** |
-| ![The drone lowers the threaded reel into the factory cradle](tests/browser/wire-mill.spec.ts-snapshots/drone-load-win32.png) | ![A freshly formed clip rolls out from under the die](tests/browser/wire-mill.spec.ts-snapshots/drone-press-win32.png) |
+| ![A drone carries a full reel to the press](tests/browser/wire-mill.spec.ts-snapshots/drone-load-win32.png) | ![Two rows of clips ride the conveyor to the chute](tests/browser/wire-mill.spec.ts-snapshots/drone-press-win32.png) |
 
-The tray holds spare matter. The small rack holds spare wire. Set the swarm
-all the way to **Think** and both drones stop. A powered factory can still
+Set the swarm all the way to **Think** and the drones stop. A powered factory can still
 make clips until the spare wire runs out. The numbers in the close-up show
 how fast each reserve is filling or draining at the current settings.
 
