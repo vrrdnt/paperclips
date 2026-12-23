@@ -1,14 +1,10 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Search, X } from 'lucide-react';
-import { tr, translate } from '../i18n';
+import { searchText, tr, translate } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { CHANGELOG, previewChanges, releaseSource } from '../changelog';
 import { Btn } from './ui/Btn';
-import { Dialog } from './ui/Dialog';
-
-function searchText(text: string, locale: string) {
-  return text.normalize('NFKC').toLocaleLowerCase(locale);
-}
+import { Dialog, DialogSearch } from './ui/Dialog';
 
 // The game header publishes new counts ten times a second. Only a search or
 // language change should rebuild the release list while the player reads it.
@@ -46,13 +42,8 @@ export const ChangelogModal = memo(function ChangelogModal({ onClose }: { onClos
     </div>
     <div className="changelog-search">
       <Search size={16} aria-hidden="true" />
-      <input type="search" aria-label={tr('changelogModal.search')} placeholder={tr('changelogModal.placeholder')}
-        value={filter} onChange={event => setFilter(event.target.value)} autoComplete="off"
-        onKeyDown={event => {
-          if (event.key !== 'Escape' || !filter || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          setFilter('');
-        }} />
+      <DialogSearch label={tr('changelogModal.search')} placeholder={tr('changelogModal.placeholder')}
+        value={filter} onChange={setFilter} />
     </div>
     <div className="changelog-list" ref={list} tabIndex={0} role="region" aria-label={tr('changelogModal.versionHistory')}>
       <div role="status">{filter.trim() && (count

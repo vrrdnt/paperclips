@@ -1,6 +1,6 @@
 import { memo, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Compass, Filter, Gem, MapPinned, X } from 'lucide-react';
-import { tr, translate } from '../../i18n';
+import { searchText, tr, translate } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { game } from '../../game/runtime';
 import { activateArtifact, deactivateArtifact } from '../../game/actions';
@@ -10,7 +10,7 @@ import {
 import type { DisplaySnapshot } from '../../store/useGameStore';
 import { ArtifactGlyph } from '../ui/ArtifactGlyph';
 import { Btn } from '../ui/Btn';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogSearch } from '../ui/Dialog';
 import { ArtifactMap } from './ArtifactMap';
 
 type Props = Pick<DisplaySnapshot, 'prestigeU' | 'prestigeS' | 'completedMapCells' |
@@ -21,7 +21,7 @@ type Props = Pick<DisplaySnapshot, 'prestigeU' | 'prestigeS' | 'completedMapCell
 // Only changes to the inventory and location affect this dialog. The display
 // store preserves the identities of these lists across ordinary game ticks.
 export const ArtifactsDropdown = memo(function ArtifactsDropdown(props: Props) {
-  useLocale();
+  const locale = useLocale();
   const [view, setView] = useState<'list' | 'map'>('list');
   const [filter, setFilter] = useState('');
   const [activeOnly, setActiveOnly] = useState(false);
@@ -35,10 +35,10 @@ export const ArtifactsDropdown = memo(function ArtifactsDropdown(props: Props) {
   const spent = new Set([...props.usedArtifactTriggers, ...props.usedRunArtifactTriggers]);
   const available = ARTIFACTS.filter(item => canUseArtifact(props, item.id));
   const searchable = available.length > 8;
-  const query = filter.trim().toLocaleLowerCase();
+  const query = searchText(filter, locale).trim();
   const filtered = !searchable ? available : available.filter(item => {
     if (activeOnly && !active.has(item.id)) return false;
-    return !query || `${translate(item.name)} ${translate(item.effect)}`.toLocaleLowerCase().includes(query);
+    return !query || searchText(`${translate(item.name)} ${translate(item.effect)}`, locale).includes(query);
   });
 
   function navigateTabs(event: KeyboardEvent) {
@@ -95,8 +95,8 @@ export const ArtifactsDropdown = memo(function ArtifactsDropdown(props: Props) {
       <div className="artifact-view artifact-list-view" role="tabpanel" id={`${id}-list`}
         aria-labelledby={`${id}-list-tab`} hidden={view !== 'list'}>
         {searchable && <div className="artifact-search">
-          <input className="artifact-filter" type="search" aria-label={tr('artifactsPanel.filterArtifacts')}
-            placeholder={tr('artifactsPanel.filterByNameOrEffect')} value={filter} onChange={event => setFilter(event.target.value)} />
+          <DialogSearch className="artifact-filter" label={tr('artifactsPanel.filterArtifacts')}
+            placeholder={tr('artifactsPanel.filterByNameOrEffect')} value={filter} onChange={setFilter} />
           <button type="button" ref={activeFilter} className="btn artifact-active-filter"
             aria-pressed={activeOnly} onClick={() => setActiveOnly(value => !value)}>
             {activeOnly ? <Check size={14} aria-hidden="true" /> : <Filter size={14} aria-hidden="true" />}

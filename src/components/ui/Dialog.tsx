@@ -11,6 +11,23 @@ interface Props {
 
 let nextDialog = 0;
 
+/** Escape clears a query before the native dialog handles a second press. */
+export function DialogSearch({ className, label, placeholder, value, onChange }: {
+  className?: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return <input className={className} type="search" aria-label={label} placeholder={placeholder}
+    autoComplete="off" value={value} onChange={event => onChange(event.target.value)}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || !value || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      onChange('');
+    }} />;
+}
+
 /** Native focus containment plus a same-page Back entry for browser/TWA overlays. */
 export function Dialog({ title, onClose, children, className = '' }: Props) {
   const ref = useModalSurface('dialog');

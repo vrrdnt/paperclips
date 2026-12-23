@@ -53,6 +53,8 @@ export function initializeLocale(): void {
 
 export const tr = (key: MessageKey, values?: MessageValues): string => renderMessage(key, values, catalogs.get(selected));
 export const translate = (text: LocalizedText): string => renderText(text, catalogs.get(selected));
+/** Match the displayed language even when the browser uses different case rules. */
+export const searchText = (text: string, locale: string): string => text.normalize('NFKC').toLocaleLowerCase(locale);
 export const localizedNumber = (number: number, decimals = 0): string =>
   formatNumber({ number, decimals, style: 'decimal' }, catalogs.get(selected));
 export const localizedCompact = (number: number): string =>

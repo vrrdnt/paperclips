@@ -128,6 +128,36 @@ test('inspection is safe and a warp requires a separate confirmed action', async
   await expect(dialog.locator('.artifact-location')).toContainText('World 6, Sim 10');
 });
 
+test.describe('artifact search with a Turkish browser and an English game', () => {
+  test.use({ locale: 'tr-TR' });
+
+  test('artifact search respects the game language and Escape clears only the query first', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('paperclips.locale', 'en'));
+    const dialog = await openCollection(page, 390, 740);
+    const filter = dialog.getByRole('searchbox', { name: 'Filter artifacts' });
+    const items = dialog.locator('.artifact-item');
+    for (const query of ['SUPERLUMINOUS', ' Ｓｕｐｅｒｌｕｍｉｎｏｕｓ ']) {
+      await filter.fill(query);
+      await expect(items).toHaveCount(1);
+      await expect(items).toHaveAccessibleName('Superluminous Supernova');
+    }
+    const active = dialog.getByRole('button', { name: 'Active', exact: true });
+    await active.click();
+    await expect(items).toHaveCount(0);
+    await filter.focus();
+    await filter.dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+    await expect(filter).toHaveValue(/Ｓｕｐｅｒ/);
+    await filter.press('Escape');
+    await expect(filter).toHaveValue('');
+    await expect(filter).toBeFocused();
+    await expect(active).toHaveAttribute('aria-pressed', 'true');
+    await expect(items).toHaveCount(5);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Artifact map', exact: true })).toBeFocused();
+  });
+});
+
 test('capacity, named controls, one-use bonuses and filter focus stay in sync', async ({ page }) => {
   const dialog = await openCollection(page, 390, 740);
   const active = dialog.getByRole('button', { name: 'Active', exact: true });
