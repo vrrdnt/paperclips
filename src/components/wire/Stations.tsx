@@ -2,15 +2,14 @@ import { memo } from 'react';
 import { at, Clip, Ore, Reel } from './Cargo';
 import { DOCK, type Activity, type Point, type Transfer } from './transfer';
 
-export const Quarry = memo(function Quarry({ available, orbit, stored, pass }: {
-  available: boolean; orbit: boolean; stored: boolean; pass: boolean;
+export const Quarry = memo(function Quarry({ available, stored, pass }: {
+  available: boolean; stored: boolean; pass: boolean;
 }) {
   return <>
     <g opacity=".5" stroke="currentColor" strokeWidth=".9">
       <path d="M5 111H354m-337 4h26m6 0h13m31 0h20m49 0h36m12 0h4m45 0h22m5 0h11m14 0h33" />
-      {orbit ? <path d="M17 45h6m-3 -3v6m192 -32h6m-3 -3v6M79 69h4m-2 -2v4m249 -46h6m-3 -3v6" /> :
-        <path d="M3 98l15 -18 29 18 22 -14 16 9 19 -8 42 14 24 -6 11 3 19 -6 24 9 75 -13 56 6V111H3Z"
-          stroke="none" fill="currentColor" opacity=".16" />}
+      <path d="M3 98l15 -18 29 18 22 -14 16 9 19 -8 42 14 24 -6 11 3 19 -6 24 9 75 -13 56 6V111H3Z"
+          stroke="none" fill="currentColor" opacity=".12" />
     </g>
     {available && <g>
       <path d="M4 110l8 -15 13 -9 11 4 12 -1 9 -7 13 9 10 3 7 16Z" fill="var(--mill-shade)" stroke="currentColor" />
@@ -56,13 +55,13 @@ const Press = memo(function Press({ status }: { status: Activity }) {
     <path d="M298 12H314v5H298Z" fill="var(--mill-metal)" />
     <path d="M302 21h8m-8 4h8" stroke="currentColor" />
     <path d="M256 107V35l22 -14v13l22 -13v13h14l6 6v67Z" fill="var(--mill-shade)" stroke="currentColor" />
-    <path d="M255 35l23 -15m-1 15 23 -15" strokeWidth="3" stroke="var(--mill-light)" />
+    <path d="M255 35l23 -15m-1 15 23 -15" strokeWidth="1.7" stroke="currentColor" />
     <path d="M267 32h6m16 0h6" stroke={paint} strokeWidth="3" />
     <path d="M265 49H309V92H265Z" fill="var(--mill-ink)" />
     <path d="M261 48v42m51 -42v42" stroke="var(--mill-metal)" strokeWidth="4" />
-    <path d="M254 36h62v14h-62Z" fill={paint} />
-    <path d="M256 38.3h58" stroke="var(--mill-light)" opacity=".8" />
-    <path d="M261 46l4 -6m4 6 4 -6m4 6 4 -6" strokeWidth="3" />
+    <path d="M254 36h62v14h-62Z" stroke={paint} fill="var(--chart-bg)" />
+    <path d="M256 38h58" stroke={paint} strokeWidth="1" />
+    <path d="M261 46l4 -5m4 5 4 -5m4 5 4 -5" stroke={paint} strokeWidth="2.2" />
     <rect x="290" y="39" width="22" height="7" rx="2" fill="var(--mill-ink)" />
     <path d="M294 42.5h5m4 0h5" stroke={status === 'working' ? 'var(--success)' : 'var(--mill-metal)'} strokeWidth="2.5" />
     <path d="M260 89h57v16H260Zm-4 15h65v6h-65Z" fill="var(--mill-metal)" />
@@ -70,14 +69,14 @@ const Press = memo(function Press({ status }: { status: Activity }) {
     <path d="M258 51v15m55 -15v29" stroke="var(--mill-light)" strokeWidth=".9" />
     <path d="M275 84h75a4.7 4.7 0 0 1 0 9.4H275a4.7 4.7 0 0 1 0 -9.4Z" fill="var(--mill-shade)" stroke="currentColor" />
     <path d="M324 94v15m23 -15v15m-26 0h7m15 0h7" stroke="currentColor" />
-    <path d="M279 88.5H351" stroke="var(--mill-light)" strokeDasharray=".1 10" strokeWidth="3.5" />
+    <path d="M279 88.5H351" stroke="currentColor" strokeDasharray=".1 10" strokeWidth="2.7" />
   </>;
 });
 
 export function Dock({ frame, running }: { frame: Transfer; running: boolean }) {
   if (!frame.docked) return null;
   return <g transform={at({ x: DOCK.x, y: frame.dockY })} data-docked="">
-    <Reel fill={frame.fill} turn={running ? frame.t * 1.5 : 0} />
+    <Reel fill={frame.fill} turn={running ? frame.t * .75 : 0} />
   </g>;
 }
 
@@ -106,7 +105,7 @@ export function Stations({ status, frame, stored }: {
       <path d={`M284 50v${8 + press * 18}`} stroke="var(--mill-light)" strokeWidth="3" />
       {clip && <g data-cargo="clip" transform={`${at(clip)} rotate(${clip.angle})`}><Clip /></g>}
       <g data-punch="" transform={`translate(0 ${press * 18})`}>
-        <path d="M273 58h28v7h-28Z" fill="var(--mill-light)" />
+        <path d="M273 58h28v7h-28Z" fill="var(--mill-metal)" stroke="currentColor" strokeWidth="1" />
       </g>
       <path d="M277 50h20v4h-20Z" fill="var(--mill-shade)" stroke="none" />
       <path d="M278 51h15" stroke="var(--mill-light)" strokeWidth="1" />

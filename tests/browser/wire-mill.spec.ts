@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { openGame } from './openGame';
+import { startClock } from './startClock';
 import type { GameState } from '../../src/game/state';
 
 async function start(page: Page, width: number, changes: Partial<GameState> = {}) {
@@ -120,7 +121,7 @@ test('the translated mill fits a small display, keeps its drawing and retires wi
 
 const ground: Partial<GameState> = {
   spaceFlag: 0, projectFlags: { 127: 1 }, farmLevel: 1, farmRate: 100, storedPower: 0,
-  factoryPowerRate: 80, dronePowerRate: 10, momentum: 0, swarmFlag: 1, ticks: 96160,
+  factoryPowerRate: 80, dronePowerRate: 10, momentum: 0, swarmFlag: 1, ticks: 96320,
 };
 
 test('the drawing routes stored matter and wire independently of idle or missing equipment', async ({ page }) => {
@@ -132,6 +133,8 @@ test('the drawing routes stored matter and wire independently of idle or missing
     await expect(diagram).toHaveAttribute('data-press', f);
   };
   await states('working', 'working', 'working');
+  await expect(diagram).toHaveAttribute('data-line', 'surface');
+  await expect(diagram.locator('[data-frame]')).toHaveCount(2);
   await expect(diagram).toHaveAccessibleName(/Harvesters pass matter to the wire drones/);
   await expect(diagram.locator('[data-reserve]')).toHaveCount(0);
   await expect(diagram.locator('[data-cargo="matter"]')).toHaveAttribute('transform', 'translate(115 56) scale(1)');
@@ -247,14 +250,16 @@ for (const width of [320, 1280]) {
 
 test('a wire probe docks in orbit, then holds the handoff pose under reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await start(page, 390, { ticks: 96160 });
+  await start(page, 390, { ticks: 96320 });
   const view = page.locator('.wire-open .drone-line');
   await view.scrollIntoViewIfNeeded();
-  await expect(view).toHaveAccessibleName(/pass matter to the wire probes/);
-  await change(page, { ticks: 96341 });
+  await expect(view).toHaveAttribute('data-line', 'orbit');
+  await expect(view.locator('[data-frame]')).toHaveCount(0);
+  await expect(view).toHaveAccessibleName(/pass matter to the wire probes.*orbital factory/);
+  await change(page, { ticks: 96682 });
   await expect(view.locator('[data-docked]')).toHaveCount(0);
   await expect(view.locator('[data-cargo="wire"]')).toHaveCount(1);
-  await change(page, { ticks: 96412 });
+  await change(page, { ticks: 96824 });
   await expect(view.locator('[data-docked]')).toHaveCount(1);
   await expect(view.locator('[data-cargo="wire"]')).toHaveCount(0);
   await expect(view.locator('[data-punch]')).toHaveAttribute('transform', 'translate(0 18)');
@@ -266,12 +271,41 @@ test('a wire probe docks in orbit, then holds the handoff pose under reduced mot
   await expect(ore).toHaveAttribute('transform', 'translate(115 56) scale(1)');
 });
 
+test('the orbital line has its own production steps and uses reserves without an active harvester', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, 320);
+  const original = await saveText(page);
+  await page.locator('.wire-open').click();
+  const dialog = page.locator('.wire-inspection');
+  const figure = dialog.getByRole('img');
+  for (const [step, description] of [
+    ['Pass', /wire probes/], ['Wind', /central die/], ['Load', /factory port/],
+    ['Press', /outer collar/], ['Live', /orbital factory/],
+  ] as const) {
+    await dialog.getByRole('button', { name: step, exact: true }).click();
+    await expect(figure).toHaveAccessibleName(description);
+    await expect(dialog.getByRole('status')).toHaveText(description);
+    await expect(figure).toHaveAttribute('data-line', 'orbit');
+    await expect(figure).toBeInViewport({ ratio: .99 });
+  }
+  expect(await saveText(page)).toBe(original);
+  await change(page, { harvesterLevel: 0, acquiredMatter: 25 });
+  await expect(figure).toHaveAccessibleName(/wire probes collect stored matter/);
+  await expect(figure.locator('[data-reserve="matter"]')).toHaveCount(1);
+  await expect(figure.locator('[data-craft="harvester"]')).toHaveCount(0);
+  await change(page, { wireDroneLevel: 0, wire: 25 });
+  await expect(figure).toHaveAccessibleName(/make clips from stored wire/);
+  await expect(figure.locator('[data-reserve="wire"]')).toHaveCount(1);
+  await expect(figure.locator('[data-cargo="clip"]')).toHaveCount(1);
+  await change(page, { factoryLevel: 0, wire: 0, acquiredMatter: 0 });
+  await expect(figure.locator('[data-cargo], [data-punch], [data-docked], [data-reserve]')).toHaveCount(0);
+});
+
 test('a compact line skips excess frames and only the active view animates', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const epoch = new Date('2026-09-13T00:00:00Z');
-  await page.clock.install({ time: epoch });
-  await page.clock.pauseAt(epoch);
+  await startClock(page, epoch);
   await page.addInitScript(save => localStorage.setItem('upc_v2', save),
     readFileSync('dev-saves/05-phase2-swarm.json', 'utf8'));
   await openGame(page);
@@ -377,16 +411,19 @@ test.describe('the drone line on a phone', () => {
     await expect(open).toBeInViewport({ ratio: .99 });
   });
 
-  test('pass, wind, load and press at the handoff points', async ({ page }) => {
-    await start(page, 390, JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')));
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('.wire-mill')).toHaveScreenshot('drone-line.png', { scale: 'device' });
-    await page.locator('.wire-open').tap();
-    const dialog = page.locator('.wire-inspection');
-    for (const view of ['Pass', 'Wind', 'Load', 'Press']) {
-      await dialog.getByRole('button', { name: view, exact: true }).tap();
-      await expect(dialog.locator('.drone-line')).toHaveScreenshot(`drone-${view.toLowerCase()}.png`, { scale: 'device' });
-    }
-  });
+  for (const line of ['drone', 'orbital']) {
+    test(`${line} line shows pass, wind, load and press at the handoff points`, async ({ page }) => {
+      const state = line === 'drone' ? JSON.parse(readFileSync('dev-saves/05-phase2-swarm.json', 'utf8')) : {};
+      await start(page, 390, state);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.wire-mill')).toHaveScreenshot(`${line}-line.png`, { scale: 'device' });
+      await page.locator('.wire-open').tap();
+      const dialog = page.locator('.wire-inspection');
+      for (const view of ['Pass', 'Wind', 'Load', 'Press']) {
+        await dialog.getByRole('button', { name: view, exact: true }).tap();
+        await expect(dialog.locator('.drone-line')).toHaveScreenshot(`${line}-${view.toLowerCase()}.png`, { scale: 'device' });
+      }
+    });
+  }
 });

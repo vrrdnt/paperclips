@@ -93,8 +93,12 @@ drawn in the same interval, so an empty spool alone does not mean the
 factory is idle. The grid and the mill both account for a battery running
 out partway through the interval. Only changed rates update the readings.
 
-`components/wire/transfer.ts` uses a shared 480-tick cycle to illustrate
-one batch. Both grippers use the same point during the matter handoff.
+`components/wire/transfer.ts` illustrates one batch in 9.6 seconds, using
+two game ticks per animation unit. The drone frames stay fixed while the
+grippers share a single piece of matter and a rail lowers the reel. In space
+the same production signals drive a separate drawing. A probe extracts ore
+from an asteroid. The drawing ring sends full reels down the transfer axis
+to an orbital die and finished clips leave on the same axis.
 The press takes the strand from the incoming reel when the old core runs
 out. Each stage runs only with a whole machine and positive projected
 output. The drawing can show a single working stage using a reserve.

@@ -44,7 +44,7 @@ function Craft({ probe }: { probe: boolean }) {
       <path d="M-20-4h6m28 0h6m-19-2 4-5" />
     </>}
     <path d="M-7-6H7l3 6-4 6H-6l-4-6Z" fill="var(--panel)" strokeWidth="1.5" />
-    <path d="M-4 1h1m6 0h1" strokeWidth="2.5" />
+    <path d={probe ? 'M-5 -2H5M-5 2H5' : 'M-5 2l2 -4m2 4 2 -4m2 4 2 -4'} strokeWidth="1.6" />
   </g>;
 }
 

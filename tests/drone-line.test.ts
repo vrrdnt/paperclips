@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activity, BIN, CYCLE, DOCK, HANDOFF, transfer, type Route } from '../src/components/wire/transfer';
+import { activity, BIN, CYCLE, DOCK, HANDOFF, SPACE_PORT, TICKS_PER_UNIT, transfer, type Route } from '../src/components/wire/transfer';
 
 const running: Route = {
   harvester: 'working', winder: 'working', factory: 'working',
@@ -79,6 +79,40 @@ describe('drone handoffs', () => {
     expect(falling.angle).toBeGreaterThan(0);
     expect(transfer(265, running).clip).toBeNull();
     expect(transfer(CYCLE, running)).toEqual(transfer(0, running));
+  });
+
+  it('keeps both frames fixed while the arms and hoist deliver one batch in 9.6 seconds', () => {
+    expect(CYCLE * TICKS_PER_UNIT).toBe(960);
+    const start = transfer(0, running);
+    for (let t = 0; t < CYCLE; t++) {
+      const frame = transfer(t, running);
+      expect(frame.harvester).toEqual(start.harvester);
+      expect(frame.winder).toEqual(start.winder);
+      if (t >= 112 && t <= 365) expect(frame.fork).toEqual(frame.load);
+    }
+    expect(transfer(200, running).load.x).toBeLessThan(transfer(330, running).load.x);
+    expect(transfer(343, running).load.x).toBe(DOCK.x);
+    expect(transfer(343, running).load.y).toBeLessThan(DOCK.y);
+  });
+
+  it('runs the orbital handoff, incoming reel and finished clip along the same axis', () => {
+    const space = { ...running, orbit: true };
+    expect(transfer(HANDOFF, space).ore).toEqual({ x: 115, y: SPACE_PORT.y });
+    for (let t = 0; t < CYCLE; t++) {
+      const f = transfer(t, space);
+      if (f.size > 0) expect(f.ore.y).toBe(SPACE_PORT.y);
+      if (f.carrying) expect(f.load.y).toBe(SPACE_PORT.y);
+      expect(f.fork).toBeNull();
+      if (f.clip) expect(f.clip).toMatchObject({ y: SPACE_PORT.y, angle: 0 });
+    }
+    expect(transfer(364.99, space).load.x).toBeCloseTo(SPACE_PORT.x, 4);
+    const docked = transfer(365, space);
+    expect(docked.load).toEqual(SPACE_PORT);
+    expect(docked.carrying).toBe(false);
+    expect(docked.docked).toBe(true);
+    expect(transfer(220, space).clip!.x).toBeGreaterThan(transfer(100, space).clip!.x);
+    expect(transfer(HANDOFF, { ...space, harvester: 'idle', matter: true }).ore).toEqual(BIN);
+    expect(transfer(203, { ...space, winder: 'absent' }).ore).toEqual(BIN);
   });
 
   it('stores excess matter and can resume independently from either reserve', () => {

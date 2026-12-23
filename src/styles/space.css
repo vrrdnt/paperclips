@@ -70,11 +70,12 @@
   .wire-inspection h3 { margin: 6px 0 2px; }
   .wire-view p { margin-top: 6px; }
 }
+.drone-line[data-line="orbit"] { background-image: none; }
 .drone-line {
   --mill-ink: var(--chart-bg);
   --mill-shade: var(--border2);
   --mill-metal: var(--chart-neutral);
-  --mill-light: var(--text);
+  --mill-light: color-mix(in srgb, var(--chart-neutral) 62%, var(--text));
   --mill-cable: var(--text);
   --ore-glint: color-mix(in srgb, var(--accent) 55%, white);
   --ore-shade: color-mix(in srgb, var(--accent) 72%, var(--mill-ink));

@@ -77,7 +77,10 @@ in a preview.
 
 Tap the [drawing in Wire Production](tests/browser/wire-mill.spec.ts-snapshots/drone-line-win32.png) to follow one batch.
 **Live** shows each stage that can run right now. Pick a close-up to
-see a particular step while the game keeps running.
+see a particular step while the game keeps running. The drones hold
+position while their arms and hoist move. In space, follow the
+[orbital line](tests/browser/wire-mill.spec.ts-snapshots/orbital-line-win32.png)
+from the asteroid through the wire ring to the orbital factory.
 
 | Pass | Wind |
 | --- | --- |
