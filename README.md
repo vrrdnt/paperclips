@@ -114,6 +114,11 @@ engine sells that holding, the window keeps its last displayed figures.
   count before pressing **Import**, which replaces the current run. A backup
   made between runs starts the next run at zero clips and keeps your map and
   artifacts. Choosing a file alone is safe.
+- On first launch after the update, browsers with available IndexedDB
+  storage keep one separate copy of the existing game. In **Import save**,
+  choose **Preview pre-update save** to check it, or the download icon to
+  keep a file. Only **Import** replaces your current progress. A reset
+  removes the local copy. Download a file before clearing site data.
 - If this build cannot read the version of a stored game, saving pauses.
   **Download original save** keeps that game intact, including fields this
   build cannot read. Reopen the updated app to continue. You can still use

@@ -337,6 +337,13 @@ An invalid primary lets the loader try the backup. An invalid import leaves
 both checkpoints and the current run in place.
 
 - `upc_v2` is a versioned envelope containing state and `savedAt` in one write.
+- On the first launch of this update, the browser keeps the original
+  readable record in IndexedDB before autosaves can rotate it away. The
+  database creation transaction runs once across all tabs. New games start
+  with an empty store. A successful explicit reset clears the record and
+  leaves the store in place. Storage errors never block normal play or
+  recovery from the two regular slots. Reading the record only makes it
+  available in the import dialog. The normal preview and import checks apply.
 - Before saving or exporting, the encoder rejects non-finite numbers, even
   in nested ship, stock and tournament data. JSON would convert them to
   `null`. Both checkpoints survive a failed calculation. A storage failure

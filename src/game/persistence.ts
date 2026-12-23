@@ -9,6 +9,10 @@ export const BACKUP_KEY = 'upc_v2_backup';
 const LEGACY_TIME_KEY = 'upc_v2_saved_at';
 const LEGACY_PRESTIGE_KEY = 'upc_v2_prestige';
 type StorageAccess = () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+interface UpgradeBackup {
+  capture(record: string | null): void;
+  clear(): void;
+}
 type SaveIntent = 'auto' | 'manual' | 'replace';
 export type SaveResult = { ok: true } | { ok: false; error: string; detail?: LocalizedText; canExport?: boolean };
 export interface LoadedGame { state: GameState; savedAt: number; warning?: string; warningText?: LocalizedText }
@@ -36,7 +40,16 @@ export class GamePersistence {
     };
   }
 
-  constructor(private readonly storage: StorageAccess = () => localStorage) {}
+  constructor(
+    private readonly storage: StorageAccess = () => localStorage,
+    private readonly upgrade?: UpgradeBackup,
+  ) {}
+
+  private captureUpgrade(record: string | null) {
+    // A failure in the optional copy must never enter load's storage error
+    // path and substitute a fresh game for a successfully read checkpoint.
+    try { this.upgrade?.capture(record); } catch { /* Continue with the original. */ }
+  }
 
   load(): LoadedGame {
     this.unsupported = null;
@@ -60,6 +73,9 @@ export class GamePersistence {
           continue;
         }
         this.preserveUnreadableSave = false;
+        // Capture the original bytes, before a pending new run, offline
+        // progress or a migration can trigger the first checkpoint.
+        if (this.unsupported === null) this.captureUpgrade(raw);
         if (key === BACKUP_KEY) {
           return { ...loaded, warning: 'Recovered the previous save because the latest save could not be read.', warningText: message('save.recovered.the.previous.save.because.the.latest.save.could') };
         }
@@ -74,7 +90,10 @@ export class GamePersistence {
       }
       const conflict = this.versionConflict;
       if (conflict) return { state: makeInitialState(), savedAt: 0, warning: conflict.error, warningText: conflict.detail };
-      if (!this.preserveUnreadableSave) return { state: this.loadLegacyPrestige(), savedAt: 0 };
+      if (!this.preserveUnreadableSave) {
+        this.captureUpgrade(null);
+        return { state: this.loadLegacyPrestige(), savedAt: 0 };
+      }
       return { state: makeInitialState(), savedAt: 0, warning: 'Your saved game could not be read. It has been preserved. Import a valid save or reset to resume saving.', warningText: message('save.your.saved.game.could.not.be.read.it.has') };
     } catch {
       return { state: makeInitialState(), savedAt: 0, warning: 'Browser storage is unavailable. Export your game to keep a backup.', warningText: message('save.browser.storage.is.unavailable.export.your.game.to.keep') };
@@ -144,7 +163,8 @@ export class GamePersistence {
     }
   }
 
-  forgetLegacyPrestige(): void {
+  forgetPreviousRuns(): void {
+    try { this.upgrade?.clear(); } catch { /* The reset is already committed. */ }
     try { this.storage().removeItem(LEGACY_PRESTIGE_KEY); } catch { /* Main save already contains the new state. */ }
   }
 

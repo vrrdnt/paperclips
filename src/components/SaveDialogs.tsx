@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
+import { upgradeBackup } from '../browser/upgradeBackup';
 import { useSaveClipboard } from '../hooks/useSaveClipboard';
 import { downloadBackup, MAX_BACKUP_BYTES } from '../browser/backup';
 import { currentWorld, currentSim } from '../game/artifacts';
 import { game } from '../game/runtime';
-import { importSave } from '../game/saveCodec';
+import { encodeSaveRecord, importSave } from '../game/saveCodec';
 import { SaveFormatError } from '../game/saveValidation';
 import { tr, translate } from '../i18n';
 import { compactValue, message, type LocalizedText, type Message } from '../i18n/message';
@@ -42,6 +44,22 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const revision = useRef(0);
   const [draft, setDraft] = useState<Draft>({ encoded: '' });
   const { encoded, summary, error } = draft;
+  const [original, setOriginal] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+
+  // A read only offers another source. It never fills the field, even if
+  // the player has not yet started pasting or selecting their own file.
+  useEffect(() => {
+    let open = true;
+    void upgradeBackup.read().then(raw => { if (open) setOriginal(raw); });
+    return () => { open = false; };
+  }, []);
+
+  function previewOriginal(raw: string) {
+    revision.current++;
+    if (fileInput.current) fileInput.current.value = '';
+    setDraft(preview(encodeSaveRecord(raw)));
+  }
 
   async function readFile(file: File) {
     // A late read must never replace a newer paste or file selection.
@@ -86,11 +104,21 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         if (fileInput.current) fileInput.current.value = '';
         setDraft(preview(event.target.value));
       }} />
-    <input ref={fileInput} type="file" accept=".txt,text/plain" aria-label={tr('gameHeader.backupFile')} aria-describedby="import-status"
-      onChange={event => {
-        const file = event.currentTarget.files?.[0];
-        if (file) void readFile(file);
-      }} />
+    <div className="save-sources">
+      <input ref={fileInput} type="file" accept=".txt,text/plain" aria-label={tr('gameHeader.backupFile')} aria-describedby="import-status"
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          if (file) void readFile(file);
+        }} />
+      {original && <div className="upgrade-backup">
+        <Btn onClick={() => previewOriginal(original)}>{tr('gameHeader.previewUpgrade')}</Btn>
+        <Btn title={tr('gameHeader.downloadUpgrade')} aria-label={tr('gameHeader.downloadUpgrade')}
+          onClick={() => setBlocked(!downloadBackup(encodeSaveRecord(original)))}>
+          <Download aria-hidden="true" size={16} />
+        </Btn>
+      </div>}
+    </div>
+    {blocked && <p role="alert">{tr('gameHeader.upgradeDownloadBlocked')}</p>}
     <div id="import-status" role="status">
       {error ? <span className="backup-error">{translate(error)}</span> : summary && translate(summary)}
     </div>

@@ -103,6 +103,9 @@ html:has(dialog[open]) { overflow: hidden; }
   background: var(--btn-top); color: var(--text); cursor: pointer;
 }
 .save-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.upgrade-backup { display: flex; gap: 8px; margin-bottom: 10px; }
+.upgrade-backup .btn:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.upgrade-backup .btn:last-child { flex: none; padding-inline: 10px; }
 .backup-error { color: var(--danger); }
 .backup-notice {
   position: fixed;
@@ -188,6 +191,9 @@ html:has(dialog[open]) { overflow: hidden; }
   .save-dialog p { margin: 4px 0 6px; }
   .save-dialog textarea { display: block; min-height: 54px; height: 18dvh; }
   .save-dialog input[type=file] { margin: 6px 0; }
+  .save-sources { display: flex; align-items: center; gap: 8px; }
+  .save-sources input[type=file] { flex: 1; min-width: 0; }
+  .save-sources .upgrade-backup { flex: 1.4; min-width: 0; margin-bottom: 0; }
   .save-actions { margin-top: 8px; }
 }
 @media (pointer: coarse), (max-width: 767px) {

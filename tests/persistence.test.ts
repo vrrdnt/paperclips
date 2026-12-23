@@ -347,6 +347,48 @@ describe('checkpoint integrity', () => {
 });
 
 describe('persistence failures', () => {
+  it.each([SAVE_KEY, BACKUP_KEY])('still opens the full %s record if upgrade storage throws', key => {
+    const storage = memoryStorage();
+    const original = serializeSave({ ...makeInitialState(123), clips: 184561, prestigeS: 3 }, 1000);
+    if (key === BACKUP_KEY) storage.setItem(SAVE_KEY, '{broken');
+    storage.setItem(key, original);
+    let copied: string | null = null;
+    const persistence = new GamePersistence(() => storage, {
+      capture(raw) { copied = raw; throw new Error('Unavailable'); },
+      clear() { throw new Error('Unavailable'); },
+    });
+    const runtime = new GameRuntime(makeInitialState(4), persistence, () => 1000);
+    runtime.initialize();
+    expect(copied).toBe(original);
+    expect(runtime.state).toMatchObject({ clips: 184561, prestigeS: 3, randomState: 123 });
+    runtime.pause();
+    expect(storage.getItem(SAVE_KEY)).toBe(original);
+    expect(runtime.resetAll().ok).toBe(true);
+    expect(runtime.state.clips).toBe(0);
+  });
+
+  it('forgets the upgrade copy only after an explicit reset has been saved', () => {
+    const storage = memoryStorage();
+    const previous = serializeSave({ ...makeInitialState(7), clips: 157 }, 1000);
+    storage.setItem(SAVE_KEY, previous);
+    let recovery: string | null = null;
+    const persistence = new GamePersistence(() => storage, {
+      capture(raw) { recovery = raw; },
+      clear() { recovery = null; },
+    });
+    const runtime = new GameRuntime(makeInitialState(9), persistence, () => 1500);
+    runtime.initialize();
+    expect(runtime.import(exportSave(makeInitialState(10))).ok).toBe(true);
+    expect(recovery).toBe(previous);
+    const write = storage.setItem;
+    storage.setItem = () => { throw new Error('quota'); };
+    expect(runtime.resetAll().ok).toBe(false);
+    expect(recovery).toBe(previous);
+    storage.setItem = write;
+    expect(runtime.resetAll().ok).toBe(true);
+    expect(recovery).toBeNull();
+  });
+
   it('keeps a distinct recovery point when several events save the same checkpoint', () => {
     const storage = memoryStorage();
     const persistence = new GamePersistence(() => storage);

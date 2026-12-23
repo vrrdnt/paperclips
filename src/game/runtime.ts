@@ -1,3 +1,4 @@
+import { upgradeBackup } from '../browser/upgradeBackup';
 import { G, makeInitialState, type GameState } from './state';
 import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine } from './engine';
 import { formatFailure, GamePersistence, makeNextRun, type SaveResult } from './persistence';
@@ -171,7 +172,7 @@ export class GameRuntime {
 
   resetAll(): SaveResult {
     const result = this.replace(makeInitialState());
-    if (result.ok) this.persistence.forgetLegacyPrestige();
+    if (result.ok) this.persistence.forgetPreviousRuns();
     return result;
   }
 
@@ -245,4 +246,4 @@ export class GameRuntime {
   }
 }
 
-export const game = new GameRuntime(G);
+export const game = new GameRuntime(G, new GamePersistence(undefined, upgradeBackup));
