@@ -100,6 +100,8 @@ test('offscreen fleet tabs stop painting and resume with the live battle', async
   await page.clock.runFor(1000);
   const canvas = page.locator('.combat-canvas');
   await expect(canvas).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toBeInViewport();
   const paints = async () => Number(await canvas.getAttribute('data-paints'));
   const first = await paints();
   expect(first).toBeGreaterThan(0);
@@ -108,6 +110,24 @@ test('offscreen fleet tabs stop painting and resume with the live battle', async
   expect(second).toBeGreaterThan(first);
   // A 50 ms simulation step never needs three identical 60 Hz paints.
   expect(second - first).toBeLessThanOrEqual(11);
+
+  // The simulation keeps moving even when the player scrolls back to the fleet controls.
+  const ticks = () => page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    return game.state.ticks as number;
+  });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(canvas).not.toBeInViewport();
+  const offscreen = await paints();
+  const start = await ticks();
+  await page.clock.runFor(500);
+  expect(await ticks()).toBeGreaterThan(start);
+  expect(await paints()).toBe(offscreen);
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toBeInViewport();
+  await expect.poll(paints).toBeGreaterThan(offscreen);
+
   await page.getByRole('tab', { name: 'Production' }).click();
   await expect(canvas).toBeHidden();
   const hidden = await paints();

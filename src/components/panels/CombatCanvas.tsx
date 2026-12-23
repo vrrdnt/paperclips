@@ -17,6 +17,8 @@ export const CombatCanvas = memo(function CombatCanvas() {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     let raf = 0;
+    let inViewport = true;
+    let disposed = false;
     let lastTick = -1;
     let lastBattle: Battle | undefined;
     let theme = getTheme();
@@ -46,14 +48,25 @@ export const CombatCanvas = memo(function CombatCanvas() {
     };
     function syncVisibility() {
       cancelAnimationFrame(raf);
-      if (document.visibilityState !== 'visible') return;
+      if (!inViewport || document.visibilityState !== 'visible') return;
       refresh();
       raf = requestAnimationFrame(frame);
     }
+    // Fleet can stay active with combat below the fold. Keep the initial
+    // draw and palette refreshes, but pause continuous drawing while away.
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+      const next = entries[entries.length - 1].isIntersecting;
+      if (disposed || next === inViewport) return;
+      inViewport = next;
+      syncVisibility();
+    });
+    observer?.observe(canvas);
     syncVisibility();
     const unsubscribe = subscribeTheme(refresh);
     document.addEventListener('visibilitychange', syncVisibility);
     return () => {
+      disposed = true;
+      observer?.disconnect();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', syncVisibility);
       unsubscribe();

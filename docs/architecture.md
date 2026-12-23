@@ -392,9 +392,10 @@ with a single label for steady values and a stepped trace for wire quotes.
 The accessible title includes precise readings even if axis labels round to
 the same amount. Logs retain their newest 500 entries.
 Combat uses the same battle selection for migration, simulation and display.
-The canvas reads the live battle without changing it. The Fleet tab cancels
-its animation loop while hidden, draws on return and palette changes, and
-skips duplicate paints between ticks. With no battle or with reduced motion
+The canvas reads the live battle without changing it. Its paint loop stops
+when Fleet is hidden, a dialog covers the panel or the battle scrolls out
+of view. Returning draws the latest battle. Palette changes refresh the
+image, and unchanged ticks skip duplicate paints. With no battle or with reduced motion
 enabled, a stationary radio relay takes its place. Only the battle name and
 outcome are live announcements. The report keeps the counts and initial ratio.
 Tournament highlights stop when the panel or document is hidden or the player
