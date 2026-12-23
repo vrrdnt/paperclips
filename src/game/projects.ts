@@ -2,6 +2,7 @@ import type { GameState } from './state';
 import { isFinalMapCell } from './artifacts';
 import type { Project, ProjectView } from './projectCatalog/types';
 import { clearActiveProject, ensureProjectLists } from './projectCatalog/lists';
+import { modelingProject, modelingProjects, type ModelingStage } from './projectCatalog/modeling';
 import { autonomyProjects } from './projectCatalog/autonomy';
 import { industryProjects } from './projectCatalog/industry';
 import { researchProjects } from './projectCatalog/research';
@@ -14,9 +15,7 @@ import { disassemblyProjects } from './projectCatalog/disassembly';
 export type { Project };
 export { clearActiveProject };
 
-// The order here is also the discovery and display order.
-export const ALL_PROJECTS: Project[] = [
-  ...autonomyProjects,
+const coreProjects = [
   ...industryProjects,
   ...researchProjects,
   ...expansionProjects,
@@ -25,6 +24,11 @@ export const ALL_PROJECTS: Project[] = [
   ...endingsProjects,
   ...disassemblyProjects,
 ];
+
+// Transient triggers need a saved discovery list. Modeling offers follow
+// permanent stage milestones, so old runs can see them without a save edit.
+const discoveredProjects = [...autonomyProjects, ...coreProjects];
+export const ALL_PROJECTS = [...autonomyProjects, ...modelingProjects, ...coreProjects];
 
 type ProjectSelection = Pick<ProjectView,
   'projectFlags' | 'activeProjectIds' | 'hiddenProjectIds' | 'prestigeU' | 'prestigeS'>;
@@ -39,7 +43,7 @@ function canRevealProject(s: ProjectSelection, p: Project): boolean {
 export function updateProjects(s: GameState): void {
   ensureProjectLists(s);
 
-  for (const p of ALL_PROJECTS) {
+  for (const p of discoveredProjects) {
     if (canRevealProject(s, p) && !s.activeProjectIds.includes(p.id) && p.trigger(s)) {
       s.activeProjectIds.push(p.id);
     }
@@ -56,8 +60,9 @@ export function updateProjects(s: GameState): void {
 export const PROJECT_BY_ID = new Map(ALL_PROJECTS.map(project => [project.id, project]));
 
 /** Selection is read-only; project discovery belongs to the engine. */
-export function getActiveProjects(s: ProjectSelection): Project[] {
-  return ALL_PROJECTS.filter(p => s.activeProjectIds.includes(p.id) && canRevealProject(s, p));
+export function getActiveProjects(s: ProjectSelection & ModelingStage): Project[] {
+  const offer = modelingProject(s);
+  return ALL_PROJECTS.filter(p => (p.id === offer || s.activeProjectIds.includes(p.id)) && canRevealProject(s, p));
 }
 
 export function purchaseProject(s: GameState, id: number): boolean {

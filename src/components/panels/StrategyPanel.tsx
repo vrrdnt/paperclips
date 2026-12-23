@@ -13,6 +13,7 @@ import { SectionCard } from '../ui/SectionCard';
 import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { PayoffGrid } from './PayoffGrid';
+import { ModelingSpeed } from './ModelingSpeed';
 
 type Tournament = NonNullable<DisplaySnapshot['currentTournament']>;
 type ControlsProps = Pick<DisplaySnapshot, 'strategies' | 'selectedStrategy' | 'newTourneyCost'> & {
@@ -131,6 +132,7 @@ export function StrategyPanel({ snap: s }: { snap: DisplaySnapshot }) {
         <TournamentControls strategies={s.strategies} selectedStrategy={s.selectedStrategy}
           newTourneyCost={s.newTourneyCost} auto={auto} hasEntry={!!t}
           canStart={canRunTourney(s)} />
+        <ModelingSpeed snap={s} />
         {t ? <>
           {running
             ? <RoundProgress round={t.totalRounds - Math.ceil(t.ticksRemaining / TOURNAMENT_MATCH_TICKS) + 1}

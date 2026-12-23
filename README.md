@@ -90,6 +90,20 @@ all the way to **Think** and both drones stop. A powered factory can still
 make clips until the spare wire runs out. The numbers in the close-up show
 how fast each reserve is filling or draining at the current settings.
 
+### Faster Strategic Modeling
+
+Open **Projects** after unlocking Strategic Modeling and both drone
+facilities. **Opening Book** costs 10,000 Yomi and caches opening moves in
+drone memory. A 64-round tournament takes 32 seconds instead of 64.
+After your first probe launch, **Parallel Modeling** distributes matchups
+across the fleet for another 50,000 Yomi and cuts that time to 16 seconds.
+You can still buy the book in space. **Strategy** shows your current speed
+and the time left in the tournament.
+
+Buying either upgrade speeds up the **remaining** rounds immediately.
+Your pick, score, entry cost and AutoTourney’s three-second pause stay
+the same. The upgrades last until the next run.
+
 ### Company profiles
 
 Open **Strategy → Investments** on a phone. Tap anywhere on a

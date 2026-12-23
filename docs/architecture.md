@@ -128,6 +128,18 @@ is hidden. Standings appear after payout, with the actual entrant marked
 even if the player has already changed the next pick. Automatic reruns show
 the remaining delay or operation shortage.
 
+With Strategic Modeling active, Projects offers Opening Book (flag 223,
+10,000 Yomi) once both drone facilities are unlocked. It stays available
+in space. Launching a probe and buying the book unlocks Parallel Modeling
+(flag 224, 50,000 Yomi). Eligibility is derived from stage milestones,
+so old saves don't need new fields or changes to the discovery list. Both are optional run upgrades. The tournament
+keeps `ticksRemaining` in the original units of work. Each 10 ms tick
+consumes 1, 2 or 4 units and clamps the last partial tick to zero. A
+purchase never resimulates a match. Checkpoints, the current round,
+background ticks and the return from offline play all use that same
+remaining work. Entry cost, reward calculation and the 300-tick
+AutoTourney delay are independent of the speed.
+
 `game/probes.ts` owns the launch price, trust calculation and mapping of
 artifacts to probe attributes. Trust bars show assigned points. Bonuses are
 separate, so changing equipment never spends or refunds trust. The controls

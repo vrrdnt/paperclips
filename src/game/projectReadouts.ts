@@ -9,6 +9,8 @@ const PROJECT_READOUTS: readonly ProjectReadout[] = [
   [220, [message("log.autonomousRoutinesOnlineExecutionHorizon5Minutes")]],
   [221, [message("log.distributedSchedulingOnlineExecutionHorizon10Minutes")]],
   [222, [message("log.persistentDirectivesOnlineExecutionHorizon15Minutes")]],
+  [223, [message("modeling.bookOnline")]],
+  [224, [message("modeling.parallelOnline")]],
   [1, [message("log.autoclipperPerformanceBoostedBy25")]],
   [3, [message("log.creativityUnlockedCreativityIncreasesWhileOperationsAreAt")]],
   [4, [message("log.autoclipperPerformanceBoostedByAnother50")]],

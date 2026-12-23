@@ -4,7 +4,7 @@
 .btn, select, input { font-variant-numeric: tabular-nums; }
 .btn { white-space: normal; }
 .btn:focus-visible, .section-tabs button:focus-visible, .game-dialog :focus-visible,
-.app-body :is(input, select):focus-visible, .header-action-menu-item:focus-visible,
+.app-body :is(input, select):focus-visible, .header-action-menu-item:focus-visible, .header-credits a:focus-visible,
 .app-body:focus-visible, .app-body input[data-keyboard]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 .app-body input.price-slider:is(:focus-visible, [data-keyboard]:focus) { outline-offset: 4px; }
 .project-btn:focus-visible { outline-offset: -3px; }
@@ -184,7 +184,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .console-title, .console-history-label { font-size: 14px; }
   .game-dialog { --dialog-top: max(8px, env(safe-area-inset-top)); padding: 12px; }
   .stat-label, .stat-value, .btn, .project-btn-title, .project-btn-price, .project-btn-desc,
-  .empty-state, .idle-note, .probe-label, .probe-val, .equipment-price, .header-idle-note,
+  .empty-state, .idle-note, .probe-label, .probe-val, .equipment-price, .header-credits,
   .header-action-menu-item, .header-clip-unit, .console-preview, .log-history, .slider-mobile-value { font-size: 14px; }
   .stat-row { column-gap: 12px; }
   .equipment-price { opacity: 1; }

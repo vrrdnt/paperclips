@@ -206,6 +206,13 @@ function pickMove(
 export const TOURNAMENT_MATCH_TICKS = 100;
 export const AUTO_TOURNEY_DELAY_TICKS = 300;
 
+export const MODELING = { book: 223, parallel: 224 } as const;
+
+export function modelingSpeed(s: Pick<GameState, 'projectFlags'>) {
+  if (s.projectFlags[MODELING.book] !== 1) return 1;
+  return s.projectFlags[MODELING.parallel] === 1 ? 4 : 2;
+}
+
 type TournamentState = Pick<GameState,
   'strategyEngineFlag' | 'dismantle' | 'currentTournament' | 'operations' | 'newTourneyCost'>;
 
@@ -249,7 +256,9 @@ export function tickTournament(s: GameState): void {
     return;
   }
   if (tournament.ticksRemaining > 0) {
-    tournament.ticksRemaining--;
+    // Keep saves in 1× work units. Purchasing between ticks speeds up
+    // only the remaining work, without rerolling scores or skipping payout.
+    tournament.ticksRemaining = Math.max(0, tournament.ticksRemaining - modelingSpeed(s));
     if (tournament.ticksRemaining > 0) return;
     // Mobile allows equipping the lattice just before the tournament ends.
     // Preserve already-calculated rewards from older saves once; their original

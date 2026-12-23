@@ -180,11 +180,16 @@ test('an open game can save and load a fully installed update without a network 
     await expect(update).toHaveCount(0);
     const reset = button('Reset game');
     const before = await reset.boundingBox();
+    const theme = page.getByRole('combobox', { name: 'Theme' });
+    const themeBefore = await theme.boundingBox();
+    await expect(page.getByRole('note')).toContainText('Based on Universal Paperclips');
     revision = 'next';
     expect(await installUpdate(page)).toBe('activated');
     await expect(menu).toHaveAttribute('title', 'An app update is ready');
     await expect(update).toBeInViewport({ ratio: 1 });
     expect(await reset.boundingBox()).toEqual(before);
+    expect(await theme.boundingBox()).toEqual(themeBefore);
+    await expect(page.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html');
     await expect(count).toHaveText('2');
     await expect(page.locator('script[src="' + entry + '"]')).toHaveCount(1);
     expect(await stored()).toEqual([1, null]);

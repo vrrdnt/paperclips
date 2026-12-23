@@ -247,8 +247,12 @@ test('two-digit counts fit five tabs on a narrow phone, including expanded trans
     localStorage.setItem('upc_v2', save);
   }, readFileSync('dev-saves/06-phase3-space.json', 'utf8'));
   await openGame(page);
-  // A completed document can precede React's initial save load in WebKit.
-  await expect(page.locator('.project-tab-badge')).toHaveText('1');
+  // Wait for the saved space run with Autonomous Routines and Opening Book.
+  await expect(page.locator('.project-tab-badge')).toHaveText('2');
+  await page.locator('#section-tab-Projects').click();
+  await expect(page.getByRole('button', { name: /^Opening Book / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Autonomous Routines / })).toBeVisible();
+  await page.locator('#section-tab-Production').click();
   await expect(page.getByRole('tab')).toHaveCount(5);
   await change(page, { activeProjectIds: ALL_PROJECTS.slice(0, 12).map(p => p.id), projectFlags: {}, hiddenProjectIds: [] });
   const nav = page.getByRole('tablist');

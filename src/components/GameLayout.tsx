@@ -1,5 +1,3 @@
-import { tr } from '../i18n';
-import { useLocale } from '../i18n/react';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Stock } from '../game/state';
 import { useForeground } from '../hooks/useModalSurface';
@@ -44,7 +42,6 @@ const PanelSlot = memo(function PanelSlot({ section, visible, covered, children 
 
 /** Panel placement and navigation are presentation state, never part of a save. */
 export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; reconciling: boolean }) {
-  useLocale();
   const reveals = useLayoutReveals();
   const covered = !useForeground() || reconciling;
   // A direct subscription inside a panel would bypass the hidden slot.
@@ -82,12 +79,15 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
   if (holding && !investment) setHolding(null);
   const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } =
     useSectionNavigation(sections, inspection ? 'Production' : holding ? 'Strategy' : undefined);
-  // Selection only needs the shared project lists, flags and map position.
-  // Affordability still follows every frame, even on a hidden Projects tab.
-  const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU } = s;
+  // Memoize discovery by project lists and stage milestones. Recheck
+  // affordability every frame, even with Projects in the background.
+  const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU,
+    strategyEngineFlag, humanFlag, harvesterFlag, wireDroneFlag, spaceFlag, probesLaunched, dismantle } = s;
   const revealed = useMemo(() => hasProjects
-    ? getActiveProjects({ activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU })
-    : [], [hasProjects, activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU]);
+    ? getActiveProjects({ activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU,
+      strategyEngineFlag, humanFlag, harvesterFlag, wireDroneFlag, spaceFlag, probesLaunched, dismantle })
+    : [], [hasProjects, activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU,
+      strategyEngineFlag, humanFlag, harvesterFlag, wireDroneFlag, spaceFlag, probesLaunched, dismantle]);
   const projects = revealed.map(project => ({ project, canAfford: project.cost(s) }));
   // Restored projects are familiar. New arrivals stay unread until the section is opened.
   const [seenProjectIds, setSeenProjectIds] = useState(() => new Set(revealed.map(project => project.id)));
@@ -156,17 +156,6 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
       </main>
       {!postHuman && inspection && <Inspection snap={s} {...inspection} onClose={() => setInspection(null)} />}
       {investment && holding && <StockDialog selected={holding} stocks={s.stocks} onClose={closeHolding} />}
-
-        <footer style={{ textAlign: 'center', padding: '16px 0 4px', fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>{tr("gameLayout.basedOn")}{' '}
-          <a href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer"
-            style={{ color: 'var(--accent)', textDecoration: 'none' }}>{tr("gameLayout.universalPaperclips")}</a>
-          {' '}{tr("gameLayout.byFrankLantzAmpNyuGameCenterAll")}{' '}|{' '}
-          <a href="https://github.com/vrrdnt/paperclips" target="_blank" rel="noopener noreferrer"
-            style={{ color: 'var(--accent)', textDecoration: 'none' }}>{tr("gameLayout.vrrdntPaperclips")}</a>
-          {' '}|{' '}
-          <a href="/privacy.html"
-            style={{ color: 'var(--accent)', textDecoration: 'none' }}>{tr("gameLayout.privacyPolicy")}</a>
-        </footer>
     </div>
   </RevealContext.Provider>;
 }

@@ -67,7 +67,14 @@ test('the settings disclosure closes when focus leaves and returns focus on expo
   const more = page.getByRole('button', { name: 'More actions' });
   await more.focus();
   await page.keyboard.press('Enter');
-  await page.locator('#header-actions select').last().focus();
+  await page.getByRole('combobox', { name: 'Theme' }).focus();
+  for (const name of ['Universal Paperclips', 'vrrdnt/paperclips', 'Privacy Policy']) {
+    await page.keyboard.press('Tab');
+    const link = page.getByRole('link', { name });
+    await expect(link).toBeFocused();
+    await expect(link).toHaveCSS('outline-style', 'solid');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+  }
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Full history' })).toBeFocused();
   await expect(more).toHaveAttribute('aria-expanded', 'false');

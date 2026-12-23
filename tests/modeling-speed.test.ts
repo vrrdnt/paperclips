@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { AUTONOMY } from '../src/game/autonomy';
+import { AutonomousCycle } from '../src/game/offline';
+import { makeNextRun } from '../src/game/persistence';
+import { importSave, exportSave } from '../src/game/saveCodec';
+import { makeInitialState } from '../src/game/state';
+import { getActiveProjects, purchaseProject, updateProjects } from '../src/game/projects';
+import { MODELING, modelingSpeed, runTourney, STRATEGIES, tickTournament } from '../src/game/tournament';
+
+function setup() {
+  const s = makeInitialState(382);
+  s.projectsFlag = s.strategyEngineFlag = 1;
+  s.humanFlag = 0;
+  s.harvesterFlag = s.wireDroneFlag = 1;
+  s.strategies = [...STRATEGIES];
+  s.newTourneyCost = 16_000;
+  s.operations = s.standardOps = 50_000;
+  s.yomi = 60_000;
+  return s;
+}
+
+describe('Strategic Modeling upgrades', () => {
+  it('offers the book on both drone unlocks, then parallel play after a probe launch', () => {
+    const s = setup();
+    const offers = () => getActiveProjects(s).map(p => p.id).filter(id => id === MODELING.book || id === MODELING.parallel);
+    s.humanFlag = 1;
+    expect(offers()).toEqual([]);
+    expect(purchaseProject(s, 223)).toBe(false);
+    s.humanFlag = s.wireDroneFlag = 0;
+    expect(offers()).toEqual([]);
+    s.wireDroneFlag = 1;
+    updateProjects(s);
+    expect(offers()).toEqual([223]);
+    expect(s.activeProjectIds).not.toContain(223);
+    s.yomi = 9999;
+    expect(purchaseProject(s, 223)).toBe(false);
+    s.yomi++;
+    expect(purchaseProject(s, 224)).toBe(false);
+    expect(purchaseProject(s, 223)).toBe(true);
+    expect(s.yomi).toBe(0);
+    s.yomi = 50_000;
+    expect(offers()).toEqual([]);
+    expect(purchaseProject(s, 224)).toBe(false);
+    s.spaceFlag = 1;
+    expect(offers()).toEqual([]);
+    s.probesLaunched = 1;
+    expect(offers()).toEqual([224]);
+    expect(purchaseProject(s, 223)).toBe(false);
+    s.dismantle = 1;
+    expect(offers()).toEqual([]);
+    expect(purchaseProject(s, 224)).toBe(false);
+    s.dismantle = 0;
+    expect(purchaseProject(s, 224)).toBe(true);
+    expect(s.yomi).toBe(0);
+    expect(modelingSpeed(s)).toBe(4);
+    expect(offers()).toEqual([]);
+    expect(modelingSpeed(makeNextRun(s))).toBe(1);
+  });
+
+  it('checks the stage on stale offers and makes the book available to existing space saves', () => {
+    const s = setup();
+    s.harvesterFlag = s.wireDroneFlag = 0;
+    s.activeProjectIds = [223, 224];
+    expect(purchaseProject(s, 223)).toBe(false);
+    expect(purchaseProject(s, 224)).toBe(false);
+    s.activeProjectIds = [];
+    s.spaceFlag = s.probesLaunched = 1;
+    const before = structuredClone(s);
+    expect(getActiveProjects(s).map(p => p.id)).toEqual([223]);
+    expect(s).toEqual(before);
+    expect(purchaseProject(s, 223)).toBe(true);
+    expect(getActiveProjects(s).map(p => p.id)).toContain(224);
+    s.yomi--;
+    expect(purchaseProject(s, 224)).toBe(false);
+    expect(s.yomi).toBe(49_999);
+  });
+
+  it('accelerates the remaining work in place, across a save, and pays the last partial tick once', () => {
+    const s = setup();
+    s.spaceFlag = s.probesLaunched = 1;
+    s.autoTourneyFlag = 1;
+    expect(runTourney(s, 'GREEDY')).toBe(true);
+    const reward = s.currentTournament!.pendingYomi;
+    expect(reward).toBeGreaterThan(0);
+    for (let i = 0; i < 5401; i++) tickTournament(s);
+    const results = structuredClone(s.currentTournament);
+    const seed = s.randomState;
+    expect(results?.ticksRemaining).toBe(999);
+    expect(purchaseProject(s, 223)).toBe(true);
+    expect(s.currentTournament).toEqual(results);
+    expect(s.randomState).toBe(seed);
+    tickTournament(s);
+    expect(s.currentTournament?.ticksRemaining).toBe(997);
+    const loaded = importSave(exportSave(s));
+    expect(modelingSpeed(loaded)).toBe(2);
+    expect(loaded.currentTournament).toEqual(s.currentTournament);
+    expect(purchaseProject(loaded, 224)).toBe(true);
+    for (let i = 0; i < 249; i++) tickTournament(loaded);
+    expect(loaded.currentTournament?.ticksRemaining).toBe(1);
+    expect(loaded.yomi).toBe(0);
+    expect(loaded.operations).toBe(34_000);
+    tickTournament(loaded);
+    expect(loaded.yomi).toBe(reward);
+    expect(loaded.currentTournament).toMatchObject({ ticksRemaining: 0, pendingYomi: 0, baseYomi: 0 });
+    for (let i = 0; i < 299; i++) tickTournament(loaded);
+    expect(loaded.tourneyCount).toBe(1);
+    tickTournament(loaded);
+    expect(loaded.tourneyCount).toBe(2);
+    expect(loaded.operations).toBe(18_000);
+    expect(loaded.yomi).toBe(reward);
+    tickTournament(loaded);
+    expect(loaded.currentTournament?.ticksRemaining).toBe(6396);
+  });
+
+  it.each([[1, 64], [2, 32], [4, 16]])('handles %i× tournaments during offline play', (rate, seconds) => {
+    const s = setup();
+    s.projectFlags[AUTONOMY.routines] = 1;
+    s.spaceFlag = s.probesLaunched = 1;
+    if (rate >= 2) purchaseProject(s, 223);
+    if (rate === 4) purchaseProject(s, 224);
+    const before = s.yomi;
+    expect(runTourney(s, 'GREEDY')).toBe(true);
+    const reward = s.currentTournament!.pendingYomi;
+    new AutonomousCycle(s, seconds * 1000 - 10, () => 0).advance();
+    expect(s.currentTournament?.ticksRemaining).toBe(rate);
+    expect(s.yomi).toBe(before);
+    new AutonomousCycle(s, 10, () => 0).advance();
+    expect(s.yomi).toBe(before + reward);
+  });
+});

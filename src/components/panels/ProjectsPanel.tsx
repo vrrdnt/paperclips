@@ -67,7 +67,7 @@ const ProjectButton = memo(function ProjectButton({
         disabled={!canAfford}
         onClick={() => {
           if (id === 217 && !window.confirm(tr("projectsPanel.areYouSureYouWantToRestart"))) return;
-          game.act(purchaseProject, id);
+          if (game.act(purchaseProject, id)) game.save();
         }}
       >
         <span className="project-btn-title">{name}</span>

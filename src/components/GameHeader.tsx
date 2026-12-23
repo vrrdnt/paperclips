@@ -12,7 +12,6 @@ import { game } from '../game/runtime';
 import { subscribeToUpdate, updateReady } from '../pwa';
 import { useSaveClipboard } from '../hooks/useSaveClipboard';
 import { ClipTotal } from './ui/ClipTotal';
-import { autonomousMinutes, needsCentralCoordination } from '../game/autonomy';
 import { artifactMapUnlocked } from '../game/artifacts';
 import type { DisplaySnapshot } from '../store/useGameStore';
 import { Btn } from './ui/Btn';
@@ -261,12 +260,6 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                     {DENSITIES.map(value => <option key={value} value={value}>{tr(`density.${value}`)}</option>)}
                   </select>
                 </label>
-                <label className="header-preference theme-setting">
-                  <span>{tr('theme.title')}</span>
-                  <select value={theme} onChange={event => setTheme(event.target.value)}>
-                    {THEMES.map(value => <option key={value} value={value}>{tr(`theme.${value}`)}</option>)}
-                  </select>
-                </label>
                 {getLocales().length > 1 && <label className="header-preference language-setting">
                   <span>{tr('language.title')}</span>
                   <select aria-label={tr('language.choose')} value={getLocale()}
@@ -276,15 +269,34 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                     </option>)}
                   </select>
                 </label>}
+                <label className="header-preference theme-setting">
+                  <span>{tr('theme.title')}</span>
+                  <select value={theme} onChange={event => setTheme(event.target.value)}>
+                    {THEMES.map(value => <option key={value} value={value}>{tr(`theme.${value}`)}</option>)}
+                  </select>
+                </label>
+                {/* A late update stays within reach without displacing any menu control. */}
                 {menu === 'standard' && canUpdate && updateAction}
+                <div className="header-credits" role="note">
+                  <p>
+                    {tr('gameLayout.basedOn')}{' '}
+                    <a href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer">
+                      {tr('gameLayout.universalPaperclips')}
+                    </a>{' '}
+                    {tr('gameLayout.byFrankLantzAmpNyuGameCenterAll')}
+                  </p>
+                  <div>
+                    <a href="https://github.com/vrrdnt/paperclips" target="_blank" rel="noopener noreferrer">
+                      {tr('gameLayout.vrrdntPaperclips')}
+                    </a>
+                    <a href="/privacy.html">{tr('gameLayout.privacyPolicy')}</a>
+                  </div>
+                </div>
                 {other && <button type="button" className="header-action-menu-item"
                   aria-haspopup="dialog" onClick={openComparison}>
                   <Columns2 aria-hidden="true" size={15} />
                   <span>{tr('recovery.compare')}</span>
                 </button>}
-                <p className="header-idle-note" role="note">
-                  {needsCentralCoordination(snap) ? tr("gameHeader.centralCoordinationRequiredOfflineProgressIsPausedOpen") : autonomousMinutes(snap) ? tr("gameHeader.openBrowserTabsContinueRunningClosedSessionsAnd", { snap: autonomousMinutes(snap) }) : tr("gameHeader.openBrowserTabsContinueRunningUnlockAutonomousRoutines")}
-                </p>
               </div>
             )}
           </div>

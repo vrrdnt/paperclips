@@ -1,4 +1,5 @@
 import { openGame } from './openGame';
+import { startClock } from './startClock';
 import { renderText } from '../../src/i18n/core';
 import type { LocalizedText } from '../../src/i18n/message';
 import { test, expect, type Page } from '@playwright/test';
@@ -20,8 +21,7 @@ async function visibility(page: Page, state: 'visible' | 'hidden') {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-09-13T00:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-09-13T00:00:00Z'));
+  await startClock(page, new Date('2026-09-13T00:00:00Z'));
   const state = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
   await page.addInitScript(save => {
     if (!localStorage.getItem('upc_v2')) localStorage.setItem('upc_v2', JSON.stringify(save));
@@ -131,7 +131,7 @@ test('a browser page initially loaded in the background runs without waiting for
   expect((await liveState(page)).ticks).toBe(before.ticks + 305);
 });
 
-test('a months-old save with pending debt opens without catch-up and explains the policy', async ({ page }) => {
+test('a months-old save opens without catch-up and shows the offline limit in Projects', async ({ page }) => {
   const before = await liveState(page);
   await page.addInitScript(state => {
     localStorage.setItem('upc_v2', JSON.stringify({
@@ -145,8 +145,9 @@ test('a months-old save with pending debt opens without catch-up and explains th
   for (const key of ['clips', 'funds', 'ticks', 'randomState']) expect(after[key]).toBe(before[key]);
   expect(after).not.toHaveProperty('catchUpTicksRemaining');
   await expect(page.getByLabel('Catching up idle progress')).toHaveCount(0);
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await expect(page.getByRole('note')).toHaveText('Open browser tabs continue running. Unlock Autonomous Routines in Projects for offline progress after closing the game or backgrounding the Android app.');
+  await expect(page.getByRole('button', { name: /^Autonomous Routines / }))
+    .toHaveAccessibleName(/up to 5 minutes while away\. Unused time is discarded\./);
+  await expect(page.getByText(/Based on Universal Paperclips/)).toHaveCount(0);
 });
 
 test('closing and reopening a browser uses its purchased offline tier once', async ({ page, context }) => {
@@ -156,7 +157,8 @@ test('closing and reopening a browser uses its purchased offline tier once', asy
   await page.close();
   const reopened = await context.newPage();
   const later = new Date('2026-09-13T00:20:00Z');
-  await reopened.clock.install({ time: later }); await reopened.clock.pauseAt(later);
+  // The new page inherits the paused clock from its browser context.
+  await reopened.clock.setSystemTime(later);
   await openGame(reopened);
   await expect(reopened.getByText('Central coordination restored.', { exact: true })).toBeVisible();
   expect((await liveState(reopened)).ticks).toBe(before.ticks + 30000);
