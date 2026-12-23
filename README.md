@@ -93,6 +93,22 @@ all the way to **Think** and both drones stop. A powered factory can still
 make clips until the spare wire runs out. The numbers in the close-up show
 how fast each reserve is filling or draining at the current settings.
 
+### Probe design
+
+Open **Fleet** and tap a part of the Von Neumann probe. The brackets show
+which part the **−** and **+** buttons adjust. Pick another part on the
+drawing or use the subsystem list. You can inspect an empty mount without
+spending trust. Artifacts can fit hardware even with zero assigned points.
+
+| Flight and replication | Production and combat |
+| --- | --- |
+| ![Probe with engines, a dish, shielding and an assembly frame](tests/browser/fleet.spec.ts-snapshots/probe-survey-win32.png) | ![Equipped probe with a press, reel, grabber and turret](tests/browser/fleet.spec.ts-snapshots/probe-fitted-win32.png) |
+
+**Universe explored** magnifies the first 1% around the home planet, then
+traces a route between stars. The bar underneath always shows the actual
+percentage. Speed and Exploration work together. Each needs at least one
+point for the fleet to find new matter.
+
 ### Faster Strategic Modeling
 
 Open **Projects** after unlocking Strategic Modeling and both drone

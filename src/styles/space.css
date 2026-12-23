@@ -21,22 +21,22 @@
   padding: 0; border: 0; border-radius: 3px; touch-action: manipulation;
 }
 /* Leave the full touch target between the fixed bars on a rotated phone. */
-.wire-open .drone-line {
+.wire-open .drone-line, .probe-inspect .probe-print {
   max-height: max(96px, calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
 }
 .wire-open:is(:focus-visible, :hover) { outline: 1px solid var(--accent); outline-offset: -2px; }
 .wire-open:focus-visible { outline: 2px solid var(--focus); }
-/* WebKit can measure a step before subtracting the vertical scrollbar,
-   then cover the last digit. Reserve its width even on taller phones. */
-.wire-inspection .machine-interior {
+/* On rotation, WebKit can size the drawing before accounting for the
+   vertical scrollbar. Reserve its width even when the whole dialog fits. */
+:is(.wire-inspection, .probe-inspector) .machine-interior {
   overflow-y: scroll;
   /* Put the track in the dialog padding. Overlay scrollbars then keep
-     the full drawing aligned with the step buttons. */
+     the full drawing aligned with the controls. */
   margin-inline-end: -6px;
   padding-inline-end: 6px;
   scrollbar-color: var(--border2) transparent;
 }
-.wire-inspection .machine-interior::-webkit-scrollbar-track { background: transparent; }
+:is(.wire-inspection, .probe-inspector) .machine-interior::-webkit-scrollbar-track { background: transparent; }
 .wire-view { min-width: 0; color: var(--chart-neutral); }
 .wire-view .drone-line {
   max-height: 40dvh; border: 1px solid var(--border); background-color: var(--chart-bg);
@@ -117,6 +117,55 @@
 .wire-mill [data-supplied="partial"] dd { color: var(--accent); }
 
 /* ── Space / probe sliders ──────────────────────────────────────── */
+.probe-inspect, .probe-pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--chart-neutral);
+  background: var(--chart-bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  cursor: zoom-in;
+  touch-action: manipulation;
+}
+.probe-inspect { margin-bottom: 8px; }
+.probe-inspect:hover { border-color: var(--accent); }
+.probe-pick { cursor: pointer; }
+.probe-print {
+  --craft-ink: var(--chart-bg);
+  --craft-shadow: var(--border2);
+  --craft-metal: var(--chart-neutral);
+  --craft-plate: var(--text);
+  display: block;
+  width: 100%;
+  background-image: radial-gradient(circle, var(--border) .6px, transparent .9px);
+  background-size: 12px 12px;
+  background-position: center;
+}
+:root[data-theme="paper"] .probe-print {
+  --craft-ink: #272d32;
+  --craft-shadow: #64757e;
+  --craft-metal: #acbac1;
+  --craft-plate: #fffdf6;
+}
+.probe-inspector .probe-grid { font-size: inherit; margin-block: 12px 6px; }
+.probe-inspector .probe-grid .btn { width: 44px; height: 44px; font-size: 20px; }
+.probe-inspector select {
+  color: var(--text);
+  background-color: var(--console-bg);
+  font: inherit;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+.probe-inspector [role="status"] { margin-top: 10px; border-top: 1px solid var(--border2); }
+@media (min-width: 800px), (min-width: 530px) and (max-height: 500px) {
+  .probe-pick { position: sticky; top: 0; }
+  .probe-pick .probe-print { max-height: max(120px, calc(var(--dialog-height) - var(--dialog-top) - 125px)); }
+}
+
 .probe-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(2ch, auto) auto auto;
@@ -165,6 +214,7 @@
   background: repeating-linear-gradient(to left, var(--console-bg) 0 1px, transparent 1px 10%);
 }
 .universe-progress-fill { height: 100%; background: var(--accent); }
+.universe-progress[data-complete] .universe-progress-fill { background: var(--success); }
 
 /* ── Fleet receiver and battle report ─────────────────────────── */
 .combat-canvas, .listening-post {

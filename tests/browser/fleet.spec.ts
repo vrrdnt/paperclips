@@ -2,6 +2,7 @@ import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { A } from '../../src/game/artifacts';
+import { PROBE_ATTRIBUTES } from '../../src/game/probes';
 import type { GameState, Ship } from '../../src/game/state';
 
 async function openFleet(page: Page, width: number, changes: Partial<GameState> = {}) {
@@ -55,11 +56,19 @@ test('the exploration scale distinguishes the first probe from zero and almost c
   await openFleet(page, 320);
   const scale = page.getByRole('progressbar', { name: 'Universe explored' });
   const panel = page.locator('.section-card').filter({ has: scale });
+  const svg = scale.locator('svg');
+  let previous = '';
   for (const [colonized, text] of [[0, '0%'], [3.33e-24, '3.33E-24%'], [.027, '0.027%'],
-    [99.9, '99.9%'], [99.99999999999999, '99.99999999999999%'], [100, '100%']] as const) {
+    [1, '1%'], [25, '25%'], [50, '50%'], [75, '75%'], [99.9, '99.9%'], [99.99999999999999, '99.99999999999999%'], [100, '100%']] as const) {
     await update(page, { colonized });
     await expect(scale).toHaveAttribute('aria-valuenow', String(colonized));
     await expect(scale).toHaveAttribute('aria-valuetext', text);
+    await expect(svg).toHaveAttribute('data-region', colonized === 100 ? 'complete' : colonized < 1 ? 'local' : 'survey');
+    const next = await svg.innerHTML();
+    expect(next).not.toBe(previous);
+    await update(page, { ticks: 400 });
+    expect(await svg.innerHTML()).toBe(next);
+    previous = next;
     await expect(panel.locator('.stat-value').first()).toHaveText(text);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
@@ -98,6 +107,115 @@ for (const width of [320, 1280]) {
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 }
+
+for (const [name, modifications] of [
+  ['survey', { probeNav: 4, probeRep: 7, probeHaz: 4, probeFac: 0, probeHarv: 0, probeWire: 0, probeCombat: 0 }],
+  ['fitted', {}],
+] as const) {
+  test(`probe drawing baseline for ${name} equipment`, async ({ page }) => {
+    await openFleet(page, 390, { activeArtifacts: [], ...modifications });
+    await expect(page.locator('.probe-inspect')).toHaveScreenshot(`probe-${name}.png`);
+  });
+}
+
+test('survey route baseline between two systems', async ({ page }) => {
+  await openFleet(page, 390, { colonized: 46, probeCount: 1e6 });
+  await expect(page.locator('.universe-progress')).toHaveScreenshot('survey-route.png');
+});
+
+test('all eight probe fittings follow allocated points and stay still between edits', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openFleet(page, 390, { activeArtifacts: [], probeTrust: 40 });
+  const diagram = page.locator('.probe-inspect');
+  const grid = page.locator('.probe-grid');
+  const original = await diagram.innerHTML();
+  await update(page, { ticks: 4003, probeCount: 2e13 });
+  expect(await diagram.innerHTML()).toBe(original);
+  for (const [index, key] of PROBE_ATTRIBUTES.entries()) {
+    const part = diagram.locator(`[data-probe-part="${key}"]`);
+    const down = grid.locator('.probe-row').nth(index).getByRole('button', { name: /^Decrease / });
+    const up = grid.locator('.probe-row').nth(index).getByRole('button', { name: /^Increase / });
+    await expect(part).toHaveAttribute('data-level', '5');
+    const before = await part.innerHTML();
+    await expect(up).toBeDisabled();
+    await down.click();
+    await expect(part).toHaveAttribute('data-level', '4');
+    await expect(part).toHaveAttribute('data-selected', 'true');
+    expect(await part.innerHTML()).not.toBe(before);
+    await expect(diagram.locator('[data-level="5"]')).toHaveCount(7);
+    await up.click();
+    await expect(up).toBeDisabled();
+    expect(await part.innerHTML()).toBe(before);
+  }
+});
+
+test('probe inspection works with the keyboard and distinguishes artifacts from available trust', async ({ page }) => {
+  const artifact = A.ABANDONED_HYPERBOLIC_SOLITON;
+  await openFleet(page, 320, {
+    activeArtifacts: [artifact], collectedArtifacts: [artifact], probeSpeed: 0, probeTrust: 36,
+  });
+  const open = page.getByRole('button', { name: 'Inspect probe design' });
+  const dialog = page.getByRole('dialog', { name: 'Von Neumann Probe Design' });
+  await open.press('Enter');
+  const choose = dialog.getByRole('combobox', { name: 'Probe subsystem' });
+  await expect(choose).toHaveValue('probeSpeed');
+  await expect(dialog.getByRole('button', { name: 'Decrease Speed' })).toBeDisabled();
+  await expect(dialog.getByRole('status')).toContainText('3 effective, including 3 from artifacts.');
+  await dialog.getByRole('button', { name: 'Select next probe subsystem' }).press('Space');
+  await expect(choose).toHaveValue('probeNav');
+  await choose.selectOption('probeSpeed');
+  expect(await update(page)).toMatchObject({ speed: 0, trust: 36 });
+  const plus = dialog.getByRole('button', { name: 'Increase Speed' });
+  await plus.press('Enter');
+  await expect(plus).toBeDisabled();
+  await expect(dialog.getByRole('group', { name: 'Speed' })).toBeFocused();
+  await expect(dialog.getByRole('status')).toContainText('4 effective, including 3 from artifacts.');
+  await expect(dialog.locator('[data-probe-part="probeSpeed"]')).toHaveAttribute('data-level', '4');
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(open.locator('[data-probe-part="probeSpeed"]')).toHaveAttribute('data-level', '4');
+  expect(await update(page)).toMatchObject({ speed: 1, trust: 36 });
+});
+
+test('factory tap, rotation and Back preserve the live design without unlocking combat', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true });
+  try {
+    const page = await context.newPage();
+    const early = JSON.parse(readFileSync('dev-saves/06-phase3-space.json', 'utf8'));
+    await openFleet(page, 1024, {
+      ...early, projectFlags: { ...early.projectFlags, 131: 0 }, probeFac: 1, probeCombat: 0, activeArtifacts: [],
+    });
+    const before = await update(page);
+    const open = page.locator('.probe-inspect');
+    const dialog = page.getByRole('dialog', { name: 'Von Neumann Probe Design' });
+    await open.tap();
+    const picker = dialog.getByRole('combobox');
+    await expect(picker).toHaveValue('probeFac');
+    await expect(dialog.locator('[data-probe-part]')).toHaveCount(7);
+    await expect(picker.locator('option[value="probeCombat"]')).toHaveCount(0);
+    for (const [width, height] of [[320, 568], [690, 320], [1280, 800], [375, 620], [390, 760]]) {
+      await page.setViewportSize({ width, height });
+      await expect(picker).toHaveValue('probeFac');
+      await expect(dialog).toBeInViewport({ ratio: .99 });
+      expect(await dialog.locator('.machine-interior').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await picker.selectOption('probeHarv');
+    await expect(dialog.locator('[data-probe-part="probeHarv"]')).toHaveAttribute('data-selected', 'true');
+    await dialog.locator('.probe-pick').tap();
+    await expect(picker).toHaveValue('probeFac');
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect(page.locator('#section-tab-Fleet')).toHaveAttribute('aria-selected', 'true');
+    expect(await update(page)).toEqual(before);
+    await page.setViewportSize({ width: 690, height: 320 });
+    await expect.poll(() => open.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      return box.top >= document.querySelector('.app-header')!.getBoundingClientRect().bottom &&
+        box.bottom <= document.querySelector('.section-tabs')!.getBoundingClientRect().top;
+    })).toBe(true);
+  } finally { await context.close(); }
+});
 
 test('probe design stays with its controls across desktop, tablet and phone layouts', async ({ page }) => {
   await openFleet(page, 1280);

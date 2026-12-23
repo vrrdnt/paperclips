@@ -129,7 +129,7 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
         <span className="stat-value">{reading}</span>
       </div>
       <div
-        className="universe-progress"
+        className="universe-progress" data-complete={universeProgress === 100 || undefined}
         role="progressbar"
         aria-label={tr("spacePanel.universeExplored")}
         aria-valuemin={0}
@@ -137,7 +137,7 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
         aria-valuenow={universeProgress}
         aria-valuetext={reading}
       >
-        <OrbitChart />
+        <OrbitChart percent={universeProgress} deployed={s.probeCount >= 1} />
         <div className="universe-progress-track">
           <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
         </div>

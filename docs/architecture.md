@@ -152,6 +152,18 @@ triggers still use the values saved at the end of a tick. The exploration
 readout switches to scientific notation below 0.0001% and keeps the last
 fraction before completion distinct from 100%.
 
+The probe drawing reads the same effective ratings as the simulation. Each
+mount has a fixed area for picking it while empty. Visible hardware takes
+priority at shared edges. The inspector and compact panel share one set of
+allocation commands. The selected part is local to the panel and costs no
+trust. Part geometry has fixed upper bounds, even for a large imported fleet.
+
+The route around the home planet spreads out the powers of ten below 1%.
+From there the probe moves between systems in proportion to the remaining
+99 percentage points. Only completion marks the last star. The strip beneath
+the map always uses a linear scale. Both drawings are deterministic and
+leave the simulation clock and random sequence alone.
+
 React receives one battle report with the displayed counts, ratio inputs,
 scale, result and honor. Moving a ship alone leaves the report unchanged.
 The canvas reads positions directly from the same battle the report selects.
