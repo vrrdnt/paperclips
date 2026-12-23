@@ -38,6 +38,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   const [showArtifactMap, setShowArtifactMap] = useState(false);
   const closeArtifactMap = useCallback(() => setShowArtifactMap(false), []);
   const [showChangelog, setShowChangelog] = useState(false);
+  const closeChangelog = useCallback(() => setShowChangelog(false), []);
   // An update arriving mid-tap must not move any existing target, especially Reset.
   const [menu, setMenu] = useState<'closed' | 'standard' | 'update'>('closed');
   const showTopMenu = menu !== 'closed';
@@ -320,7 +321,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
       {fallback && <ExportDialog {...fallback} onCopied={showCopied} onClose={() => setFallback(null)} />}
 
-      {showChangelog && <ChangelogModal onClose={() => setShowChangelog(false)} />}
+      {showChangelog && <ChangelogModal onClose={closeChangelog} />}
     </>
   );
 }

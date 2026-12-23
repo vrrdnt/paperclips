@@ -247,13 +247,13 @@ html:has(dialog[open]) { overflow: hidden; }
 .changelog-dialog .changelog-list { min-height: 0; }
 @media (pointer: coarse), (max-width: 767px) {
   .btn.dialog-close { min-width: 48px; min-height: 48px; }
+  .changelog-search input, .changelog-version { min-height: var(--density-control-size, 48px); }
 }
 @media (max-width: 767px) {
-  .changelog-list, .sparkline-axis-label { font-size: 14px; }
-  .changelog-title, .changelog-subtitle, .changelog-version, .changelog-date, .changelog-commits, .changelog-entry-title, .changelog-entry ul { font-size: 14px; }
-  .changelog-modal-head, .changelog-list { padding: 8px 0; }
-  .changelog-entry-head { flex-wrap: wrap; gap: 4px 12px; }
-  .changelog-commits { overflow-wrap: anywhere; }
+  .sparkline-axis-label, .changelog-version, .changelog-subtitle, .changelog-entry time { font-size: 14px; }
+}
+@media (max-height: 440px) {
+  .changelog-search { margin: 6px 0; }
 }
 .autonomous-overlay[open] {
   position: fixed;

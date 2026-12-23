@@ -215,88 +215,85 @@
   }
 }
 
-/* Modal shell */
-.changelog-modal-head {
+/* Version history */
+.changelog-modal-head, .changelog-entry-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
 }
-
-.changelog-title {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.changelog-title { color: var(--text); font-size: 16px; font-weight: 600; }
+.changelog-modal-head .btn { flex-shrink: 0; }
+.changelog-subtitle, .changelog-entry time {
+  color: var(--text-dim);
+  font: 12px var(--font-mono);
+}
+.changelog-subtitle { margin-top: 3px; user-select: text; }
+.changelog-search {
+  flex: none;
+  position: relative;
+  margin: 12px 0;
+  color: var(--text-dim);
+}
+.changelog-search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.changelog-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--density-control-size, 40px);
+  padding: 7px 10px;
+  padding-inline-start: 34px;
+  background: var(--panel2);
   color: var(--text);
+  font: 16px var(--font-body);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
 }
-
-.changelog-subtitle {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 10px;
-}
-
+.changelog-search input::placeholder { color: var(--text-dim); }
 .changelog-list {
   overflow: auto;
-  padding: 12px;
-}
-
-.changelog-entry {
-  padding-bottom: 14px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.changelog-entry:last-child {
-  padding-bottom: 0;
-  margin-bottom: 0;
-  border-bottom: 0;
-}
-
-.changelog-entry-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.changelog-version {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.changelog-date,
-.changelog-commits {
-  color: var(--text-muted);
-  font-size: 10px;
-}
-
-.changelog-entry-title {
-  margin-top: 2px;
-  color: var(--text-dim);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.changelog-commits {
-  margin-top: 3px;
-  font-family: var(--font-mono);
-}
-
-.changelog-entry ul {
-  margin: 7px 0 0 15px;
-  color: var(--text-dim);
-  font-size: 11px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-color: var(--border2) var(--panel2);
+  scroll-padding-block: 10px;
+  padding: 4px 10px 6px 2px;
+  font-size: 14px;
   line-height: 1.45;
+  color: var(--text-dim);
 }
-
-.changelog-entry li + li {
-  margin-top: 5px;
+.changelog-list:focus-visible { outline-offset: -2px; }
+.changelog-list [role="status"]:not(:empty) { margin-bottom: 8px; }
+.changelog-list h3, .changelog-list h4 { color: var(--text); font-size: 14px; }
+.changelog-preview h3 { color: var(--accent); font-size: 16px; }
+.changelog-history {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border2);
 }
+.changelog-preview + .changelog-history { margin-top: 20px; }
+.changelog-entry { padding-bottom: 12px; }
+.changelog-entry + .changelog-entry { border-top: 1px solid var(--border); }
+.changelog-entry-head { flex-wrap: wrap; }
+.changelog-version {
+  min-height: var(--density-control-size, 36px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 600 13px var(--font-mono);
+  color: var(--accent);
+  text-decoration: none;
+}
+.changelog-version:hover { text-decoration: underline; }
+.changelog-version:focus-visible { outline-offset: -1px; }
+.changelog-list ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.changelog-list li::marker { color: var(--text-dim); }
+.changelog-preview li::marker { color: var(--accent); }
+.changelog-list li + li { margin-top: 6px; }
 
 /* Leave space for the number even when the artifact map is unlocked. */
 @media (max-width: 380px) {

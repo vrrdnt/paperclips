@@ -6,6 +6,16 @@ the [README](README.md#afk-and-background-behavior) for current behavior.
 
 ## Unreleased
 
+### Workshop preview
+
+- Inspect the reel, drive, press and belt. A first MegaClipper replaces the AutoClipper with a twin press.
+- Follow a batch of matter through the drone handoff, wire rollers and factory. Stocked stages can run while the others wait.
+- Read the same quantum dials on phone and desktop. Open a stock to see its fictional company, price history and your position.
+- Preview or download an available pre-update save before importing. Compare recoverable games after a conflict with another window.
+- Search the in-app changelog by topic, date or version. Each earlier version links to its own GitHub history.
+
+### Earlier changes
+
 - Kept strategic modeling payoff labels intact by sizing the label column to its text; unusually long translations can scroll within the matrix without clipping the panel.
 - Kept Work/Think as a slider for both drone and probe swarms on every device, with a subtle two-tone track, center mark, and emphasis on the favored side.
 - Added a Projects tab count, a green check for purchasable projects, and a pale dot for newly revealed projects. Opening Projects clears the new-project indicator.
