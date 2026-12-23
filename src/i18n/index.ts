@@ -39,6 +39,11 @@ export function setLocale(locale: string, persist = true): boolean {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = catalog.locale;
     document.documentElement.dir = catalog.direction;
+    document.title = tr('app.title');
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const appName = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    if (description) description.content = tr('app.description');
+    if (appName) appName.content = tr('gameHeader.paperclips');
   }
   if (persist) { try { localStorage.setItem(LOCALE_STORAGE_KEY, locale); } catch { /* In-memory preference still works. */ } }
   for (const listener of listeners) listener();

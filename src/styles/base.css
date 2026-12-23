@@ -6,11 +6,15 @@
   font-display: swap;
 }
 
+/* Keep all three selectors and a late update within reach on a phone.
+   Labels can wrap without reducing the touch target of the selector. */
 .header-preference {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 60%;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
   color: var(--text);
   font-size: 14px;
 }

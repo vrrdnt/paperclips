@@ -2,7 +2,7 @@ import { getOtherSave, subscribeToOtherSave } from '../browser/upgradeBackup';
 import { CompareSaves } from './CompareSaves';
 import { downloadBackup } from '../browser/backup';
 import { ImportDialog, ExportDialog, type ExportFallback } from './SaveDialogs';
-import { tr, translate, getLocale, getLocales, setLocale } from '../i18n';
+import { tr, translate, getLocales, setLocale } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
@@ -23,7 +23,7 @@ const subscribeToSave = (notify: () => void) => game.subscribe(notify);
 const getSaveWarning = () => game.saveWarning;
 
 export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
-  useLocale();
+  const locale = useLocale();
   const canUpdate = useSyncExternalStore(subscribeToUpdate, updateReady);
   const other = useSyncExternalStore(subscribeToOtherSave, getOtherSave);
   const [comparison, setComparison] = useState<'new' | 'open' | 'seen'>('new');
@@ -270,7 +270,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 </label>
                 {getLocales().length > 1 && <label className="header-preference language-setting">
                   <span>{tr('language.title')}</span>
-                  <select aria-label={tr('language.choose')} value={getLocale()}
+                  <select aria-label={tr('language.choose')} value={locale}
                     onChange={event => setLocale(event.target.value)}>
                     {getLocales().map(option => <option key={option.locale} value={option.locale} lang={option.locale}>
                       {option.name}
@@ -293,11 +293,19 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                     </a>{' '}
                     {tr('gameLayout.byFrankLantzAmpNyuGameCenterAll')}
                   </p>
+                  <p>
+                    {tr('language.chineseCredit')} ·{' '}
+                    <a href="https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146" target="_blank" rel="noopener noreferrer">
+                      CLOT-LIU
+                    </a>
+                  </p>
                   <div>
                     <a href="https://github.com/vrrdnt/paperclips" target="_blank" rel="noopener noreferrer">
                       {tr('gameLayout.vrrdntPaperclips')}
                     </a>
-                    <a href="/privacy.html">{tr('gameLayout.privacyPolicy')}</a>
+                    <a href={locale === 'zh-Hans' ? '/privacy.zh-Hans.html' : '/privacy.html'}>
+                      {tr('gameLayout.privacyPolicy')}
+                    </a>
                   </div>
                 </div>
                 {other && <button type="button" className="header-action-menu-item"

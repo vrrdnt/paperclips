@@ -53,6 +53,23 @@ const decimal = new Map<number, ReturnType<typeof numberFormat>>();
 const compact = numberFormat({ notation: 'compact', maximumFractionDigits: 1 });
 const largeCompact = numberFormat({ notation: 'scientific', maximumFractionDigits: 3 });
 
+// CLOT-LIU's Simplified Chinese scale groups digits in fours. Native compact
+// formatting stops adding units long before the game's later stages.
+const chineseUnits = [
+  '', '万', '亿', '兆', '京', '垓', '秭', '穰', '沟', '涧', '正', '载',
+  '极', '恒河沙', '阿僧祇', '那由他', '不可思议', '无量', '大数',
+];
+const chineseMantissa = numberFormat({ maximumFractionDigits: 1, useGrouping: false });
+
+function chineseCompact(n: number, locale: string): string {
+  const magnitude = Math.abs(n);
+  if (magnitude < 1e4) return grouped(Math.round(n), locale);
+  let group = Math.floor(Math.log10(magnitude) / 4);
+  if (magnitude / 10 ** (4 * group) >= 9999.95) group++;
+  if (group >= chineseUnits.length) return largeCompact(n, locale);
+  return chineseMantissa(n / 10 ** (4 * group), locale) + chineseUnits[group];
+}
+
 export function formatNumber(value: NumberValue, catalog: LocaleCatalog = ENGLISH): string {
   const n = Number.isFinite(value.number) ? value.number : 0;
   const locale = catalog.numberLocale;
@@ -62,6 +79,7 @@ export function formatNumber(value: NumberValue, catalog: LocaleCatalog = ENGLIS
     return value.style === 'compact' ? spellf(n) : formatWithCommas(n, value.decimals);
   }
   if (value.style === 'compact') {
+    if (catalog.locale === 'zh-Hans') return chineseCompact(n, locale);
     // CLDR compact units are finite. Do not expand late-game values into dozens of digits.
     return Math.abs(n) >= 1e15 ? largeCompact(n, locale) : compact(n, locale);
   }

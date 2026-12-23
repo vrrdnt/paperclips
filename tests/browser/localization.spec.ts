@@ -83,6 +83,37 @@ for (const width of [320, 390, 768, 1280]) {
   }
 }
 
+for (const [file, width] of [
+  ['01-phase1-start.json', 320], ['05-phase2-swarm.json', 390], ['06-phase3-space.json', 320],
+  ['07-phase3-endgame.json', 1280],
+] as const) {
+  test(`Simplified Chinese preserves the running save in ${file} at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await load(page, file, 'en');
+    const before = await saved(page);
+    await page.getByRole('button', { name: 'More actions' }).click();
+    const menu = page.locator('.language-setting select');
+    await menu.selectOption('zh-Hans');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+    await expect(page).toHaveTitle('宇宙回形针');
+    await expect(page.getByRole('link', { name: '隐私政策' })).toHaveAttribute('href', '/privacy.zh-Hans.html');
+    await expect(page.getByRole('link', { name: 'CLOT-LIU' })).toHaveAttribute('href',
+      'https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146');
+    await page.keyboard.press('Escape');
+    await noOverflow(page);
+    for (const tab of await page.locator('.section-tabs [role="tab"]').all()) {
+      await tab.click();
+      await noOverflow(page);
+    }
+    await page.getByRole('button', { name: '更多操作' }).click();
+    await menu.selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Universal Paperclips');
+    await expect(page.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html');
+    expect(await saved(page)).toBe(before);
+  });
+}
+
 test('language selection persists without resetting navigation, logs, or game state', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await load(page, '06-phase3-space.json', 'en');

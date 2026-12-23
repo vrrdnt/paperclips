@@ -6,6 +6,14 @@ the [README](README.md#afk-and-background-behavior) for current behavior.
 
 ## Unreleased
 
+### Fleet and language
+
+- Choose 简体中文 in **More actions → Language**. The Simplified Chinese edition adapts [CLOT-LIU’s translation](https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146) for 2.0, including the privacy page and offline play.
+- Universe explored keeps every leading zero. The flight display shows the fitted probe and its effective speed.
+- Work and Think keep moving after you release the slider. Each station runs at its assigned share of full speed.
+- Beg for More Wire disappears when the shortage ends. A stale offer cannot spend Trust.
+- Under **More actions → Settings**, hide graphics, reduce motion or increase contrast without changing your saved game.
+
 ### Workshop preview
 
 - Inspect the reel, drive, press and belt. A first MegaClipper replaces the AutoClipper with a twin press.

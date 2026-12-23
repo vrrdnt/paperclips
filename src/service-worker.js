@@ -94,7 +94,8 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html')) {
     event.respondWith(cached('/').then(response => response || fetch(request)));
   } else if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, url.pathname === '/privacy.html' ? '/privacy.html' : '/'));
+    const page = url.pathname.endsWith('.html') && files.includes(url.pathname);
+    event.respondWith(networkFirst(request, page ? url.pathname : '/'));
   } else if (!url.search && files.includes(url.pathname)) {
     event.respondWith(cached(url.pathname).then(response => response || fetch(request)));
   }

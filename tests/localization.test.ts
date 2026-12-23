@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import chinese from '../src/i18n/locales/zh-Hans.json';
 import { ENGLISH, formatNumber, matchLocale, renderMessage, renderText, validateCatalog, type LocaleCatalog } from '../src/i18n/core';
 import { numberValue, compactValue } from '../src/i18n/message';
 import { strategyText, choiceText, tournamentSummaryText } from '../src/i18n/gameText';
@@ -20,6 +21,21 @@ const french: LocaleCatalog = { locale: 'fr', name: 'Français', direction: 'ltr
 } };
 
 describe('catalogs and presentation', () => {
+  it('preserves Chinese project names, strategy labels and four-digit units', () => {
+    const zh = chinese as LocaleCatalog;
+    expect(validateCatalog(zh)).toEqual([]);
+    expect(renderMessage('projects.1.title', {}, zh)).toBe('改进自动回形针机');
+    expect(renderText(strategyText('GREEDY'), zh)).toBe('贪婪');
+    for (const [n, label] of [[9000, '9,000'], [12345, '1.2万'], [99999999, '1亿'],
+      [1e8, '1亿'], [5e27, '5000秭'], [3e55, '3000恒河沙']] as const) {
+      expect(formatNumber(compactValue(n), zh)).toBe(label);
+    }
+    expect(formatNumber(compactValue(1e80), zh)).toContain('E80');
+    for (const [id, cost] of [[102, 1e21], [46, 5e27], [132, 5e31]] as const) {
+      expect(renderMessage(`projects.${id}.priceTag`, {}, zh)).toContain(formatNumber(compactValue(cost), zh));
+    }
+  });
+
   it('validates the English source and a partial catalog', () => {
     expect(validateCatalog(ENGLISH)).toEqual([]);
     expect(validateCatalog(french)).toEqual([]);

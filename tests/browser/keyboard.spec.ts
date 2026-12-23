@@ -68,7 +68,7 @@ test('the settings disclosure closes when focus leaves and returns focus on expo
   await more.focus();
   await page.keyboard.press('Enter');
   await page.getByRole('combobox', { name: 'Theme' }).focus();
-  for (const name of ['Universal Paperclips', 'vrrdnt/paperclips', 'Privacy Policy']) {
+  for (const name of ['Universal Paperclips', 'CLOT-LIU', 'vrrdnt/paperclips', 'Privacy Policy']) {
     await page.keyboard.press('Tab');
     const link = page.getByRole('link', { name });
     await expect(link).toBeFocused();

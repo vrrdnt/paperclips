@@ -174,8 +174,8 @@ artifacts to probe attributes. Trust bars show assigned points. Bonuses are
 separate, so changing equipment never spends or refunds trust. The controls
 quote the current design, including commands between simulation ticks. Project
 triggers still use the values saved at the end of a tick. The exploration
-readout switches to scientific notation below 0.0001% and keeps the last
-fraction before completion distinct from 100%.
+readout keeps every leading zero and up to eleven significant digits in decimal
+form. Extra precision near completion keeps the last fraction distinct from 100%.
 
 The probe drawing reads the same effective ratings as the simulation. Each
 mount has a fixed area for picking it while empty. Visible hardware takes
@@ -212,8 +212,10 @@ Unaffordable controls use dark flat fills, dashed borders, and readable muted
 labels. Their native disabled actions and purchase eligibility remain unchanged.
 
 Both swarms use a native Work/Think slider. Each unit of its 0–200 range
-shifts half a percentage point between work and thinking. The instrument
-follows the control without an animation timer. `swarmForecast` shares the
+shifts half a percentage point between work and thinking. The press or arm
+and the matrix advance independently with game time, each at its share of
+full speed. Hidden panels and reduced motion suspend the animation.
+`swarmForecast` shares the
 simulation's status, payout and rate calculations. The estimate assumes the
 current population and focus hold. It includes the extra tick to release
 a completed gift. When generation stops, accumulated progress stays visible.
@@ -263,6 +265,11 @@ scroll focused controls clear of the sticky header and bottom tabs. Settings
 close when focus moves outside, while Escape and completed actions return
 focus to the disclosure. Dialogs retain native focus containment and can
 still close when a webview blocks history entries.
+
+Beg for More Wire is available only while there is no usable wire or
+sellable inventory and neither cash nor portfolio value can cover a spool.
+Selection and purchase both check this condition even for a previously saved
+offer. Clearing the shortage retires the offer without marking it completed.
 
 The Projects tab counts the same revealed projects as its panel. A green check
 indicates at least one currently affordable project; a pale dot independently

@@ -1,6 +1,9 @@
 {
   "name": "Paperclips",
   "short_name": "Paperclips",
+  "lang": "en",
+  "name_localized": { "zh-Hans": "宇宙回形针" },
+  "short_name_localized": { "zh-Hans": "回形针" },
   "description": "A mobile-friendly fan reskin of Universal Paperclips.",
   "start_url": "/",
   "scope": "/",

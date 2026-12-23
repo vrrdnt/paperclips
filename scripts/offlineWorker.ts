@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 const shell = [
-  '/privacy.html', '/manifest.webmanifest', '/favicon.svg',
+  '/privacy.html', '/privacy.zh-Hans.html', '/privacy.css',
+  '/manifest.webmanifest', '/favicon.svg',
   '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png',
   '/icons/maskable-icon-512.png',
 ];

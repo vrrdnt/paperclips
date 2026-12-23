@@ -97,6 +97,9 @@ show exploration activity.
 Set the swarm all the way to **Think** and the drones stop. A powered factory can still
 make clips until the spare wire runs out. The numbers in the close-up show
 how fast each reserve is filling or draining at the current settings.
+On **Computing**, the workshop and matrix keep moving after you release
+the slider. At 75% Work and 25% Think, the workshop runs at three quarters
+of its full speed and the matrix at one quarter of its own.
 
 ### Probe design
 
@@ -109,10 +112,11 @@ spending trust. Artifacts can fit hardware even with zero assigned points.
 | --- | --- |
 | ![Probe with engines, a dish, shielding and an assembly frame](tests/browser/fleet.spec.ts-snapshots/probe-survey-win32.png) | ![Equipped probe with a press, reel, grabber and turret](tests/browser/fleet.spec.ts-snapshots/probe-fitted-win32.png) |
 
-**Universe explored** magnifies the first 1% around the home planet, then
-traces a route between stars. The bar underneath always shows the actual
-percentage. Speed and Exploration work together. Each needs at least one
-point for the fleet to find new matter.
+**Universe explored** shows the full decimal percentage, including all
+leading zeros. The flight display follows your fitted probe. **Effective
+speed** estimates how fast the exploration front advances. Discovery
+depends on fleet size, Speed and Exploration. Both attributes need at least
+one point. If progress slows, check whether your probe count is falling.
 
 ### Faster Strategic Modeling
 
@@ -162,6 +166,8 @@ engine sells that holding, the window keeps its last displayed figures.
   with a separate World map tab and a name/effect filter when more than eight
   items are available.
 - Open **More actions** for backups, the changelog and display preferences.
+  **Language** switches between English and 简体中文, including offline.
+  In **Settings**, hide the graphics, reduce motion or increase contrast.
   The credits, repository and privacy policy appear below **Theme**.
   **Interface density** defaults to Auto. Compact uses tighter spacing and
   40 px touch controls. Comfortable gives regular controls at least 48 px.
@@ -229,8 +235,15 @@ closing the game, only progress already processed and saved is retained.
 ## Maintenance notes
 
 To contribute a translation, see the [localization guide](docs/localization.md).
-Languages use JSON catalogs with English fallback; gameplay and saves keep their
-existing identifiers. English is currently the only production language.
+Choose English or 简体中文 under **More actions → Language**. Gameplay and
+saves keep their existing identifiers. The Simplified Chinese catalog adapts
+[CLOT-LIU’s translation](https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146)
+for the 2.0 interface.
+
+The [Dependabot configuration](.github/dependabot.yml) schedules Monday checks
+for npm, GitHub Actions and Android Gradle. It groups minor and patch updates
+by ecosystem and leaves major upgrades for separate review. GitHub reads
+[the configuration on the default branch](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuring-dependabot-version-updates).
 
 The app uses React 18, TypeScript, Vite, and Zustand display snapshots over an
 independent simulation. Maintenance checks use Node.js 24 and Windows Chromium
