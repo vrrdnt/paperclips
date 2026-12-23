@@ -205,6 +205,10 @@
 /* Larger touch and comfort targets come from the shared button minimums. */
 .probe-grid .btn { width: 30px; height: 30px; padding: 0; font-size: 16px; }
 
+/* Reserve a full row before additional survey digits can move the trust
+   controls under a held pointer. */
+.stat-row > [data-small-survey] { flex-basis: 100%; }
+
 .universe-progress {
   position: relative;
   margin: 6px 0 12px;

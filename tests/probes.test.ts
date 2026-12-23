@@ -47,9 +47,14 @@ describe('fleet accounting', () => {
 });
 
 describe('exploration readings', () => {
+  it('keeps small survey gains visible with all the leading zeros', () => {
+    expect(formatExploration(3.71036252908e-15)).toBe('0.0000000000000037103625291%');
+    expect(formatExploration(3.710362529747e-15)).toBe('0.0000000000000037103625297%');
+  });
+
   it('reserves 0 and 100 for the actual endpoints and localizes decimal separators', () => {
-    expect(formatExploration(3.33e-24)).toBe('3.33E-24%');
-    expect(formatExploration(3.33e-24, { ...ENGLISH, numberLocale: 'de-DE' })).toContain('3,33');
+    expect(formatExploration(3.33e-24)).toBe('0.00000000000000000000000333%');
+    expect(formatExploration(3.33e-24, { ...ENGLISH, numberLocale: 'de-DE' })).toContain('0,00000000000000000000000333');
     expect(formatExploration(99.99999999999999)).toBe('99.99999999999999%');
     expect(formatExploration(99.9)).toBe('99.9%');
     expect(formatExploration(0)).toBe('0%');

@@ -73,14 +73,12 @@ export function formatNumber(value: NumberValue, catalog: LocaleCatalog = ENGLIS
   return format(value.decimals ? n : Math.floor(n), locale);
 }
 
-const percentOptions = { style: 'unit', unit: 'percent', maximumSignificantDigits: 6 } as const;
+const percentOptions = { style: 'unit', unit: 'percent', maximumSignificantDigits: 11 } as const;
 const percentage = numberFormat(percentOptions);
-const tinyPercentage = numberFormat({ ...percentOptions, notation: 'scientific' });
 const nearCompletion = numberFormat({ ...percentOptions, maximumSignificantDigits: 17 });
 
-/** Already a percent. Keep tiny discoveries legible and reserve 100% for completion. */
+/** Already a percent. Significant digits preserve leading zeros and small survey gains. */
 export function formatExploration(percent: number, catalog: LocaleCatalog = ENGLISH): string {
-  if (percent > 0 && percent < .0001) return tinyPercentage(percent, catalog.numberLocale);
   if (percent > 99.9999 && percent < 100) return nearCompletion(percent, catalog.numberLocale);
   return percentage(percent, catalog.numberLocale);
 }

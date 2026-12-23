@@ -58,7 +58,8 @@ test('the exploration scale distinguishes the first probe from zero and almost c
   const panel = page.locator('.section-card').filter({ has: scale });
   const svg = scale.locator('svg');
   let previous = '';
-  for (const [colonized, text] of [[0, '0%'], [3.33e-24, '3.33E-24%'], [.027, '0.027%'],
+  for (const [colonized, text] of [[0, '0%'], [3.33e-24, '0.00000000000000000000000333%'],
+    [3.71036252908e-15, '0.0000000000000037103625291%'], [.027, '0.027%'],
     [1, '1%'], [25, '25%'], [50, '50%'], [75, '75%'], [99.9, '99.9%'], [99.99999999999999, '99.99999999999999%'], [100, '100%']] as const) {
     await update(page, { colonized });
     await expect(scale).toHaveAttribute('aria-valuenow', String(colonized));

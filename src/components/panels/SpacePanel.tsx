@@ -131,7 +131,9 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
     <SectionCard titleKey="spacePanel.spaceExploration" icon={<Globe size={14} />}>
       <div className="stat-row">
         <span className="stat-label">{tr("spacePanel.universeExplored")}</span>
-        <span className="stat-value">{reading}</span>
+        <span className="stat-value" data-small-survey={universeProgress > 0 && universeProgress < .0001 ? true : undefined}>
+          {reading}
+        </span>
       </div>
       <div
         className="universe-progress" data-complete={universeProgress === 100 || undefined}
