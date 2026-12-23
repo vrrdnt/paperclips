@@ -1,0 +1,36 @@
+version: 2
+updates:
+  # Keep compatible version updates together. Leave majors and security
+  # fixes separate so they can be reviewed and released independently.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      android-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
