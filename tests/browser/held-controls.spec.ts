@@ -69,3 +69,74 @@ test('scrolling a control away prevents a held mouse from clicking through the p
   await page.mouse.up();
   await expect(clips).toHaveText('0');
 });
+
+test('releasing before the first repeat cancels when a resize shifts the purchase', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  const { make, clips } = await start(page);
+  const before = (await make.boundingBox())!;
+  await page.mouse.down();
+  await page.setViewportSize({ width: 800, height: 850 });
+  const after = (await make.boundingBox())!;
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(10);
+  await page.mouse.up();
+  await expect(clips).toHaveText('0');
+  await make.tap();
+  await expect(clips).toHaveText('1');
+});
+
+test('a shrinking or covered purchase cannot repeat from under a captured pointer', async ({ page }) => {
+  const { make, clips } = await start(page);
+  await page.mouse.down();
+  await make.evaluate(button => {
+    button.style.minWidth = '0';
+    button.style.width = '48px';
+  });
+  await page.clock.runFor(1300);
+  await page.mouse.up();
+  await expect(clips).toHaveText('0');
+  await make.evaluate(button => button.removeAttribute('style'));
+  await make.hover();
+  await page.mouse.down();
+  await page.evaluate(() => {
+    const overlay = document.createElement('div');
+    overlay.id = 'cover';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999';
+    document.body.append(overlay);
+  });
+  await page.clock.runFor(1100);
+  await page.mouse.up();
+  await expect(clips).toHaveText('0');
+  await page.locator('#cover').evaluate(overlay => overlay.remove());
+  await make.click();
+  await expect(clips).toHaveText('1');
+});
+
+test('a touch that ends outside the movement allowance cannot click without a move event', async ({ page }) => {
+  const { make, clips } = await start(page);
+  const rect = (await make.boundingBox())!;
+  const pointer = {
+    pointerId: 38, pointerType: 'touch', isPrimary: true, button: 0,
+    clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2,
+  };
+  await make.dispatchEvent('pointerdown', pointer);
+  await make.dispatchEvent('pointerup', { ...pointer, clientX: pointer.clientX + 24 });
+  await make.dispatchEvent('click', { detail: 1 });
+  await expect(clips).toHaveText('0');
+  await make.tap();
+  await expect(clips).toHaveText('1');
+});
+
+test('keyboard activation during a hold does not turn the release into another purchase', async ({ page }) => {
+  const { make, clips } = await start(page);
+  await page.mouse.down();
+  await page.clock.runFor(550);
+  await expect(clips).toHaveText('1');
+  await make.press('Enter');
+  await expect(clips).toHaveText('2');
+  await page.mouse.up();
+  await expect(clips).toHaveText('2');
+  await make.press('Space');
+  await expect(clips).toHaveText('3');
+  await make.click();
+  await expect(clips).toHaveText('4');
+});

@@ -54,10 +54,12 @@ of the header and tabs. Otherwise the section reopens at its saved offset.
 Imports and new runs reset these offsets. Removing the active section
 returns the player to Production. `PanelVisibility` cancels held buttons in
 hidden sections. A held button watches only its initiating pointer. Releasing
-after a repeat suppresses the browser's final click. Moving off the control,
-scrolling it away, losing window focus, hiding or freezing the page and
-changing density cancel the hold. None of these presentation changes call
-runtime pause/resume.
+after a repeat suppresses the browser's final click even if the player
+also used the keyboard. Before repeating or accepting a short tap, the
+control checks its position and the target under the pointer. This catches
+a layout shift, a narrowing button or a new overlay without a move event.
+Moving off the control, scrolling it away, losing focus, hiding or freezing
+the page and changing density cancel the hold without pausing the game.
 
 The Investments table opens a company profile for a single purchase.
 `companyFor` derives the fictional name, town and line of work from the
