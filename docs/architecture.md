@@ -157,6 +157,15 @@ still yields a sale. The price control shows the result without changing the
 player's price. The two clipper capacity readings use the simulation's output
 before the wire limit, including the current artifact multipliers.
 
+The workshop samples actual clip production. `gearFor` keeps the shaft at
+its current angle when an upgrade changes the drive ratio. A quarter turn
+of the MegaClipper advances both lanes by one row. `twinOffset` recovers
+the belt position from that angle when a close-up opens. The punches close
+at 45 degrees, and the clips slide off the dies at 67.5 degrees. From there
+the frame clock carries them onto the belt even if the last wire was used.
+Both ends of the belt share the same gravity. These poses and flight times
+stay out of the simulation and save format.
+
 RevTracker averages up to ten seconds of receipts from `incomeTracker`.
 To count clips across price changes, `sampleSales` tracks the difference in
 `clipsSold` over elapsed simulation ticks, even on another tab. It starts

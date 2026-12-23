@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { clipPath, lane } from './clipGeometry';
+import { clipPath, lane, pressLift } from './clipGeometry';
 
 // Coordinates in the plane of the outlet. A unit towards the viewer
 // moves one right and .92 down here: the cabinet's -.46 shear turns that
@@ -133,7 +133,7 @@ const punches = <Pair className="workshop-ram"><Punch /></Pair>;
 // Each quarter turn advances the belt by one pitch. At bottom dead
 // center the shoes meet the beds 14 units above the conveyor.
 export function TwinPress({ angle, reinforced }: { angle: number; reinforced: boolean }) {
-  const lift = 12.5 * (1 + Math.cos(angle * 4 * Math.PI / 180));
+  const lift = pressLift(angle);
   return <>
     {bed}
     <g transform="translate(-10 -9.2)">

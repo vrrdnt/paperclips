@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fall, gauge } from '../src/components/workshop/clipGeometry';
+import { fall, gauge, handoff, landingProgress, PITCH, pressLift, twinOffset } from '../src/components/workshop/clipGeometry';
 import { gearFor, machine } from '../src/components/workshop/machine';
 import { buyWire, clipClick, makeClipper, makeMegaClipper, toggleWireBuyer } from '../src/game/actions';
 import { A } from '../src/game/artifacts';
@@ -172,4 +172,44 @@ test('the trailing end pivots on the lip, then releases without a jump in speed'
       expect(next.pitch - first.pitch).toBeCloseTo(first.pitch - center.pitch, 6);
     }
   }
+});
+
+test('each quarter turn starts with the same slot and waits for the punch to rise', () => {
+  for (const start of [0, 90, 180, 270]) {
+    expect(twinOffset(start)).toBe(0);
+    expect(twinOffset(start + 45)).toBe(-PITCH / 2);
+    expect(pressLift(start + 45)).toBeCloseTo(0);
+    expect(handoff(twinOffset(start + 45))).toEqual({ x: -14, down: -14, pitch: 0 });
+    expect(handoff(twinOffset(start + 55))!.x).toBe(-14);
+    expect(pressLift(start + 55)).toBeGreaterThan(2);
+    expect(handoff(twinOffset(start + 67.5), 0)).toEqual({ x: -2, down: -14, pitch: 0 });
+  }
+});
+
+test('both ends of the wire clear the die and land within the waiting slot', () => {
+  for (const speed of [0, 65, 76, 150]) {
+    let previous = -2;
+    for (let i = 1; i <= 100; i++) {
+      const t = i / 100;
+      const offset = -PITCH / 4 + t * Math.min(PITCH / 4, speed * Math.sqrt(28 / 1280));
+      const { x, pitch, down } = handoff(offset, t)!;
+      const half = 12 * gauge(true);
+      expect(x).toBeGreaterThan(previous);
+      expect(down + half * Math.sin(pitch)).toBeLessThan(1e-9);
+      if (x - half * Math.cos(pitch) < -2) {
+        expect(-down + (x + 2) * Math.tan(pitch)).toBeCloseTo(14, 6);
+      }
+      previous = x;
+      if (i === 100) {
+        expect(x).toBeCloseTo(offset + PITCH / 2);
+        expect(pitch).toBe(0);
+        expect(down).toBeCloseTo(0);
+      }
+    }
+  }
+  const struck = landingProgress(-9, 1, 50, .02);
+  expect(struck).toBeGreaterThan(0);
+  expect(landingProgress(-9, 0, 50, .16, struck)).toBeUndefined();
+  expect(handoff(-9)).toBeNull();
+  expect(landingProgress(0, 12, 150, .08)).toBeUndefined();
 });

@@ -26,7 +26,7 @@ test.describe('machine close-ups', () => {
 
 test.describe('twin press stroke', () => {
   test.use({ deviceScaleFactor: 1.5, viewport: { width: 1280, height: 880 }, reducedMotion: 'no-preference' });
-  for (const [position, angle] of [['open', 0], ['closed', 45]] as const) {
+  for (const [position, angle] of [['open', 0], ['closed', 45], ['opening', 64]] as const) {
     test(`the hydraulic heads are ${position} inside the frame`, async ({ page }) => {
       const state = { ...makeInitialState(17), wire: 14375, wireSupply: 15750,
         clipmakerLevel: 85, megaClipperLevel: 34, clipperBoost: 7.5, megaClipperBoost: 2.75,

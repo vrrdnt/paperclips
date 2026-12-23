@@ -231,3 +231,54 @@ test('twin presses discharge two distinct clips and reduced motion clears both i
   await expect(page.locator('.workshop-belt .finished-clip')).toHaveCount(6);
   await expect(page.locator('.header-clip-number')).toHaveText('366');
 });
+
+test('the same pair of clips can be followed from the open press to the belt between views', async ({ page }) => {
+  const state = { ...makeInitialState(17), clipmakerLevel: 85, megaClipperLevel: 34,
+    clipperBoost: 7.5, megaClipperBoost: 2.75, wireSupply: 1e6, funds: 100 };
+  const { pitch } = gearFor(state);
+  const at = (angle: number) => Math.ceil(pitch * angle / 360);
+  await openPausedWorkshop(page, { ...state, wire: at(77) - at(27), clips: pitch + at(27) });
+  const shop = page.locator('.workshop');
+  const dialog = page.locator('.machine-dialog');
+  const sample = (surface: typeof shop) => surface.evaluate(el => {
+    const position = (g: SVGGElement) => {
+      const local = el.querySelector<SVGGElement>('.conveyor')!.getCTM()!.inverse().multiply(g.getCTM()!);
+      return [local.e, local.f].map(n => Math.round(n * 100) / 100);
+    };
+    return {
+      offset: position(el.querySelector<SVGGElement>('.workshop-belt > g')!)[0],
+      clips: Array.from(el.querySelectorAll<SVGGElement>('.workshop-ejector > g'), position),
+    };
+  });
+  await make(page, at(55) - at(27));
+  await page.clock.runFor(480);
+  const raised = await sample(shop);
+  expect(raised.clips).toHaveLength(2);
+  expect(raised.clips[1][0] - raised.clips[0][0]).toBeCloseTo(42);
+  expect(raised.clips[0][0]).toBeCloseTo(15);
+  await shop.click();
+  await dialog.getByRole('button', { name: 'Press', exact: true }).click();
+  expect(await sample(dialog)).toEqual(raised);
+  await make(page, at(77) - at(55));
+  await page.clock.runFor(112);
+  const moving = await sample(dialog);
+  expect(moving.clips).toHaveLength(2);
+  await expect(dialog.locator('.workshop-wire')).toHaveCount(0);
+  for (const lane of [0, 1]) {
+    expect(moving.clips[lane][0]).toBeGreaterThan(raised.clips[lane][0]);
+    expect(moving.clips[lane][1]).toBeGreaterThan(raised.clips[lane][1]);
+  }
+  // The reel is empty. Only the airborne pair should finish moving.
+  await page.clock.runFor(208);
+  const landed = await sample(dialog);
+  expect(landed.offset).toBe(moving.offset);
+  expect(landed.clips).toHaveLength(0);
+  await expect(dialog.locator('.workshop-belt .finished-clip')).toHaveCount(6);
+  await dialog.getByRole('button', { name: 'Wire', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Belt', exact: true }).click();
+  expect(await sample(dialog)).toEqual(landed);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  expect(await sample(shop)).toEqual(landed);
+  await page.getByRole('button', { name: /^Buy wire / }).click();
+  expect(await sample(shop)).toEqual(landed);
+});

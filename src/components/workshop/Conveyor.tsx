@@ -1,5 +1,5 @@
 import { memo, useId } from 'react';
-import { along, clipPath, EDGE, gauge, lane, PITCH } from './clipGeometry';
+import { along, clipPath, EDGE, gauge, handoff, lane, PITCH, pressLift } from './clipGeometry';
 import type { useConveyor } from './useConveyor';
 
 function Clip({ d, size, steel }: { d: string; size: number; steel: string }) {
@@ -18,15 +18,17 @@ interface LoadProps {
   clips: number;
   twin: boolean;
   incoming: boolean;
+  transfer: boolean;
   shadow?: boolean;
   steel: string;
 }
 
-const Load = memo(function Load({ clips, twin, incoming, shadow = false, steel }: LoadProps) {
+const Load = memo(function Load({ clips, twin, incoming, transfer, shadow = false, steel }: LoadProps) {
   const lanes = twin ? 2 : 1;
   const d = clipPath(twin, 0, 0, shadow);
   const size = gauge(twin);
   return <>{Array.from({ length: clips + (incoming ? lanes : 0) }, (_, index) => {
+    if (transfer && index < lanes) return null;
     const location = Math.floor(index / lanes) - (incoming ? 1 : 0);
     return <g key={index - (incoming ? lanes : 0)} transform={along((location + .5) * PITCH, lane(twin, index % lanes))}>
       {shadow ? <path d={d} strokeWidth={6 * size} transform="translate(1.2 1)" />
@@ -54,13 +56,36 @@ const Frame = memo(function Frame({ steel, mouth, surface }: { steel: string; mo
   </>;
 });
 
+type Transfer = NonNullable<ReturnType<typeof handoff>>;
+const pairShadow = clipPath(true, 0, 0, true);
+
+function Ejector({ pair, shaft, steel }: { pair: Transfer; shaft: number; steel: string }) {
+  const mask = useId();
+  const { x, pitch, down } = pair;
+  const d = clipPath(true, pitch);
+  // In belt space the lower front edge of a closed shoe sits 14 units
+  // above the belt and 6 units behind its origin, with a .28 px seam.
+  const edge = -14 - 6 * .92 + .28 - pressLift(shaft);
+  return <>
+    <clipPath id={mask}>
+      <rect transform={`matrix(1 -.46 0 1 0 ${edge})`} width="160" height="110" />
+    </clipPath>
+    <g className="workshop-ejector" clipPath={`url(#${mask})`}>
+      {[0, 1].map(i => <g key={i} transform={along(x, lane(true, i), down)}>
+        <Clip d={d} size={gauge(true)} steel={steel} />
+      </g>)}
+    </g>
+  </>;
+}
+
 interface Props { clips: number; twin: boolean; belt: ReturnType<typeof useConveyor> }
 
 export const Conveyor = memo(function Conveyor({ clips, twin, belt }: Props) {
   const id = useId();
   const steel = id + '-steel', surface = id + '-surface', mouth = id + '-mouth';
   const { ref, offset, flights } = belt;
-  const load = { clips, twin, steel, incoming: offset > 2 };
+  const pair = twin ? handoff(offset, belt.landing) : null;
+  const load = { clips, twin, steel, transfer: !!pair, incoming: !twin && offset > 2 };
   const motion = along(offset, 0);
 
   return <g ref={ref} className="conveyor" transform="translate(389 274)">
@@ -71,11 +96,16 @@ export const Conveyor = memo(function Conveyor({ clips, twin, belt }: Props) {
           transform="matrix(1 .46 1 -.46 0 0)" stroke="var(--metal)" />
         <g opacity=".72"><Load {...load} shadow /></g>
       </g>
+      {pair && <g opacity={.72 + pair.down * .022} transform="translate(1.2 1)">
+        {[0, 1].map(i => <path key={i} d={pairShadow} strokeWidth={6 * gauge(true)}
+          transform={along(pair.x - pair.down * .25, lane(true, i))} />)}
+      </g>}
       {twin && <path transform="matrix(1 .46 1 -.46 0 0)" d="M0 48H114v5H0Z" fill="var(--metal)" />}
     </g>
     <g className="workshop-belt" clipPath={`url(#${mouth})`}>
       <g transform={motion}><Load {...load} /></g>
     </g>
+    {pair && <Ejector pair={pair} shaft={belt.shaft} steel={steel} />}
     {flights.map(({ start, drop }) =>
       <g key={start} className="workshop-drop">
         {(twin ? [0, 1] : [0]).map(i =>

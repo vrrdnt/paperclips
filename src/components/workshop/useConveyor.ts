@@ -1,10 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { exitBounds, fall, pastEdge, PITCH } from './clipGeometry';
+import { exitBounds, fall, landingProgress, pastEdge, PITCH, twinOffset } from './clipGeometry';
 import type { View } from './machine';
 
 interface Flight { start: number; speed: number; drop: ReturnType<typeof fall> }
-interface Pose { offset: number; flights: Flight[]; shaft?: number }
+interface Pose { offset: number; flights: Flight[]; shaft?: number; landing?: number }
 const rest: Pose = { offset: 0, flights: [] };
+
+// The twin drive always returns to the same slot on the belt, including
+// when a different inspector mounts partway through a stroke.
+function initialPose(angle: number, twin: boolean, enabled: boolean): Pose {
+  if (!enabled || !twin) return rest;
+  const offset = twinOffset(angle);
+  return offset ? { offset, flights: [] } : rest;
+}
 
 // The SVG can overflow into the margins of a tall workshop. Transform
 // the actual crop into belt coordinates once per resize or view change.
@@ -39,8 +47,8 @@ function useViewport(enabled: boolean, twin: boolean, focus?: View) {
 // if the last piece of wire was used up on that stroke.
 export function useConveyor(angle: number, powered: boolean, twin: boolean, enabled: boolean, focus?: View) {
   const { ref, bounds } = useViewport(enabled, twin, focus);
-  const [pose, draw] = useState<Pose>(rest);
-  const state = useRef({ angle, powered, twin, enabled, pose: rest, pending: 0, speed: 0 });
+  const [pose, draw] = useState(() => initialPose(angle, twin, enabled));
+  const state = useRef({ angle, powered, twin, enabled, pose, pending: 0, speed: 0 });
   const frame = useRef<number | null>(null);
 
   useLayoutEffect(() => () => {
@@ -54,8 +62,9 @@ export function useConveyor(angle: number, powered: boolean, twin: boolean, enab
     if (!enabled || !belt.enabled || powered !== belt.powered || twin !== belt.twin) {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       frame.current = null;
-      state.current = { angle, powered, twin, enabled, pose: rest, pending: 0, speed: 0 };
-      draw(rest);
+      const stopped = initialPose(angle, twin, enabled);
+      state.current = { angle, powered, twin, enabled, pose: stopped, pending: 0, speed: 0 };
+      draw(stopped);
       return;
     }
     if (delta) {
@@ -69,18 +78,23 @@ export function useConveyor(angle: number, powered: boolean, twin: boolean, enab
       // One indexed stroke per hand pull. Very fast clicks share a bounded
       // visual queue so the belt cannot keep running for minutes afterwards.
       const distance = powered ? delta / 90 : delta / 10;
-      belt.pending = Math.min(1.5 * PITCH, belt.pending + distance * PITCH);
+      const travel = belt.pending + distance * PITCH;
+      // Discard only complete pitches on the twin drive. Even a long gap
+      // must leave the next empty slot in phase with its pair of dies.
+      const skip = Math.ceil(travel / PITCH - 1.5);
+      belt.pending = twin && skip > 0 ? travel - skip * PITCH : Math.min(1.5 * PITCH, travel);
       belt.speed = Math.min(150, belt.pending / (powered ? .1 : .28));
     }
     // New output adds travel to the current frame. Restarting the clock on
     // every update can starve the belt on a slow display or rapid clicks.
-    if (frame.current !== null || (!belt.pending && !belt.pose.flights.length)) return;
+    if (frame.current !== null || (!belt.pending && !belt.pose.flights.length && belt.pose.landing === undefined)) return;
     let previous = performance.now();
     const advance = (now: number) => {
-      const step = Math.min(belt.pending, belt.speed * Math.max(0, now - previous) / 1000);
+      const seconds = Math.max(0, now - previous) / 1000;
+      const step = Math.min(belt.pending, belt.speed * seconds);
       previous = now;
       belt.pending -= step;
-      let offset = belt.pose.offset + step;
+      const travel = belt.pose.offset + step;
       const flights: Flight[] = [];
       const track = (start: number, speed: number) => {
         const age = (now - start) / 1000;
@@ -89,15 +103,18 @@ export function useConveyor(angle: number, powered: boolean, twin: boolean, enab
         flights.push({ start, speed, drop });
       };
       for (const flight of belt.pose.flights) track(flight.start, flight.speed);
-      while (offset >= PITCH / 2) {
-        const over = offset - PITCH / 2;
-        track(now - over / belt.speed * 1000, belt.speed);
-        offset -= PITCH;
-      }
       const shaft = twin ? (belt.angle - belt.pending * 90 / PITCH + 360) % 360 : undefined;
-      belt.pose = { offset, flights, shaft };
+      // Recompute from the shaft so a long run and a new inspection
+      // agree exactly. A single frame may carry several rows over the lip.
+      const offset = shaft !== undefined ? twinOffset(shaft) : (travel + PITCH / 2) % PITCH - PITCH / 2;
+      for (let n = Math.round((travel - offset) / PITCH); n > 0; n--) {
+        const over = offset + (n - .5) * PITCH;
+        track(now - over / belt.speed * 1000, belt.speed);
+      }
+      const dropping = twin ? landingProgress(offset, step, belt.speed, seconds, belt.pose.landing) : undefined;
+      belt.pose = { offset, flights, shaft, landing: dropping };
       draw(belt.pose);
-      frame.current = belt.pending || flights.length ? requestAnimationFrame(advance) : null;
+      frame.current = belt.pending || flights.length || dropping !== undefined ? requestAnimationFrame(advance) : null;
     };
     frame.current = requestAnimationFrame(advance);
   }, [angle, powered, twin, enabled, bounds]);

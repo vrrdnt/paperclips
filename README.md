@@ -48,9 +48,12 @@ striped beam. Follow each one down to the paperclip-shaped groove in its
 die, then out to the matching lane on the belt. The hydraulic upgrade
 connects the caps on the roof to a shared pump with two orange hoses.
 
-| Press raised | Dies closed |
-| --- | --- |
-| ![Two punches raised above the grooves in the bed](tests/browser/workshop.spec.ts-snapshots/press-open-win32.png) | ![Both rods extended and the punches touching the bed](tests/browser/workshop.spec.ts-snapshots/press-closed-win32.png) |
+| Press raised | Dies closed | Clips emerging |
+| --- | --- | --- |
+| ![Two punches raised above the grooves in the bed](tests/browser/workshop.spec.ts-snapshots/press-open-win32.png) | ![Both rods extended and the punches touching the bed](tests/browser/workshop.spec.ts-snapshots/press-closed-win32.png) | ![A pair of clips sliding out as the punches rise](tests/browser/workshop.spec.ts-snapshots/press-opening-win32.png) |
+
+Switch to **Belt** to follow the pair down the two lanes. If the wire
+runs out, the drive stops. Clips already in the air finish falling.
 
 ### On a phone
 
