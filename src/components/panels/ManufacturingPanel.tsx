@@ -1,6 +1,6 @@
 import { memo, useId } from 'react';
 import { Settings } from 'lucide-react';
-import { localizedNumber, localizedScientific, tr } from '../../i18n';
+import { localizedNumber, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
@@ -9,7 +9,7 @@ import type { DisplaySnapshot } from '../../store/useGameStore';
 import { game } from '../../game/runtime';
 import { makeClipper, makeMegaClipper } from '../../game/actions';
 import { A, hasActiveArtifact } from '../../game/artifacts';
-import { TICK_MS } from '../../game/engine';
+import { rateText } from '../workshop/rateText';
 import {
   autoClipperOutput, megaClipperOutput, clipperPayout,
   CLIPPER_PAYOUT_CHANCE, MEGA_BONUS_CHANCE, EXTRA_MEGA_CLIPPERS,
@@ -29,12 +29,6 @@ interface MachineProps {
 function balanceAt(funds: number, cost: number): MachineProps['balance'] {
   if (funds >= cost) return 'ready';
   return cost - funds < .01 && funds.toFixed(2) === cost.toFixed(2) ? 'rounded' : 'short';
-}
-
-function rateText(perTick: number): string {
-  const rate = perTick * (1000 / TICK_MS);
-  const decimals = Math.round(rate * 100) % 10 === 0 ? 1 : 2;
-  return tr('manufacturingPanel.perSecond', { rate: rate >= 1e12 ? localizedScientific(rate) : localizedNumber(rate, decimals) });
 }
 
 const Machine = memo(function Machine({ mega, count, cost, balance, bonus, unit, capacity, hasWire }: MachineProps) {

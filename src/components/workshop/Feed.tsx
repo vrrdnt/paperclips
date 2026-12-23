@@ -1,6 +1,55 @@
 import { memo } from 'react';
 import type { Buyer } from './machine';
 
+const Roller = memo(function Roller({ x, y }: { x: number; y: number }) {
+  return <g transform={`translate(${x} ${y})`}>
+    <path d="M-21 0v-66h42V0a21 10 0 0 1-42 0" fill="var(--metal)" />
+    <path d="M-15 -64V5M-10 -64V7M10 -64V7" stroke="var(--edge)" />
+    <path d="M-21 -42a21 10 0 0 0 42 0v13a21 10 0 0 1-42 0Z" fill="var(--cut)" />
+    <ellipse cy="-66" rx="21" ry="10" fill="var(--edge)" />
+    <ellipse cy="-66" rx="12" ry="5.5" fill="var(--metal)" />
+    <ellipse cy="-66" rx="4" ry="2" fill="var(--cut)" />
+  </g>;
+});
+
+// Trace one wire backwards from the press, around the front of the
+// guide roller and tangent to the bottom loop. The last layer continues
+// inwards around the hub. Shortening this same path pulls the free end in.
+function wirePath(radius: number, height: number, finalLayer: boolean) {
+  const y = 179 - 12 * height;
+  const bottom = y + 28 * height;
+  const rim = 61 * radius;
+  let path = `M275 209.5H274A21 10 0 0 1 237 216C225 209 219 ${bottom} 196 ${bottom}H178` +
+    `A${rim} ${28 * height} 0 0 1 ${178 - rim} ${y}`;
+  if (finalLayer) {
+    // Each half-turn joins the next with a common vertical tangent.
+    for (let i = 1; i <= 10; i++) {
+      const r = 61 - i * 3.5;
+      const x = 178 + (i % 2 ? 1 : -1) * r * radius;
+      path += `A${(r + 1.75) * radius} ${(r + 1.75) * .46 * height} 0 0 1 ${x} ${y}`;
+    }
+  }
+  return path;
+}
+
+interface StrandProps {
+  radius: number;
+  height: number;
+  remaining: number;
+  finalLayer: boolean;
+  annealed: boolean;
+}
+
+const Strand = memo(function Strand({ radius, height, remaining, finalLayer, annealed }: StrandProps) {
+  if (!remaining) return null;
+  const d = wirePath(radius, height, finalLayer);
+  return <g className="workshop-wire" fill="none" strokeDasharray={`${remaining} 100`}>
+    <path d={d} pathLength="100" strokeWidth="4.8" />
+    <path d={d} pathLength="100" strokeWidth="2.6" stroke={annealed ? 'var(--copper)' : 'var(--edge)'} />
+    <path d={d} pathLength="100" strokeWidth=".85" transform="translate(0 -.65)" stroke="white" opacity=".6" />
+  </g>;
+});
+
 const Winding = memo(function Winding({ turns, annealed }: { turns: number; annealed: boolean }) {
   if (!turns) return null;
   const top = -12 - (turns - 1) * 4;
@@ -17,6 +66,7 @@ const Winding = memo(function Winding({ turns, annealed }: { turns: number; anne
 
 interface FeedProps {
   turns: number;
+  remaining: number;
   angle: number;
   extrusion: number;
   lattice: boolean;
@@ -65,15 +115,20 @@ const Reel = memo(function Reel() {
   </>;
 });
 
-export function Feed({ turns, angle, extrusion, lattice, annealed, quantum, buyer }: FeedProps) {
+export function Feed({ turns, remaining, angle, extrusion, lattice, annealed, quantum, buyer }: FeedProps) {
   const radius = 1 + extrusion * .07;
   const height = 1 + extrusion * .05 + (lattice ? .06 : 0);
+  const spool = `translate(178 179) scale(${radius} ${height})`;
   return <>
-    <g className="workshop-spool" transform={`translate(178 179) scale(${radius} ${height})`}>
+    <g className="workshop-spool" transform={spool}>
       <path d="M-73 0v-9H73v9a73 34 0 0 1-146 0" fill="var(--shade)" />
       <ellipse cy="-9" rx="73" ry="34" fill="var(--metal)" />
-      {!turns && <path d="M-23 -9v-87h46v87a23 11 0 0 1-46 0" fill="var(--shade)" />}
-      <Winding turns={turns} annealed={annealed} />
+      {turns > 1 && <Winding turns={turns} annealed={annealed} />}
+    </g>
+    <Roller x={253} y={245} />
+    <Strand radius={radius} height={height} remaining={remaining} finalLayer={turns === 1} annealed={annealed} />
+    <g transform={spool}>
+      {turns <= 1 && <path d="M-23 -9v-87h46v87a23 11 0 0 1-46 0" fill="var(--shade)" />}
       {lattice && <g className="workshop-lattice" fill="none" stroke="var(--metal)" strokeWidth="3">
         <path d="M-64 -82v66l27 -49v78l-27 -62m128 -33v66L37 -65v78l27 -62" />
       </g>}

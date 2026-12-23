@@ -19,8 +19,8 @@ export function useKeyboardRecovery(fallback: Remember = groupFallback) {
   const group = useRef<HTMLDivElement>(null);
   const cursor = useRef<{ target: HTMLElement; restore: () => void } | null>(null);
 
-  function remember(target: HTMLElement) {
-    const restore = group.current && target.matches(':focus-visible') && fallback(target, group.current);
+  function remember(target: HTMLElement, activation = false) {
+    const restore = group.current && (activation || target.matches(':focus-visible')) && fallback(target, group.current);
     cursor.current = restore ? { target, restore } : null;
   }
 
@@ -31,7 +31,8 @@ export function useKeyboardRecovery(fallback: Remember = groupFallback) {
     if (target.isConnected && !(target instanceof HTMLButtonElement && target.disabled)) return;
     cursor.current = null;
     if (document.activeElement !== document.body && document.activeElement !== target) return;
-    if (group.current.closest('[hidden], [inert]') || document.querySelector('dialog[open]')) return;
+    const modal = document.querySelector('dialog[open]');
+    if (group.current.closest('[hidden], [inert]') || (modal && !modal.contains(group.current))) return;
     restore();
   });
 
@@ -46,7 +47,9 @@ export function useKeyboardRecovery(fallback: Remember = groupFallback) {
 
   function onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.repeat || !(event.target instanceof HTMLElement)) return;
-    if (event.key === 'Enter' || event.key === ' ') remember(event.target);
+    // Enter and Space are keyboard activations even in browsers that
+    // retain pointer-style focus after the user changes input methods.
+    if (event.key === 'Enter' || event.key === ' ') remember(event.target, true);
   }
 
   return {

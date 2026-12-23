@@ -1,7 +1,11 @@
-import { memo, useEffect, useId, useRef, useState } from 'react';
-import { gearFor, machine } from './workshop/machine';
+import { memo, useEffect, useRef, useState } from 'react';
+import { ZoomIn } from 'lucide-react';
+import { tr } from '../i18n';
+import { useLocale } from '../i18n/react';
+import { gearFor, machine, type Gear, type View } from './workshop/machine';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { DisplaySnapshot } from '../store/useGameStore';
+import { Conveyor } from './workshop/Conveyor';
 import { Counter } from './workshop/Counter';
 import { Drive } from './workshop/Drive';
 import { Feed } from './workshop/Feed';
@@ -9,17 +13,6 @@ import { FormingDie, Gantry } from './workshop/Gantry';
 
 // The drawing uses the same two slopes throughout (±0.46). Keep the stock
 // and the output separate from the press so a click only redraws moving parts.
-const Roller = memo(function Roller({ x, y }: { x: number; y: number }) {
-  return <g transform={`translate(${x} ${y})`}>
-    <path d="M-21 0v-66h42V0a21 10 0 0 1-42 0" fill="var(--metal)" />
-    <path d="M-15 -64V5M-10 -64V7M10 -64V7" stroke="var(--edge)" />
-    <path d="M-21 -42a21 10 0 0 0 42 0v13a21 10 0 0 1-42 0Z" fill="var(--cut)" />
-    <ellipse cy="-66" rx="21" ry="10" fill="var(--edge)" />
-    <ellipse cy="-66" rx="12" ry="5.5" fill="var(--metal)" />
-    <ellipse cy="-66" rx="4" ry="2" fill="var(--cut)" />
-  </g>;
-});
-
 const Press = memo(function Press({ supplied }: { supplied: boolean }) {
   return <>
     {/* Cast body, flywheel cover, removable safety hood. */}
@@ -57,45 +50,6 @@ const Press = memo(function Press({ supplied }: { supplied: boolean }) {
   </>;
 });
 
-// One extra row rolls into view at the inlet while the last leaves the end.
-const BeltStrip = memo(function BeltStrip({ clips, twin, moving }: { clips: number; twin: boolean; moving: boolean }) {
-  const lanes = twin ? 2 : 1;
-  return <>
-    {Array.from({ length: 8 }, (_, i) =>
-      <path key={i} d={`M${9 + (i - 2) * 19} 12v77`} stroke="var(--metal)" />)}
-    {Array.from({ length: clips + (moving ? lanes : 0) }, (_, i) => {
-      const row = Math.floor(i / lanes) - (moving ? 1 : 0);
-      return <path key={i} transform={twin
-        ? `translate(${13 + row * 38} ${15 + (i % 2) * 41}) scale(.5)`
-        : `translate(${7 + row * 38} 22)`}
-        d="M0 20V48a12 12 0 0 0 24 0V9a9 9 0 0 0-18 0v37a6 6 0 0 0 12 0V17"
-        fill="none" stroke="var(--edge)" strokeWidth={twin ? 5 : 3} />;
-    })}
-  </>;
-});
-
-const Conveyor = memo(function Conveyor({ clips, twin, travel }: { clips: number; twin: boolean; travel: number | null }) {
-  const windowId = useId();
-  const lanes = twin ? 2 : 1;
-  const moving = clips === lanes * 3 && travel !== null;
-  return <g transform="translate(389 274)">
-    <path d="M0 0l101 -46 114 52v20L114 72 0 20Z" fill="var(--metal)" />
-    <path d="M114 52v20l101 -46V6Z" fill="var(--shade)" />
-    <path d="M0 0l101 -46 114 52 -101 46Z" fill="var(--shade)" />
-    <g className="workshop-belt" transform="matrix(1 .46 1 -.46 0 0)">
-      <path d="M0 0H114V101H0V91H114V10H0Z" fill="var(--edge)" />
-      <clipPath id={windowId}><rect y="10" width="114" height="81" /></clipPath>
-      <g clipPath={`url(#${windowId})`}>
-        <g transform={`translate(${moving ? travel : 0} 0)`}>
-          <BeltStrip clips={clips} twin={twin} moving={moving} />
-        </g>
-        {twin && <path d="M0 48H114v5H0Z" fill="var(--metal)" />}
-      </g>
-    </g>
-    <path d="M9 15l96 44M124 58l81 -37" strokeDasharray="1 12" strokeWidth="4" />
-  </g>;
-});
-
 const Bed = memo(function Bed() {
   return <>
     {/* Feet, bed and mounting bolts. */}
@@ -110,54 +64,71 @@ const Bed = memo(function Bed() {
   </>;
 });
 
-const Drawing = memo(function Drawing(view: ReturnType<typeof machine>) {
+const windows: Record<View, string> = {
+  whole: '0 0 640 405',
+  wire: '16 0 295 238',
+  drive: '206 43 250 253',
+  press: '294 4 269 247',
+  belt: '365 197 296 222',
+};
+
+type DrawingProps = ReturnType<typeof machine> & { focus?: View; moving: boolean };
+
+export const MachineDrawing = memo(function MachineDrawing(view: DrawingProps) {
   const { auto, mega, angle, supplied, annealed } = view;
   const twin = mega > 0;
   const lift = 3 * (1 - Math.cos(angle * Math.PI / 180));
-  const travel = auto || mega ? (angle % 180) * 38 / 180 : null;
 
-  return <svg viewBox="0 0 640 405" stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+  return <svg aria-hidden="true" viewBox={windows[view.focus ?? 'whole']} stroke="var(--cut)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
     <Bed />
     {auto > 0 && <Counter count={auto} />}
     {twin && <Counter count={mega} mega />}
-    <Feed turns={view.turns} angle={angle} extrusion={view.extrusion}
+    <Feed turns={view.turns} remaining={view.remaining} angle={angle} extrusion={view.extrusion}
       lattice={view.lattice} annealed={annealed} quantum={view.quantum} buyer={view.buyer} />
-    <Roller x={304} y={222} />
-    {supplied && <g fill="none" className="workshop-wire">
-      <path d="M142 183Q179 165 206 182L332 240" strokeWidth="6" />
-      <path d="M142 183Q179 165 206 182L332 240" stroke={annealed ? 'var(--copper)' : 'var(--edge)'} strokeWidth="3" />
-    </g>}
-    <Roller x={253} y={245} />
     <Press supplied={supplied} />
+    <path d="M272 200l9 4v16l-9 -4Z" fill="var(--shade)" />
+    <path d="M272 204l5 2v9l-5 -2Z" fill="var(--cut)" />
     <Drive count={auto} stage={view.autoStage} angle={angle} />
     {view.mounting && <Gantry count={mega} stage={view.megaStage} lift={lift} />}
     {(view.diagrams || twin) && <FormingDie diagrams={view.diagrams} twin={twin} />}
-    <Conveyor clips={view.clips} twin={twin} travel={travel} />
+    {view.focus !== 'wire' &&
+      <Conveyor clips={view.clips} twin={twin} angle={angle} powered={auto > 0 || twin} moving={view.moving} />}
   </svg>;
 });
 
-type ShopFrame = { snap: DisplaySnapshot; nearby: boolean };
+type ShopFrame = { snap: DisplaySnapshot; nearby: boolean; onInspect: (gear: Gear) => void };
 
 // Skip continuous movement out of view, but still install a purchase, switch
 // the loader and connect or disconnect the feed immediately. Both visibility
 // transitions render the live frame, including any wire drawn while away.
 function unchangedOffscreen(before: ShopFrame, after: ShopFrame) {
-  if (before.nearby || after.nearby) return false;
+  if (before.nearby || after.nearby || before.onInspect !== after.onInspect) return false;
   const a = before.snap, b = after.snap;
   return a.projectFlags === b.projectFlags && a.activeArtifacts === b.activeArtifacts &&
     a.clipmakerLevel === b.clipmakerLevel && a.megaClipperLevel === b.megaClipperLevel &&
     a.wireBuyerStatus === b.wireBuyerStatus && (a.wire >= 1) === (b.wire >= 1);
 }
 
-const Assembly = memo(function Assembly({ snap }: ShopFrame) {
+const Assembly = memo(function Assembly({ snap, onInspect, nearby }: ShopFrame) {
+  useLocale();
   const reduced = useReducedMotion();
   const [gear, shift] = useState(() => gearFor(snap));
   const next = gearFor(snap, gear);
   if (gear !== next) shift(next);
-  return <Drawing {...machine(snap, reduced, next)} />;
+  const label = tr('workshop.inspect');
+  return <>
+    <MachineDrawing moving={nearby && !reduced} {...machine(snap, reduced, next)} />
+    <button type="button" id="inspect-machine" className="workshop-open" title={label} aria-label={label}
+      aria-haspopup="dialog" onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        onInspect(next);
+      }}>
+      <ZoomIn aria-hidden="true" size={19} />
+    </button>
+  </>;
 }, unchangedOffscreen);
 
-export function Workshop({ snap }: { snap: DisplaySnapshot }) {
+export function Workshop({ snap, covered, onInspect }: Omit<ShopFrame, 'nearby'> & { covered: boolean }) {
   const frame = useRef<HTMLDivElement>(null);
   const [nearby, setNearby] = useState(true);
   useEffect(() => {
@@ -169,7 +140,7 @@ export function Workshop({ snap }: { snap: DisplaySnapshot }) {
     return () => observer.disconnect();
   }, []);
 
-  return <div className="workshop" ref={frame} aria-hidden="true">
-    <Assembly snap={snap} nearby={nearby} />
+  return <div className="workshop" ref={frame} data-section="Production">
+    <Assembly snap={snap} nearby={nearby && !covered} onInspect={onInspect} />
   </div>;
 }

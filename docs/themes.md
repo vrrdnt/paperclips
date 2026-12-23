@@ -40,12 +40,18 @@ There is no automatic system-theme selection or cross-device theme synchronizati
 controls in `controls.css`, layout in `shell.css`, and mobile overrides in
 `responsive.css`.
 
-The workshop illustration uses the current wire supply and production count.
-The reel shows up to one spool and the belt fills over the first three clips.
-The illustration yields space to computing on smaller screens and strategy or
-investment on desktop. The space chart keeps the illustrated orbit separate
-from the linear exploration gauge. Both are decorative, with live numbers
-provided by the adjacent controls.
+The workshop stays in Production until the end of the human phase. Its
+magnifier opens a larger drawing with four detail views. Each view uses the
+same live inventory, upgrades and production actions as the main controls.
+The last winding and feed are a single path, drawn from the press back to
+the hub so shortening the path pulls the tail into the press.
+
+Three clips fill the single belt. The first MegaClipper adds a second lane.
+New output advances the belt and a clip past the lip finishes falling even
+if the press stops. Reduced motion leaves the stock and equipment visible
+without turning the shaft, moving the belt or animating a fall. The space
+chart keeps its illustrated orbit separate from the linear exploration gauge.
+The adjacent controls provide live readings for both drawings.
 
 The Marketing receiver's aerial goes quiet when a whole clip is too expensive
 to sell. Its needle shows the order probability. The single and twin presses

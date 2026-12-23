@@ -31,6 +31,9 @@ export function useModalSurface(kind: 'dialog' | 'progress') {
         // underlying dialog, or the completed batch disabled a button.
         if (kind === 'progress' && (!trigger || trigger === document.body)) return;
         if (trigger?.isConnected && trigger !== document.body) trigger.focus({ preventScroll: true });
+        // A responsive layout may have remounted the same control in a
+        // different column. Scroll its replacement into view on return.
+        else if (trigger?.id) document.getElementById(trigger.id)?.focus();
         if (document.activeElement === document.body) {
           document.querySelector<HTMLElement>('[data-header-actions]')?.focus({ preventScroll: true });
         }

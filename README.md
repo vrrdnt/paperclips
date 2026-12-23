@@ -18,10 +18,23 @@ The first AutoClipper replaces the crank with a motor. The two counters on
 the base track AutoClippers and MegaClippers. Research fits the mounting rail,
 and buying the first MegaClipper adds the press and a second conveyor lane.
 
-The reel shows how much of a spool remains. Switch WireBuyer off to park its arm.
-The drive follows actual production and stops when the wire runs out. With
-reduced motion enabled, the parts stay still while the inventory and upgrades
-continue to change.
+Select the machine to inspect **Wire**, **Drive**, **Press** or **Belt**.
+The controls in these views operate your current game. Escape, Close and
+the browser's Back button all return to the workshop.
+
+| Last turn of wire | Fourth stroke of the crank |
+| --- | --- |
+| ![One strand unwinding from the bottom of the reel and around the guide roller](tests/browser/workshop.spec.ts-snapshots/detail-wire-win32.png) | ![A raised clip tipping off the conveyor with three clips behind it](tests/browser/workshop.spec.ts-snapshots/detail-belt-win32.png) |
+
+The reel holds one spool's worth of wire. Extra stock keeps it full. The last
+turn unwinds across the base, then the tail passes around the roller and into
+the press. Buy wire in the **Wire** view to refill it. Switching off WireBuyer
+parks its loading arm.
+
+In a new game, select **Belt** and press **Make Paperclip** four times. The
+first three clips fill the belt. The fourth pushes one over the end. Powered
+machines show a sample of production at high speeds. With reduced motion
+enabled the equipment stays still while inventory and upgrades keep updating.
 
 ## Using the app
 

@@ -6,6 +6,7 @@ type Input = Pick<GameState, 'clips' | 'wire' | 'wireSupply' | 'wireBuyerFlag' |
   'clipmakerLevel' | 'clipperBoost' | 'megaClipperFlag' | 'megaClipperLevel' | 'megaClipperBoost' |
   'projectFlags' | 'activeArtifacts'>;
 
+export type View = 'whole' | 'wire' | 'drive' | 'press' | 'belt';
 export type Buyer = 'absent' | 'on' | 'off';
 
 function driveStage(boost: number, optimized: number) {
@@ -26,7 +27,7 @@ function clipsPerTurn(s: Input) {
   return Math.min(Number.MAX_VALUE, Math.max(6, perSecond * (360 / degreesPerSecond)));
 }
 
-interface Gear { pitch: number; origin: number; angle: number }
+export interface Gear { pitch: number; origin: number; angle: number }
 
 function shaftAngle(clips: number, gear: Gear) {
   const advance = (clips - gear.origin) % gear.pitch;
@@ -53,6 +54,7 @@ export function machine(s: Input, reduced: boolean, gear = gearFor(s)) {
   const extrusion = Number(!!flags[7]) + Number(!!flags[8]);
   const buyer: Buyer = !s.wireBuyerFlag ? 'absent' : s.wireBuyerStatus === 1 ? 'on' : 'off';
   const supplied = s.wire >= 1;
+  const stock = supplied ? Math.min(20, s.wire / Math.max(1, s.wireSupply) * 20) : 0;
   return {
     auto: s.clipmakerLevel,
     mega: s.megaClipperLevel,
@@ -64,7 +66,10 @@ export function machine(s: Input, reduced: boolean, gear = gearFor(s)) {
     lattice: !!flags[9],
     annealed: !!flags[10],
     quantum: !!flags[1001],
-    turns: supplied ? Math.ceil(20 * Math.min(1, s.wire / Math.max(1, s.wireSupply))) : 0,
+    turns: Math.ceil(stock),
+    // The last layer unwinds horizontally. Keep the cut end inside the
+    // feed roller until the last usable length enters the die.
+    remaining: supplied ? Math.min(100, Math.max(1.5, Math.round(stock * 1000) / 10)) : 0,
     clips: Math.min(s.megaClipperLevel > 0 ? 6 : 3, Math.floor(s.clips)),
     angle: reduced ? 0 : Math.floor(shaftAngle(s.clips, gear)),
   };

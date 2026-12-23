@@ -8,6 +8,8 @@ import { PanelVisibility } from './ui/PanelVisibility';
 import { RevealContext, useLayoutReveals } from './ui/useRevealHighlight';
 import { Console } from './Console';
 import { Workshop } from './Workshop';
+import { Inspection } from './workshop/Inspection';
+import type { Gear } from './workshop/machine';
 import { BusinessPanel } from './panels/BusinessPanel';
 import { ManufacturingPanel } from './panels/ManufacturingPanel';
 import { ComputingPanel } from './panels/ComputingPanel';
@@ -68,7 +70,11 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     if (hasFleet) tabs.push('Fleet');
     return tabs;
   }, [hasComputing, hasProjects, hasStrategy, hasFleet]);
-  const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } = useSectionNavigation(sections);
+  // Keep the inspection and its owner together when rotating the phone
+  // relocates the workshop into the Production tab.
+  const [inspection, setInspection] = useState<Gear | null>(null);
+  const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } =
+    useSectionNavigation(sections, inspection ? 'Production' : undefined);
   // Selection only needs the shared project lists, flags and map position.
   // Affordability still follows every frame, even on a hidden Projects tab.
   const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU } = s;
@@ -100,7 +106,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     hasDrifters={s.drifterCount > 0}
     showDisplay={!(s.dismantle >= 1 && s.endTimer1 >= 175)}
   />, 'combat');
-  const workshop = !postHuman && <Workshop snap={s} />;
+  const workshop = !postHuman && <Workshop snap={s} covered={!!inspection} onInspect={setInspection} />;
 
   return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
@@ -140,6 +146,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
           {fleetControls && <>{designPanel}{combatPanel}</>}
         </div>}
       </main>
+      {!postHuman && inspection && <Inspection snap={s} gear={inspection} onClose={() => setInspection(null)} />}
 
         <footer style={{ textAlign: 'center', padding: '16px 0 4px', fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>{tr("gameLayout.basedOn")}{' '}
           <a href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer"

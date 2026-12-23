@@ -4,10 +4,8 @@ import { Paperclip } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { MarketPanel } from './MarketPanel';
 import { WireProductionPanel } from './SpacePanel';
-import { Btn } from '../ui/Btn';
+import { MakePaperclip } from '../ui/MakePaperclip';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
-import { game } from '../../game/runtime';
-import { clipClick } from '../../game/actions';
 import { EquipmentControls } from './EquipmentControls';
 import { productionForecast } from '../../game/systems/space';
 import type { SalesWindow } from '../../store/sales';
@@ -42,17 +40,10 @@ export function BusinessPanel({ snap: s, histories, sales }: Props) {
               <span className="stat-label">{tr("businessPanel.productionRate")}</span>
               <span className="stat-value">{tr("businessPanel.s", { clipRate: formatWithCommas(s.clipRate, 1) })}</span>
             </div>
-            <div style={{ marginTop: 8 }}>
-              <Btn variant="primary" full holdRepeat onClick={() => { game.act(clipClick); }} disabled={s.wire < 1}>{tr("businessPanel.makePaperclip")}</Btn>
-            </div>
           </>
         )}
 
-        {s.humanFlag === 0 && s.dismantle >= 4 && (
-          <div style={{ marginTop: 8 }}>
-            <Btn variant="primary" full holdRepeat onClick={() => { game.act(clipClick); }} disabled={s.wire < 1}>{tr("businessPanel.makePaperclip")}</Btn>
-          </div>
-        )}
+        {(s.humanFlag === 1 || s.dismantle >= 4) && <MakePaperclip available={s.wire >= 1} />}
 
         {s.humanFlag === 0 && (
           <>

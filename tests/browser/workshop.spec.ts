@@ -1,9 +1,27 @@
 import { openGame } from './openGame';
+import { openPausedWorkshop } from './openPausedWorkshop';
 import { expect, test } from '@playwright/test';
 import { THEMES } from '../../src/browser/theme';
 import { makeInitialState } from '../../src/game/state';
 import { buyWire, clipClick, makeClipper, makeMegaClipper } from '../../src/game/actions';
 import { purchaseProject } from '../../src/game/projects';
+
+test.describe('machine close-ups', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
+  for (const view of ['Wire', 'Belt']) {
+    test(`the last turn of wire and the fourth clip on the ${view} view`, async ({ page }) => {
+      await openPausedWorkshop(page, { clips: 3, wire: 8 });
+      await page.locator('.workshop').click();
+      const dialog = page.locator('.machine-dialog');
+      await dialog.getByRole('button', { name: view, exact: true }).click();
+      await dialog.getByRole('button', { name: 'Make Paperclip', exact: true }).click();
+      await page.clock.runFor(384);
+      if (view === 'Wire') await expect(dialog.locator('.workshop-wire')).toHaveAttribute('stroke-dasharray', '14 100');
+      else await expect(dialog.locator('.workshop-drop')).toHaveCount(1);
+      await expect(dialog.locator('.machine-figure')).toHaveScreenshot(`detail-${view.toLowerCase()}.png`, { scale: 'device' });
+    });
+  }
+});
 
 test.describe('production equipment', () => {
   test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });

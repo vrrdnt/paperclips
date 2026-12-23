@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { fall, gauge } from '../src/components/workshop/clipGeometry';
 import { gearFor, machine } from '../src/components/workshop/machine';
 import { buyWire, clipClick, makeClipper, makeMegaClipper, toggleWireBuyer } from '../src/game/actions';
 import { A } from '../src/game/artifacts';
@@ -120,5 +121,55 @@ test('legacy values outside the normal upgrade range keep one stable gear', () =
     expect(gearFor(s, gear)).toBe(gear);
     expect(machine(s, false, gear).angle).toBeGreaterThanOrEqual(0);
     expect(machine(s, false, gear).angle).toBeLessThan(360);
+  }
+});
+
+test('the last layer pays out in proportion to the spool and stops at the last usable length', () => {
+  const s = workshop();
+  for (const supply of [1000, 15750, 250000]) {
+    s.wireSupply = supply;
+    s.wire = supply * 2;
+    expect(machine(s, false)).toMatchObject({ turns: 20, remaining: 100 });
+    for (let i = 50; i > 0; i--) {
+      s.wire = supply * i / 1000;
+      expect(machine(s, false)).toMatchObject({ turns: 1, remaining: i * 2 });
+    }
+    s.wire = 1.5;
+    expect(machine(s, false).remaining).toBeGreaterThan(0);
+    clipClick(s);
+    expect(machine(s, false)).toMatchObject({ turns: 0, remaining: 0, supplied: false });
+    expect(machine(s, true)).toMatchObject({ turns: 0, remaining: 0, supplied: false });
+  }
+});
+
+test('the trailing end pivots on the lip, then releases without a jump in speed', () => {
+  for (const twin of [false, true]) {
+    for (const speed of [15, 76, 136]) {
+      const at = (age: number) => fall(age, speed, twin);
+      expect(at(0)).toEqual({ x: 0, down: 0, pitch: 0, roll: 0 });
+      const epsilon = .000001;
+      const half = 12 * gauge(twin);
+      let release = 0;
+      while (release < 1 && at(release).roll === 0) release += .001;
+      expect(release).toBeLessThan(1);
+      let supported = release - .001;
+      for (let i = 0; i < 24; i++) {
+        const t = (supported + release) / 2;
+        if (at(t).roll > 0) release = t;
+        else supported = t;
+      }
+      const center = at(release);
+      expect(center.x).toBeCloseTo(half * Math.cos(center.pitch), 6);
+      expect(center.down).toBeCloseTo(half * Math.sin(center.pitch), 6);
+      for (const key of ['x', 'down', 'pitch'] as const) {
+        const before = (center[key] - at(release - epsilon)[key]) / epsilon;
+        const after = (at(release + epsilon)[key] - center[key]) / epsilon;
+        expect(after).toBeCloseTo(before, 2);
+      }
+      const first = at(release + .1), next = at(release + .2);
+      expect(next.x - first.x).toBeCloseTo(first.x - center.x, 6);
+      expect(next.down - first.down).toBeGreaterThan(first.down - center.down);
+      expect(next.pitch - first.pitch).toBeCloseTo(first.pitch - center.pitch, 6);
+    }
   }
 });

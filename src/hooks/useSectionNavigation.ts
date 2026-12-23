@@ -10,7 +10,7 @@ function showControl(target: Element, nav: HTMLElement | null) {
   const bottom = (nav?.getBoundingClientRect().top ?? window.innerHeight) - 6;
   // Prefer the full project description. If a translated card cannot fit,
   // keep at least its name and price clear of both bars.
-  const card = target.closest('.project-reveal');
+  const card = target.closest('.project-reveal, .workshop');
   let bounds = (card ?? target).getBoundingClientRect();
   if (bounds.height > bottom - top && card) {
     bounds = (card.querySelector('button') ?? target).getBoundingClientRect();
@@ -25,11 +25,11 @@ function showControl(target: Element, nav: HTMLElement | null) {
 
 function focusedControl() {
   const control = document.activeElement;
-  return control?.matches(':focus-visible, [data-keyboard]') &&
-    control.closest('.game-panel-slot:not([hidden])') ? control : null;
+  return control?.matches(':focus-visible, [data-keyboard], [aria-haspopup="dialog"]') &&
+    control.closest('[data-section]:not([hidden])') ? control : null;
 }
 
-export function useSectionNavigation(sections: readonly Section[]) {
+export function useSectionNavigation(sections: readonly Section[], dialogOwner?: Section) {
   const [mobile, setMobile] = useState(() => window.matchMedia(phone).matches);
   const [selected, setSelected] = useState<Section>('Production');
   const scrollPositions = useRef<Partial<Record<Section, number>>>({});
@@ -58,7 +58,7 @@ export function useSectionNavigation(sections: readonly Section[]) {
     const change = () => {
       // Choose the focused section before the other columns become hidden.
       if (query.matches) {
-        const owner = focusedControl()?.closest<HTMLElement>('.game-panel-slot')?.dataset.section;
+        const owner = dialogOwner ?? focusedControl()?.closest<HTMLElement>('[data-section]')?.dataset.section;
         const section = sections.find(section => section === owner);
         if (section) setSelected(section);
       }
@@ -66,7 +66,7 @@ export function useSectionNavigation(sections: readonly Section[]) {
     };
     query.addEventListener('change', change);
     return () => query.removeEventListener('change', change);
-  }, [sections]);
+  }, [sections, dialogOwner]);
 
   useLayoutEffect(() => {
     if (previous.current.selected !== active && !tabRefs.current[previous.current.selected]) {
@@ -82,7 +82,8 @@ export function useSectionNavigation(sections: readonly Section[]) {
 
   useEffect(() => {
     // The two- and three-column layouts can also move a focused control.
-    // Only react to viewport changes. Scrolling away to read remains possible.
+    // Back can restore a pre-rotation scroll offset after a dialog has
+    // returned focus. Recheck on the next frame, never on normal scroll.
     let frame = 0;
     const resize = () => {
       cancelAnimationFrame(frame);
@@ -92,8 +93,10 @@ export function useSectionNavigation(sections: readonly Section[]) {
       });
     };
     window.addEventListener('resize', resize);
+    window.addEventListener('popstate', resize);
     return () => {
       window.removeEventListener('resize', resize);
+      window.removeEventListener('popstate', resize);
       cancelAnimationFrame(frame);
     };
   }, []);
