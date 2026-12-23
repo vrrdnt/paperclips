@@ -128,6 +128,9 @@ engine sells that holding, the window keeps its last displayed figures.
   import the export if you prefer the other run.
 - The PWA can reopen without a network after its assets have been cached. The
   Android app opens the same hosted game through its Bubblewrap wrapper.
+  A dot on **More actions** means a new version is ready. Choose **Save and
+  load update** to use it now. If saving fails, the game stays open. You can
+  also keep playing until you next open the app.
 
 ## AFK and background behavior
 

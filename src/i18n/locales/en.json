@@ -339,6 +339,8 @@
     "gameHeader.downloadBackup": "Download backup",
     "gameHeader.downloadStoredSave": "Download original save",
     "gameHeader.previewUpgrade": "Preview pre-update save",
+    "gameHeader.updateReady": "An app update is ready",
+    "gameHeader.loadUpdate": "Save and load update",
     "gameHeader.downloadUpgrade": "Download pre-update save",
     "gameHeader.upgradeDownloadBlocked": "Download blocked. Preview the pre-update save and copy its text to keep a backup.",
     "gameHeader.downloadBlocked": "The download couldn’t start. Copy this save string to keep a backup.",

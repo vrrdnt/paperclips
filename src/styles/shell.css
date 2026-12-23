@@ -109,6 +109,19 @@
   display: flex;
 }
 
+.header-menu-wrap .update-ready { position: relative; }
+.update-ready::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--panel);
+}
+
 .header-action-menu {
   position: absolute;
   /* Anchor to the whole header, including a wrapped clip count. */
@@ -153,6 +166,13 @@
 .header-action-menu-item:focus-visible {
   background: rgba(var(--ink-rgb),0.08);
 }
+
+.header-action-menu-item.load-update {
+  margin-block: 4px;
+  color: var(--text);
+  border: 1px solid var(--accent);
+}
+.header-action-menu-item.load-update svg { color: var(--accent); }
 
 .header-action-menu-item.is-danger,
 .header-action-menu-item.is-danger svg {

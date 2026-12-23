@@ -72,6 +72,14 @@ self.addEventListener('activate', event => {
   );
 });
 
+// Identify the bundle that a reload will receive. The page asks its own
+// controller, so it only announces a fully installed shell.
+self.addEventListener('message', event => {
+  if (event.data === 'paperclips:entry') {
+    event.source?.postMessage({ type: 'paperclips:entry', entry });
+  }
+});
+
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;

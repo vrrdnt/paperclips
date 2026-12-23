@@ -419,6 +419,10 @@ After the first install, opening the game loads the active worker's document
 and assets together. The browser checks for updates in the background. A
 complete update takes effect on the next navigation without interrupting play.
 Activation retires older Paperclips caches. Saves stay in local storage.
+The page asks its controlling worker for the installed entry and compares it
+with its own script. A different entry enables **Save and load update** in
+**More actions**. It reloads the current URL only after a successful manual
+save. Returning to an open app after an hour also checks for an update.
 The upgrade test exercises mixed releases and failed downloads. The cold-start
 test shuts down its own preview server before reopening and restoring a save.
 

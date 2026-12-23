@@ -5,8 +5,9 @@ import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
-import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning } from 'lucide-react';
+import { History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw } from 'lucide-react';
 import { game } from '../game/runtime';
+import { subscribeToUpdate, updateReady } from '../pwa';
 import { useSaveClipboard } from '../hooks/useSaveClipboard';
 import { ClipTotal } from './ui/ClipTotal';
 import { autonomousMinutes, needsCentralCoordination } from '../game/autonomy';
@@ -21,6 +22,7 @@ const getSaveWarning = () => game.saveWarning;
 
 export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   useLocale();
+  const canUpdate = useSyncExternalStore(subscribeToUpdate, updateReady);
   const saveWarning = useSyncExternalStore(subscribeToSave, getSaveWarning);
   const density = useSyncExternalStore(subscribeDensity, getDensity);
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
@@ -32,7 +34,9 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   const [showArtifactMap, setShowArtifactMap] = useState(false);
   const closeArtifactMap = useCallback(() => setShowArtifactMap(false), []);
   const [showChangelog, setShowChangelog] = useState(false);
-  const [showTopMenu, setShowTopMenu] = useState(false);
+  // An update arriving mid-tap must not move any existing target, especially Reset.
+  const [menu, setMenu] = useState<'closed' | 'standard' | 'update'>('closed');
+  const showTopMenu = menu !== 'closed';
   const headerMenuRef = useRef<HTMLDivElement>(null);
   const saveFeedbackTimeoutRef = useRef<number | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
@@ -43,14 +47,14 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
   }, []);
 
   const closeMenu = useCallback(() => {
-    setShowTopMenu(false);
+    setMenu('closed');
     headerMenuRef.current?.querySelector<HTMLButtonElement>('[data-header-actions]')?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
     if (!showTopMenu) return;
     const outside = (event: PointerEvent | FocusEvent) => {
-      if (!headerMenuRef.current?.contains(event.target as Node)) setShowTopMenu(false);
+      if (!headerMenuRef.current?.contains(event.target as Node)) setMenu('closed');
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeMenu();
@@ -76,12 +80,12 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     if (!result.ok) window.alert(translate(result.detail ?? result.error));
   }
 
-  function handleSave() {
+  function handleSave(): boolean {
     const result = game.save('manual');
     if (!result.ok) {
       setSaveConfirmed(false);
       window.alert(translate(result.detail ?? result.error));
-      return;
+      return false;
     }
     setSaveConfirmed(true);
     if (saveFeedbackTimeoutRef.current !== null) {
@@ -91,6 +95,13 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       setSaveConfirmed(false);
       saveFeedbackTimeoutRef.current = null;
     }, 1600);
+    return true;
+  }
+
+  function loadUpdate() {
+    closeMenu();
+    if (!updateReady() || game.offlineProgress !== null) return;
+    if (handleSave()) window.location.reload();
   }
 
   function showCopied() {
@@ -130,6 +141,13 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
     setShowImport(true);
   }
 
+  const updateAction = showTopMenu && (
+    <button type="button" className="header-action-menu-item load-update" disabled={!canUpdate} onClick={loadUpdate}>
+      <RefreshCw aria-hidden="true" size={15} />
+      <span>{tr('gameHeader.loadUpdate')}</span>
+    </button>
+  );
+
   return (
     <>
       <header className="app-header">
@@ -153,7 +171,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
             <Btn
               onClick={event => {
                 event.currentTarget.focus({ preventScroll: true });
-                setShowTopMenu(false);
+                setMenu('closed');
                 setShowArtifactMap(open => !open);
               }}
               title={tr("gameHeader.artifactMap")}
@@ -167,8 +185,13 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
           )}
           <div className="header-menu-wrap" ref={headerMenuRef}>
             <Btn
-              onClick={() => { clipboard.cancel(); setShowArtifactMap(false); setShowTopMenu(open => !open); }}
-              title={tr("gameHeader.moreActions")}
+              onClick={() => {
+                clipboard.cancel();
+                setShowArtifactMap(false);
+                setMenu(showTopMenu ? 'closed' : canUpdate ? 'update' : 'standard');
+              }}
+              title={canUpdate ? tr('gameHeader.updateReady') : tr('gameHeader.moreActions')}
+              className={canUpdate ? 'update-ready' : undefined}
               aria-label={tr("gameHeader.moreActions")}
               aria-expanded={showTopMenu}
               aria-controls={showTopMenu ? 'header-actions' : undefined}
@@ -178,6 +201,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
             </Btn>
             {showTopMenu && (
               <div id="header-actions" className="header-action-menu" role="group" aria-label={tr("gameHeader.moreActions")}>
+                {menu === 'update' && updateAction}
                 <button
                   type="button"
                   className="header-action-menu-item"
@@ -241,6 +265,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                     </option>)}
                   </select>
                 </label>}
+                {menu === 'standard' && canUpdate && updateAction}
                 <p className="header-idle-note" role="note">
                   {needsCentralCoordination(snap) ? tr("gameHeader.centralCoordinationRequiredOfflineProgressIsPausedOpen") : autonomousMinutes(snap) ? tr("gameHeader.openBrowserTabsContinueRunningClosedSessionsAnd", { snap: autonomousMinutes(snap) }) : tr("gameHeader.openBrowserTabsContinueRunningUnlockAutonomousRoutines")}
                 </p>
