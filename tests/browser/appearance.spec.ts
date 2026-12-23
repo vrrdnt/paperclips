@@ -95,6 +95,32 @@ for (const width of [1280, 390]) {
   }
 }
 
+for (const [width, theme] of [[390, 'graphite'], [1280, 'paper']] as const) {
+  test(`fleet receiver with active contacts in ${theme}`, async ({ page }) => {
+    const save = JSON.parse(readFileSync(join('dev-saves', '07-phase3-endgame.json'), 'utf8'));
+    await page.setViewportSize({ width, height: 820 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(({ save, theme }) => {
+      Date.now = () => 1789200000000;
+      window.setInterval = (() => 0) as unknown as typeof window.setInterval;
+      localStorage.setItem('paperclips.theme', theme);
+      localStorage.setItem('upc_v2', JSON.stringify(save));
+    }, { save: { ...save, probeCount: 1e10, drifterCount: 2e9, probeHaz: 10, randomState: 123 }, theme });
+    await openGame(page);
+    if (width < 768) await page.getByRole('tab', { name: 'Fleet' }).click();
+    await page.evaluate(async () => {
+      const runtime = '/src/game/runtime.ts', loop = '/src/game/loop.ts';
+      const { game } = await import(runtime);
+      const { tick } = await import(loop);
+      for (let i = 0; i < 165; i++) tick(game.state);
+      game.publish();
+    });
+    const panel = page.locator('.section-card').filter({ has: page.locator('.combat-canvas') });
+    await expect(panel).toContainText('Vitoria 1');
+    await expect(panel).toHaveScreenshot(`receiver-${theme}.png`, { animations: 'disabled' });
+  });
+}
+
 test.describe('touch section views', () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const [file, section, width] of [

@@ -57,8 +57,8 @@ export const CombatPanel = memo(function CombatPanel({ report: active, hasDrifte
           <dd className="stat-value">{spellf(active.drifters)}</dd>
           <dt className="stat-label">{tr('combatPanel.ratio')}</dt>
           <dd className="stat-value">{battleRatio(active.initialProbes, active.initialDrifters)}</dd>
-          <dt className="stat-label">{tr('combatPanel.scale')}</dt>
-          <dd className="stat-value">{tr('combatPanel.1Dot', { battleScale: spellf(active.scale) })}</dd>
+          <dt className="stat-label">{tr('combatPanel.loss')}</dt>
+          <dd className="stat-value">{tr('combatPanel.upTo', { battleScale: spellf(active.scale) })}</dd>
         </dl>
       )}
     </SectionCard>

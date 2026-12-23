@@ -91,6 +91,15 @@
   background: var(--combat-bg);
 }
 .listening-post { background: var(--console-bg); color: var(--chart-neutral); }
+.combat-display { position: relative; }
+.combat-glass {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  pointer-events: none;
+  color: var(--chart-neutral);
+}
 
 .battle-heading {
   display: flex;
@@ -108,22 +117,27 @@
 .battle-outcome.defeat { color: var(--danger); }
 .battle-report-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* Leave the keys and names together when a long value needs two lines. */
+  grid-template-columns: minmax(min(16ch, 50%), 1fr) minmax(0, max-content);
   gap: 4px 8px;
   align-items: baseline;
   margin-top: 8px;
 }
-.battle-report-grid .stat-value { text-align: end; }
-.battle-report-grid .stat-label { overflow-wrap: anywhere; }
+.battle-report-grid .stat-value { text-align: end; text-wrap: balance; }
+.battle-report-grid :is(.stat-label, .stat-value) { overflow-wrap: anywhere; }
 .ship-key {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-inline-end: 6px;
-  vertical-align: 1px;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 7px;
   background: var(--probe);
+}
+.ship-key.probe {
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%,
+    60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
 }
 .ship-key.drifter {
   background: var(--drifter);
+  transform: scale(.82) rotate(45deg);
   box-shadow: inset 0 0 0 2px var(--drifter-backing);
 }

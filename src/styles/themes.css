@@ -83,9 +83,10 @@
   --overlay-shadow: 0 8px 32px rgba(0,0,0,0.7);
   --heading-glow: none;
   --page-texture: none;
+  /* The contact plot reads opaque #rrggbb inks for its backing pixels. */
   --probe: #ffffff;
   --drifter: #000000;
-  --drifter-backing: rgba(220,220,220,0.55);
+  --drifter-backing: #b1c0c9;
   --explosion: #ffffff;
   --wave-guide: rgba(255,255,255,0.14);
 }

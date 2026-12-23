@@ -58,6 +58,16 @@ without turning the shaft, moving the belt or animating a fall. The space
 chart keeps its illustrated orbit separate from the linear exploration gauge.
 The adjacent controls provide live readings for both drawings.
 
+The fleet receiver uses crosses for probes and diamonds for drifters.
+The simulation draws at most 200 markers on each side. Use the report
+for totals. Losing one marker costs up to the amount shown beside
+**Loss per marker**. With reduced motion, the stationary relay replaces
+the moving contacts and the report continues to update.
+
+| [Graphite](../tests/browser/appearance.spec.ts-snapshots/receiver-graphite-win32.png) | [Paper](../tests/browser/appearance.spec.ts-snapshots/receiver-paper-win32.png) |
+| --- | --- |
+| ![White crosses and outlined diamonds on the phone receiver](../tests/browser/appearance.spec.ts-snapshots/receiver-graphite-win32.png) | ![Blue crosses and red diamonds in the same battle on desktop](../tests/browser/appearance.spec.ts-snapshots/receiver-paper-win32.png) |
+
 The Marketing receiver's aerial goes quiet when a whole clip is too expensive
 to sell. Its needle shows the order probability. The single and twin presses
 light up and show a finished clip when the player owns a machine and has wire.
@@ -82,9 +92,9 @@ Inspecting a square is safe. Warp asks for confirmation before restarting the ru
 
 Use semantic tokens for new UI surfaces, text, states, and charts. Fixed channel
 colors belong only to illustrations/instrument data with an appropriate contrast
-background. The combat canvas reads its CSS palette on mount and theme changes,
-never during each animation frame. Fonts are system fonts or the existing bundled
-IBM Plex Mono; no remote assets are required.
+background. The combat canvas reads its CSS palette on mount and theme changes.
+Use opaque `#rrggbb` for its background, marker, outline and explosion colors.
+Fonts come from the system or the bundled copy of IBM Plex Mono.
 
 ## Verification
 

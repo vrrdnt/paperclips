@@ -149,6 +149,20 @@ test('the combat canvas recolors live without remounting or changing battles', a
     return [[...ctx.getImageData(40, 40, 1, 1).data], [...ctx.getImageData(160, 40, 1, 1).data]];
   });
   expect(ships).toEqual([[36, 78, 110, 255], [155, 51, 53, 255]]);
+  for (const theme of THEMES) {
+    await choose(page, theme);
+    const sample = await canvas.evaluate((el: HTMLCanvasElement) => {
+      const style = getComputedStyle(document.documentElement);
+      const inks = ['combat-bg', 'probe', 'drifter', 'drifter-backing', 'explosion']
+        .map(key => style.getPropertyValue('--' + key).trim().toLowerCase());
+      const ctx = el.getContext('2d')!;
+      const pixel = (x: number, y: number) => '#' + Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3))
+        .map(value => value.toString(16).padStart(2, '0')).join('');
+      return { inks, plotted: [pixel(0, 0), pixel(40, 40), pixel(160, 40), pixel(164, 40)] };
+    });
+    for (const ink of sample.inks) expect(ink, theme).toMatch(/^#[0-9a-f]{6}$/);
+    expect(sample.plotted, theme).toEqual(sample.inks.slice(0, 4));
+  }
   await expect(page.locator('[data-canvas-witness="retained"]')).toHaveCount(1);
   expect(await saveState(page)).toBe(original);
 });

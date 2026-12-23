@@ -1,12 +1,39 @@
 import { memo } from 'react';
 
+function bearings(outer: number, minor: number, major: number) {
+  return Array.from({ length: 36 }, (_, i) => {
+    const a = i * Math.PI / 18;
+    const point = (r: number) => `${(r * Math.sin(a)).toFixed(1)} ${(r * Math.cos(a)).toFixed(1)}`;
+    return `M${point(outer)}L${point(i % 3 ? minor : major)}`;
+  }).join('');
+}
+
+// Fixed markings on the glass share the idle receiver's bearings. They
+// never need repainting as contacts move behind them.
+const divisions = bearings(69, 66.5, 63);
+
+const ticks = Array.from({ length: 29 }, (_, i) => {
+  const x = (i - 14) * 10;
+  const n = x % 50 ? 2 : 5;
+  return `M${x} -72v${n}M${x} 72v-${n}` + (Math.abs(x) > 60 ? '' : `M-152 ${x}h${n}M152 ${x}h-${n}`);
+}).join('');
+
+export function ReceiverGlass() {
+  return <svg viewBox="-155 -75 310 150" className="combat-glass" fill="none" stroke="currentColor" strokeWidth=".5">
+    <g opacity=".25">
+      <path d={ticks} />
+      <circle r="23" /><circle r="46" /><circle r="69" />
+      <path d={divisions} />
+      <path d="M-148 0H-8M148 0H8M0 -69V-8M0 69V8" strokeDasharray="3 3" />
+    </g>
+    <path stroke="var(--accent)" strokeWidth="1" opacity=".65"
+      d="M-143 -71h-8v8M143 -71h8v8M-143 71h-8v-8M143 71h8v-8M-6 -3v-3h3M6 -3v-3h-3M-6 3v3h3M6 3v3h-3" />
+  </svg>;
+}
+
 // The stationary radio relay is also the reduced-motion view. No contacts
 // are plotted here. All live measurements come from the adjacent report.
-const bearings = Array.from({ length: 36 }, (_, i) => {
-  const a = i * Math.PI / 18;
-  const point = (r: number) => `${(r * Math.sin(a)).toFixed(1)} ${(r * Math.cos(a)).toFixed(1)}`;
-  return `M${point(35)}L${point(i % 3 ? 33 : 30)}`;
-}).join('');
+const idleMarks = bearings(35, 33, 30);
 
 function Wing({ lower = false }: { lower?: boolean }) {
   return (
@@ -46,7 +73,7 @@ export const ListeningPost = memo(function ListeningPost() {
         <circle r="38" opacity=".5" />
         <circle r="27" opacity=".45" />
         <circle r="14" strokeDasharray="2 2" opacity=".65" />
-        <path d={bearings} />
+        <path d={idleMarks} />
         <path d="M-42 0h33M9 0h33M0 -42v33M0 9v33" opacity=".45" />
         <path d="M-8 -3v-5h5M3 -8h5v5M8 3v5H3M-3 8h-5V3" stroke="var(--accent)" strokeWidth="1.5" />
       </g>

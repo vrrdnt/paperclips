@@ -2,7 +2,7 @@ import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { A } from '../../src/game/artifacts';
-import type { GameState } from '../../src/game/state';
+import type { GameState, Ship } from '../../src/game/state';
 
 async function openFleet(page: Page, width: number, changes: Partial<GameState> = {}) {
   const save = JSON.parse(readFileSync('dev-saves/07-phase3-endgame.json', 'utf8'));
@@ -164,6 +164,49 @@ test('a tall fleet column leaves a single panel gap above strategy on tablets', 
     });
     expect(Math.abs(gap)).toBeLessThan(1);
   }
+});
+
+test('the receiver distinguishes contacts by shape, clips edges and retires each burst', async ({ page }) => {
+  await openFleet(page, 390);
+  const ship = (side: Ship['side'], x: number, y: number, age?: number): Ship => ({
+    x, y, side, vx: 0, vy: 0, gx: 0, gy: 0, alive: age === undefined, framesDead: age ?? 0,
+  });
+  await update(page, { battleFlag: 1, battles: [{
+    id: 3, name: 'Contact test', scale: 20e6, unitSize: 20e6,
+    initialClipProbes: 4e9, initialDrifterProbes: 1e9, clipProbes: 3e9, drifterProbes: 1e9,
+    territory: 0, leftShips: 13, rightShips: 1, timer: 0, battleClock: 0, masterClock: 0,
+    endDelay: 0, over: false, result: null, honor: 0, honorApplied: false,
+    probeShips: [ship('probe', 20, 20), ship('probe', 310, 40),
+      ...Array.from({ length: 11 }, (_, i) => ship('probe', 16 + 27 * i, 90, i))],
+    drifterShips: [ship('drifter', 80, 20)],
+  }] });
+  const grid = page.locator('.battle-report-grid');
+  await expect(grid.locator('dt').last()).toHaveText('Loss per marker');
+  await expect(grid.locator('dd').last()).toHaveText('Up to 20.0 million');
+  const canvas = page.locator('.combat-canvas');
+  const read = () => canvas.evaluate((el: HTMLCanvasElement) => {
+    const { width, height } = el;
+    const image = el.getContext('2d')!.getImageData(0, 0, width, height).data;
+    const red = (x: number, y: number) => image[4 * (y * width + x)];
+    // Measure the ink width on each row of the two marker cores.
+    const rows = (x: number, ink: number) => Array.from({ length: 8 }, (_, j) =>
+      Array.from({ length: 8 }, (_, i) => red(x - 4 + i, 36 + j)).filter(r => r === ink).length);
+    const flashes = Array.from({ length: 11 }, (_, i) => {
+      let peak = 0;
+      for (let y = 158; y < 202; y++) for (let x = 10; x < 54; x++) {
+        peak = Math.max(peak, red(x + 54 * i, y));
+      }
+      return peak;
+    });
+    return { probe: rows(40, 255), drifter: rows(160, 0), edge: [red(619, 80), red(0, 81)], flashes };
+  });
+  await expect.poll(async () => (await read()).edge).toEqual([255, 37]);
+  const { probe, drifter, flashes } = await read();
+  expect(probe).toEqual([2, 2, 2, 8, 8, 2, 2, 2]);
+  expect(drifter).toEqual([2, 4, 6, 8, 8, 6, 4, 2]);
+  expect(flashes[0]).toEqual(255);
+  for (let i = 1; i <= 10; i++) expect(flashes[i]).toBeLessThan(flashes[i - 1]);
+  expect(flashes[10]).toEqual(37);
 });
 
 test('idle and reduced-motion views keep the combat report without flashes or a blank canvas', async ({ page }) => {
