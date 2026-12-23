@@ -1,6 +1,7 @@
 import { memo, useId } from 'react';
 import { Block, Drum, leftFace, rightFace, lid } from '../workshop/Hardware';
 import { at, Ore, Reel } from './Cargo';
+import { contactHeight, unwind, windingRadius, windOn, yardRig } from './reel';
 import { collectorScale, magnetScale, SCALE, type Row, type RowState } from './yard';
 
 function Rotor({ x, y, paint }: { x: number; y: number; paint: string }) {
@@ -81,31 +82,40 @@ function Winding({ row, state }: { row: Row; state: RowState }) {
   const { fill, reel } = state.wire;
   if (!reel || !fill || fill === 1) return null;
   // Run into the bottom turn as the radius grows, clear of both flanges.
-  const r = 3.5 * SCALE * (4 + fill * 6);
-  const lead = row.rear ? 'M314 191Q340 185 338 157Q338 151' : 'M310 195Q340 208 315 234L281 272Q268 290';
-  const d = `${lead} ${reel.x} ${reel.y + 5 * 3.5 * SCALE + r * .46}`;
-  return <>
+  const scale = 3.5 * SCALE;
+  const y = reel.y + scale * contactHeight(yardRig, fill);
+  const radius = scale * windingRadius(yardRig, fill);
+  const drum = unwind(277, 182 + 43 * .46, 43);
+  const lead = row.rear ? `C333 201.78 338 183 338 157Q338 ${y}`
+    : `C328 201.78 340 208 315 234L281 272Q268 ${y}`;
+  const d = `${drum}${lead} ${reel.x} ${y}${windOn(reel.x, y, radius, row.rear)}`;
+  return <g data-winding-feed="">
     <path d={d} strokeWidth="6" />
     <path d={d} stroke="var(--edge)" strokeWidth="3" />
-  </>;
+  </g>;
+}
+
+// Keep the carried reel above the bed but behind its lead and magnet.
+export function Carrier({ state }: { state: RowState }) {
+  const mask = useId();
+  const { reel, fill, carrying, lift } = state.wire;
+  if (!reel) return null;
+  return <g data-cargo="wire" data-carrying={carrying} transform={at(reel)}>
+    {lift > 0 && <clipPath id={mask}><path d="M-28 -32H28V18Q0 43 -28 18Z" /></clipPath>}
+    <g clipPath={lift > 0 ? `url(#${mask})` : undefined}>
+      <g transform={`translate(0 ${52 * lift}) scale(${3.5 * SCALE})`}>
+        <Reel fill={fill} turn={20 + 720 * fill} />
+      </g>
+    </g>
+  </g>;
 }
 
 export function WireDrone({ row, state }: { row: Row; state: RowState }) {
-  const mask = useId();
-  const { reel, magnet, fill, carrying, lift } = state.wire;
   const scale = magnetScale(row);
   if (!state.winder) return null;
   return <g data-craft="wire">
-    {reel && <g data-cargo="wire" data-carrying={carrying} transform={at(reel)}>
-      {lift > 0 && <clipPath id={mask}><path d="M-28 -32H28V18Q0 43 -28 18Z" /></clipPath>}
-      <g clipPath={lift > 0 ? `url(#${mask})` : undefined}>
-        <g transform={`translate(0 ${52 * lift}) scale(${3.5 * SCALE})`}>
-          <Reel fill={fill} turn={20 + 720 * fill} />
-        </g>
-      </g>
-    </g>}
     <Winding row={row} state={state} />
-    <g data-frame="winder" transform={at(magnet)}>
+    <g data-frame="winder" transform={at(state.wire.magnet)}>
       <g transform={`translate(0 -23) scale(${scale}) translate(0 -27)`}>
         <path d="M0 10V28" strokeWidth="11" />
         <path d="M0 10V28" stroke="var(--edge)" strokeWidth="7" />

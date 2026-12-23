@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { contactHeight, orbitalRig, topPose } from '../src/components/wire/reel';
 import { activity, BIN, CYCLE, HANDOFF, SPACE_PORT, TICKS_PER_UNIT, transfer, type Route } from '../src/components/wire/transfer';
 
 const running: Route = {
@@ -14,7 +15,7 @@ describe('orbital handoffs', () => {
     expect(activity(1, .0001)).toBe('working');
   });
 
-  it('brings a single piece of matter from the asteroid to the drawing ring', () => {
+  it('brings a single piece of matter from the asteroid to the drawing rollers', () => {
     const pickup = transfer(45, running);
     expect(pickup.ore).toEqual({ x: 45, y: SPACE_PORT.y });
     for (const t of [151, HANDOFF, 174]) {
@@ -45,8 +46,11 @@ describe('orbital handoffs', () => {
     for (const t of [285, 327, 343, 364.99]) {
       const f = transfer(t, running);
       expect(f.carrying).toBe(true);
-      expect(f.feed).toEqual({ x: f.load.x, y: f.load.y - 9 });
-      if (t > 323) expect(f.docked).toBe(false);
+      expect(f.feed.x).toBe(f.load.x);
+      expect(f.feed.y).toBeCloseTo(f.load.y + 10 + 14.5 * .46);
+      expect(f.docked).toBe(true);
+      expect(f.eject).toBe(0);
+      expect(f.fill).toBe(0);
     }
     const lead = transfer(277, running).lead;
     expect(lead).toBeGreaterThan(0);
@@ -57,7 +61,37 @@ describe('orbital handoffs', () => {
     expect(release.load).toEqual(SPACE_PORT);
     const clear = transfer(380, running);
     expect(clear.docked && !clear.carrying).toBe(true);
-    expect(release.feed).toEqual({ x: SPACE_PORT.x, y: SPACE_PORT.y - 9 });
+    expect(release.feed.x).toBe(SPACE_PORT.x);
+    expect(release.feed.y).toBeCloseTo(SPACE_PORT.y + 10 + 14.5 * .46);
+  });
+
+  it('lowers the spinning top flush and seats the incoming reel on it at every scale', () => {
+    for (const scale of [.86, .96, 1.06]) {
+      const full = transfer(45, running, scale);
+      const partial = transfer(165, running, scale);
+      const flat = transfer(285, running, scale);
+      expect(partial.fill).toBeCloseTo(.5);
+      const cap = (fill: number) => topPose(orbitalRig, fill);
+      expect(cap(full.fill).y).toBeLessThan(cap(partial.fill).y);
+      expect(cap(partial.fill).y).toBeLessThan(cap(flat.fill).y);
+      expect(cap(flat.fill)).toEqual({ y: orbitalRig.base, turn: orbitalRig.index + 720 });
+      const contact = contactHeight(orbitalRig, 1, scale);
+      expect(partial.feed.y - SPACE_PORT.y).toBeCloseTo(contact);
+      let previous = transfer(340, running, scale).load.y;
+      expect(previous).toBeLessThan(SPACE_PORT.y);
+      for (let t = 341; t <= 365; t++) {
+        const f = transfer(t, running, scale);
+        expect(f.load.x).toBe(SPACE_PORT.x);
+        expect(f.load.y).toBeGreaterThan(previous);
+        expect(f.feed.y - f.load.y).toBeCloseTo(contact);
+        previous = f.load.y;
+      }
+      expect(previous).toBe(SPACE_PORT.y);
+    }
+    const reserve = { ...running, winder: 'absent' as const, wire: true };
+    expect(transfer(302, reserve).fill).toBe(0);
+    expect(transfer(345, reserve).fill).toBeGreaterThan(0);
+    expect(transfer(365, reserve).fill).toBe(1);
   });
 
   it('stamps after delivery and clears the die before releasing each clip', () => {
@@ -68,18 +102,23 @@ describe('orbital handoffs', () => {
     expect(transfer(440, running).clip).toEqual({ x: 289, y: 56, angle: 0 });
     expect(transfer(100, running).clip).toEqual({ x: 334, y: 56, angle: 0 });
     expect(transfer(220, running).clip!.x).toBeGreaterThan(334);
+    // The trailing edge is off the artboard before recycling the batch.
+    expect(transfer(264.99, running).clip!.x - 20).toBeGreaterThan(386);
     expect(transfer(265, running).clip).toBeNull();
     expect(transfer(CYCLE, running)).toEqual(transfer(0, running));
   });
 
-  it('runs the orbital handoff, incoming reel and finished clip along the same axis', () => {
+  it('keeps ore and clips on the rail while the reel clears the receiving plate', () => {
     expect(CYCLE * TICKS_PER_UNIT).toBe(960);
     const space = running;
     expect(transfer(HANDOFF, space).ore).toEqual({ x: 115, y: SPACE_PORT.y });
     for (let t = 0; t < CYCLE; t++) {
       const f = transfer(t, space);
       if (f.size > 0) expect(f.ore.y).toBe(SPACE_PORT.y);
-      if (f.carrying) expect(f.load.y).toBe(SPACE_PORT.y);
+      if (f.carrying) {
+        expect(f.load.y).toBeLessThanOrEqual(SPACE_PORT.y);
+        expect(f.load.y).toBeGreaterThanOrEqual(SPACE_PORT.y - 12);
+      }
       if (t >= 112 && t < 365) expect(f.carrying).toBe(true);
       if (f.clip) expect(f.clip).toMatchObject({ y: SPACE_PORT.y, angle: 0 });
     }

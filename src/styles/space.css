@@ -70,7 +70,24 @@
   .wire-inspection h3 { margin: 6px 0 2px; }
   .wire-view p { margin-top: 6px; }
 }
-.drone-line[data-line="orbit"] { background-image: none; }
+.drone-line[data-line="orbit"] {
+  background-image: none;
+  --strand: #8cdaff;
+}
+.orbit-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--mobile-label-size, 12px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.orbit-counts > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; padding-inline: 4px; }
+.orbit-counts > div + div { border-inline-start: 1px solid var(--border); }
+.orbit-counts [data-selected] { color: var(--accent); }
+.orbit-counts b { font: 600 1.08em var(--font-mono); color: var(--text); }
 .drone-line[data-line="surface"] {
   background-image: radial-gradient(circle, var(--border2) .65px, transparent .95px);
   background-size: 14px 14px;

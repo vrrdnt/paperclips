@@ -1,11 +1,12 @@
-import { memo } from 'react';
-import { Block, Drum, leftFace, lid } from '../workshop/Hardware';
-import { at, Ore, Reel } from './Cargo';
-import { Harvester, Matter, WireDrone } from './Craft';
+import { memo, useState } from 'react';
+import { Block, Drum, leftFace } from '../workshop/Hardware';
+import { at, Reel } from './Cargo';
+import { Harvester, WireDrone } from './Craft';
+import { Furnace } from './Furnace';
 import { Station } from './Stations';
 import { Quarry, Stripes, YardFloor } from './YardFloor';
-import { back, front, phase, rowState, type Row } from './yard';
-import type { Route } from './transfer';
+import { back, BATCH, front, phase, rowState, type Row } from './yard';
+import { HANDOFF, type Route } from './transfer';
 
 const metal = 'var(--metal)', shade = 'var(--shade)', edge = 'var(--edge)';
 
@@ -16,21 +17,6 @@ function Bridge({ d }: { d: string }) {
     <path d={d} stroke="var(--copper)" strokeWidth="4" />
   </>;
 }
-
-const Intake = memo(function Intake({ row, stored }: { row: Row; stored: boolean }) {
-  return <>
-    <Bridge d={row.rear ? 'M229 127L266 162' : 'M259 203L176 251'} />
-    <g transform={at(row.intake)}>
-      <Block x={-34} y={3} width={34} depth={34} height={14} />
-      <Block x={-40} y={0} width={40} depth={40} height={5} left={shade} />
-      <rect transform={lid(-40, 0)} x="6" y="6" width="28" height="28" fill="var(--cut)" />
-      {stored && <g data-reserve="matter">
-        <g transform="translate(-8 -3) scale(.8)"><Ore /></g>
-        <g transform="translate(8 1) scale(.8) rotate(11)"><Ore /></g>
-      </g>}
-    </g>
-  </>;
-});
 
 const Spindle = memo(function Spindle({ row }: { row: Row }) {
   return <>
@@ -50,7 +36,7 @@ const DrumHousing = memo(function DrumHousing({ loaded }: { loaded: boolean }) {
     <Drum x={0} y={-6} r={55} h={10} />
     <Drum x={0} y={-19} r={51} h={12} top={shade} side={shade} />
     <Drum x={0} y={-72} r={loaded ? 43 : 24} h={53} top="var(--cut)" side={loaded ? 'var(--cut)' : metal} />
-    {loaded && <g stroke="var(--copper)" strokeWidth="2.65">
+    {loaded && <g data-drawing-coil="" stroke="var(--copper)" strokeWidth="2.65">
       {Array.from({ length: 11 }, (_, i) => <path key={i} d={`M-43 ${-22 - 4.6 * i}a43 19.78 0 0 0 86 0`} />)}
     </g>}
     <Drum x={0} y={-79} r={52} h={9} top={metal} side={shade} />
@@ -81,7 +67,7 @@ const Reserve = memo(function Reserve() {
   </g>;
 });
 
-// Detail views use the same crew, sockets and tooling at a fixed instant.
+// Each detail opens on the selected action and follows the same shift.
 // The near row is always the first built. The two rows share one drum.
 export const yardViews = {
   live: { box: '0 0 740 470', pose: 0 },
@@ -91,20 +77,23 @@ export const yardViews = {
   press: { box: '245 178 371 295', pose: .735 },
 };
 
-export function FactoryYard({ route, time, view }: { route: Route; time: number; view: keyof typeof yardViews }) {
+export function FactoryYard({ route, time, view, animate }: {
+  route: Route; time: number; view: keyof typeof yardViews; animate: boolean;
+}) {
   const live = view === 'live';
-  const t = live ? phase(time) : yardViews[view].pose;
+  const [opened] = useState(time);
+  const offset = animate ? ((time - opened) / BATCH) % 1 : 0;
+  const t = live ? phase(animate ? time : HANDOFF) : (1 + yardViews[view].pose + offset) % 1;
   const near = rowState(front, t, route);
   const far = rowState(back, t, route);
   const winding = route.winder === 'working';
   const showInput = live || view === 'pass';
-  const showOutput = live || view === 'load' || view === 'press';
+  const showOutput = view !== 'pass';
   return <g strokeWidth="2.1">
     <YardFloor />
     {showInput && <Quarry available={route.source} />}
     {live && <>
-      <Intake row={back} stored={route.matter && far.harvester} />
-      <Matter state={far} />
+      <Furnace row={back} state={far} stored={route.matter && far.harvester} showOre />
       <Spindle row={back} />
       <Station row={back} state={far} />
       {route.wire && <Reserve />}
@@ -115,14 +104,12 @@ export function FactoryYard({ route, time, view }: { route: Route; time: number;
       <WireDrone row={back} state={far} />
     </>}
     {view !== 'press' && <>
-      {(showInput || view === 'wind') && <>
-        <Intake row={front} stored={route.matter} />
-        {(showInput || near.ore.taking) && <Matter state={near} />}
-      </>}
+      {(showInput || view === 'wind') &&
+        <Furnace row={front} state={near} stored={route.matter} showOre={showInput} />}
       {view !== 'pass' && <Spindle row={front} />}
     </>}
     {showOutput && <Station row={front} state={near} />}
     {showInput && <Harvester row={front} state={near} />}
-    {view !== 'press' && view !== 'pass' && <WireDrone row={front} state={near} />}
+    {showOutput && <WireDrone row={front} state={near} />}
   </g>;
 }

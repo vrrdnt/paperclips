@@ -13,7 +13,6 @@ export const back = {
 };
 export type Row = typeof front;
 
-const hub = { x: 277, y: 180 };
 export const collectorScale = (row: Row) => row.rear ? 1.19 : 1.27;
 export const magnetScale = (row: Row) => row.rear ? 1.22 : 1.25;
 const period = BATCH * TICKS_PER_UNIT / 100;
@@ -51,13 +50,15 @@ export function harvest(row: Row, t: number, working: boolean, drawing: boolean)
   const tray = { x: row.intake.x, y: row.intake.y - 7 };
   const claw = working ? travel(origin, tray, t, 32) : origin;
   const open = working ? ease(t, .5, .54) - ease(t, .94, 1) : 1;
-  // The gripper opens at the tray. The same piece moves into the drum,
-  // or drops into the reserve if the wire drones have stopped.
+  // Drop the rock into the throat before the molten charge reaches
+  // the conduit. A parked winder diverts the delivery to storage.
   const taking = drawing && t >= .53;
-  const ore = taking ? between(tray, hub, ease(t, .54, .79)) : t < .53 ? claw : tray;
-  const size = taking ? (working ? 1 : ease(t, .53, .56)) * (1 - ease(t, .65, .78))
-    : working ? ease(t, 0, .025) * (1 - ease(t, .54, .61)) : 0;
-  return { claw, open, ore, size, taking };
+  const drop = ease(t, .53, .63);
+  const ore = t < .53 ? claw : { x: tray.x, y: tray.y + 11 * drop };
+  const size = (working ? ease(t, 0, .025) : taking ? ease(t, .53, .555) : 0) * (1 - drop);
+  const heat = drawing ? ease(t, .52, .61) - ease(t, .64, .8) : 0;
+  const flow = drawing ? ease(t, .59, .79) : 0;
+  return { claw, open, ore, size, taking, drawing, heat, flow };
 }
 
 export function deliver(row: Row, t: number, working: boolean, pressing: boolean, stored: boolean) {
@@ -74,12 +75,16 @@ export function deliver(row: Row, t: number, working: boolean, pressing: boolean
   const lift = winding ? 1 - ease(t, .645, .78) : 0;
   const fill = winding ? ease(t, engage, .98) : 0;
   const reel = carrying ? magnet : winding ? source : null;
-  const eject = carrying ? ease(t, .32, .43) : 0;
-  const stock = working && pressing ? 1 - ease((t + .47) % 1, .025, .79) : 1;
-  const seated = (stored || pressing || (working && !carrying)) && eject < 1;
+  const eject = carrying && !pressing ? ease(t, .32, .43) : 0;
+  const draining = 1 - ease((t + .47) % 1, .025, .79);
+  // Hold the empty top plate at the spindle until the next magnet
+  // touches down. Reserve reels rise through the socket when unserved.
+  const reserve = !working && t >= .32 && t < .53;
+  const stock = pressing ? (reserve ? ease(t, .39, .53) : draining) : 1;
+  const seated = pressing || ((stored || (working && !carrying)) && eject < 1);
   const core = { x: dock.x, y: dock.y + 42 * eject };
-  // Thread the next reel before the core clears the socket. A stationary
-  // press leaves the strand disconnected and stores its incoming reels.
+  // Thread the next reel before the handoff. With an idle press the
+  // full reel goes down into storage and the strand stays disconnected.
   const incoming = carrying && t >= .32;
   const lead = pressing && carrying && !incoming ? ease(t, .25, .32) : 0;
   const feed = pressing ? (incoming ? magnet : dock) : null;
@@ -95,7 +100,7 @@ export function rowState(row: Row, time: number, route: Route) {
   const winding = winder && route.winder === 'working';
   const pressing = factory && route.factory === 'working';
   // Both rows feed one drawing drum. A single wire drone can use ore
-  // from either tray, and the factories can run on stored reels alone.
+  // from either furnace, and the factories can run on stored reels alone.
   // Stagger the pickups so each crew has clear access to the drum.
   const drawing = route.winder === 'working' && (harvesting || (!row.rear && route.matter));
   const ore = harvest(row, (t + .09) % 1, harvesting, drawing);

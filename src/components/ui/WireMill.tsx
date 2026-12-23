@@ -4,8 +4,9 @@ import { localizedCompact, localizedScientific, localizedShort, localizedUtiliza
 import { useLocale } from '../../i18n/react';
 import type { ProductionForecast } from '../../game/systems/space';
 import type { DisplaySnapshot } from '../../store/useGameStore';
-import { description, DroneLine, steps, type Step } from '../wire/DroneLine';
-import { activity, HANDOFF, type Route } from '../wire/transfer';
+import { description, DroneLine, steps, type LineRoute, type Step } from '../wire/DroneLine';
+import { orbitDrive } from '../wire/orbitFlow';
+import { activity, HANDOFF } from '../wire/transfer';
 import { Btn } from './Btn';
 import { Dialog } from './Dialog';
 
@@ -97,8 +98,23 @@ function Rate({ label, rate, net }: { label: string; rate: number; net?: boolean
   </div>;
 }
 
-function Inspection({ route, line, ticks, onClose }: {
-  route: Route; line: ProductionForecast; ticks: number; onClose: () => void;
+function OrbitCounts({ snap, step }: { snap: DisplaySnapshot; step: Step }) {
+  const stages = [
+    [tr('wireMill.harvesters'), snap.harvesterLevel, step === 'pass'],
+    [tr('spacePanel.wireProbes'), snap.wireDroneLevel, step === 'wind' || step === 'load'],
+    [tr('wireMill.factory'), snap.factoryLevel, step === 'press' || step === 'load'],
+  ] as const;
+  return <div className="orbit-counts">
+    {stages.map(([label, level, selected]) => <div key={label} data-selected={selected || undefined}>
+      <span>{label}</span>
+      <b title={localizedCompact(Math.floor(level))}>{localizedShort(Math.floor(level))}</b>
+    </div>)}
+  </div>;
+}
+
+function Inspection({ route, line, ticks, snap, onClose }: {
+  snap: DisplaySnapshot;
+  route: LineRoute; line: ProductionForecast; ticks: number; onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>('live');
   const interior = useRef<HTMLDivElement>(null);
@@ -118,7 +134,8 @@ function Inspection({ route, line, ticks, onClose }: {
     </div>
     <div ref={interior} className="machine-interior" tabIndex={0} role="region" aria-label={tr(`wireMill.${step}`)}>
       <div className="wire-view">
-        <DroneLine {...route} ticks={step === 'live' ? ticks : HANDOFF} step={step} />
+        <DroneLine {...route} ticks={ticks} step={step} />
+        {route.orbit && <OrbitCounts snap={snap} step={step} />}
         <p role="status">{description(route, step)}</p>
       </div>
       <div className="machine-notes">
@@ -142,7 +159,9 @@ function Inspection({ route, line, ticks, onClose }: {
 export function WireMill({ snap: s, line, complete }: Props) {
   useLocale();
   const [open, setOpen] = useState(false);
-  const route: Route = {
+  const route: LineRoute = {
+    fleet: s.spaceFlag === 1 ? tr('wireMill.fleet', { count: localizedShort(Math.floor(s.probeCount)) }) : '',
+    ...orbitDrive(s, line),
     orbit: s.spaceFlag === 1,
     secondHarvester: s.harvesterLevel >= 2,
     secondWinder: s.wireDroneLevel >= 2,
@@ -152,7 +171,8 @@ export function WireMill({ snap: s, line, complete }: Props) {
     factory: activity(s.factoryLevel, line.clips),
     source: line.available > 0, matter: s.acquiredMatter > 0, wire: s.wire > 0,
   };
-  const ticks = line.harvest > 0 || line.winding > 0 || line.clips > 0 ? s.ticks : HANDOFF;
+  const ticking = line.harvest > 0 || line.winding > 0 || line.clips > 0 || (route.orbit && route.cruise > 0);
+  const ticks = ticking ? s.ticks : HANDOFF;
   return <>
     <div className={complete ? 'wire-mill' : 'drone-yard'} role="group" aria-label={tr('wireMill.projected')}>
       <button type="button" className="wire-open" aria-haspopup="dialog" aria-label={tr('wireMill.inspect')}
@@ -162,6 +182,6 @@ export function WireMill({ snap: s, line, complete }: Props) {
       {complete && <Readings orbit={route.orbit} harvest={line.harvest} winding={line.winding}
         clips={line.clips} requiredWire={line.requiredWire} powered={line.power > 0} />}
     </div>
-    {open && <Inspection route={route} line={line} ticks={ticks} onClose={() => setOpen(false)} />}
+    {open && <Inspection snap={s} route={route} line={line} ticks={ticks} onClose={() => setOpen(false)} />}
   </>;
 }

@@ -95,21 +95,31 @@ out partway through the interval. Only changed rates update the readings.
 
 The factory yard in `components/wire/yard.ts` shows the first two whole
 machines of each type. Its near and far rows work six seconds apart on
-a twelve-second cycle. Harvesters take ore to a shared drawing drum.
+a twelve-second cycle. Harvesters drop ore into two furnaces. Each
+furnace sends a molten charge down a conduit to the shared drawing drum.
 The wire drones wind reels at its two outlets and seat them on the
 factory spindles. Each press reuses the workshop's twin tooling, belt
-and falling clips, with a tray below the lip. The two rows are a sample
-of the fleet. Adding more machines changes the measured rates.
+and falling clips. Clips disappear inside the receiving chutes. The two
+rows are a sample of the fleet. Adding more machines changes the measured rates.
 
-In space `components/wire/transfer.ts` uses the same production signals
-for a separate 9.6-second orbit diagram. A probe extracts ore from an
-asteroid. The drawing ring sends full reels down the transfer axis to an
-orbital die and finished clips leave on the same axis. Both diagrams use
-two game ticks per animation unit.
-The press takes the strand from the incoming reel when the old core runs
-out. Each stage runs only with a whole machine and positive projected
-output. The drawing can show a single working stage using a reserve.
-The trays indicate whether there is stock. The readings below the drawing
+In space `components/wire/transfer.ts` follows a batch of ore through the
+rollers, onto a reel and into an orbital press. The base cycle takes 9.6
+seconds at two simulation ticks per animation unit. `orbitFlow.ts` groups
+whole machines into batches. Active stations share a cycle so their
+handoffs stay aligned. The clock responds to projected throughput and
+machine counts, with a 3.25× cap. Each change starts from the current
+position. Close-ups follow the speed of the selected stage.
+Exploration has a separate clock. At most twelve distant probes represent
+the fleet, using its whole count and effective Speed and Exploration.
+They stop when exploration stops, even if the mill still has stock.
+
+Both lines use the reel geometry in `components/wire/reel.ts`. The
+press draws wire from the bottom turn as the rotating top descends.
+The last quarter-turn and the free strand share one path, painted over
+the carrier as it moves. The hub retracts flush to form the next seat. The incoming reel lowers
+onto that plate. Only unused full reels move into storage. Each stage
+runs only with a whole machine and positive projected output. A press
+can also reload from reserves when its winder stops. The readings below the drawing
 use the actual rates. Reserve changes use harvesting minus winding and
 winding minus clip output, all in units per second. The inspection
 distinguishes projected factory output from the main counter's last measured
@@ -117,12 +127,12 @@ second. Its demand gauge explains whether the press is waiting for the first
 unit, short of wire, drawing from storage or receiving enough from the drones.
 Choosing a step scrolls the new drawing into view.
 
-`DroneLine` interpolates the existing display samples only for a visible
-live view. The small drawing targets 30 frames per second and the enlarged
-one targets 60. Both use the same simulation clock. Reduced motion holds
-the exchange pose. The four close-ups fix
-the pose while still tracking equipment, power and supply. No animation
-state is saved and inspection sends no commands to the simulation.
+`DroneLine` interpolates existing display samples only while visible.
+The small drawing targets 30 frames per second and the enlarged one
+targets 60. The overview and the four close-ups use the simulation clock.
+Reduced-motion views hold the relevant handoff pose while still tracking
+equipment, power and supply. No animation state is saved and inspection
+sends no commands to the simulation.
 
 The quantum panel and the compute command share the pulse calculation in
 `systems/computing.ts`. Compute potential includes the active artifacts.

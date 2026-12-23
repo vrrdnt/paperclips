@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fall, handoff, PITCH, pressLift } from '../src/components/workshop/clipGeometry';
+import { topPose, yardRig } from '../src/components/wire/reel';
 import { HANDOFF, TICKS_PER_UNIT, type Route } from '../src/components/wire/transfer';
 import { back, BATCH, collectorScale, deliver, front, harvest, magnetScale, phase, pressPose, rowState } from '../src/components/wire/yard';
 
@@ -10,7 +11,7 @@ const full: Route = {
 };
 
 describe.each([front, back])('yard crew at $source', row => {
-  it('closes around the ore before lifting, then releases it onto the intake', () => {
+  it('drops the ore into the furnace before the molten charge moves down the pipe', () => {
     const pickup = harvest(row, .05, true, true);
     expect(pickup.ore).toEqual({ x: row.source.x, y: row.source.y - 7 });
     expect(pickup.open).toBe(0);
@@ -23,14 +24,19 @@ describe.each([front, back])('yard crew at $source', row => {
     expect(dock.ore).toEqual({ x: row.intake.x, y: row.intake.y - 7 });
     expect(dock.ore).toEqual(dock.claw);
     expect(harvest(row, .56, true, true).open).toBe(1);
-    const feeding = harvest(row, .7, true, true);
-    expect(feeding.ore.x).toBeGreaterThan(dock.ore.x);
+    const feeding = harvest(row, .59, true, true);
+    expect(feeding.ore.x).toBe(dock.ore.x);
+    expect(feeding.ore.y).toBeGreaterThan(dock.ore.y);
     expect(feeding.size).toBeGreaterThan(0);
     expect(feeding.size).toBeLessThan(1);
-    expect(harvest(row, .78, true, true).size).toBe(0);
-    // An idle winder leaves the load in the tray.
-    expect(harvest(row, .6, true, false).ore).toEqual(dock.ore);
-    expect(harvest(row, .63, true, false).size).toBe(0);
+    expect(feeding.heat).toBeGreaterThan(0);
+    expect(feeding.flow).toBe(0);
+    const outlet = harvest(row, .7, true, true);
+    expect(outlet.size).toBe(0);
+    expect(outlet.flow).toBeGreaterThan(0);
+    expect(outlet.flow).toBeLessThan(1);
+    expect(harvest(row, .79, true, true).flow).toBe(1);
+    expect(harvest(row, .7, true, false)).toMatchObject({ size: 0, heat: 0, flow: 0 });
   });
 
   it('winds on a fixed axle, carries the same reel across the cycle boundary and threads it before release', () => {
@@ -60,8 +66,20 @@ describe.each([front, back])('yard crew at $source', row => {
     expect(at(.29).lead).toBeGreaterThan(0);
     expect(at(.29).lead).toBeLessThan(1);
     expect(at(.32).stock).toBe(0);
-    expect(at(.36).core.y).toBeGreaterThan(start.dock.y);
-    expect(at(.43).seated).toBe(false);
+    // The former lid remains in the socket as the next reel lands.
+    let previous = topPose(yardRig, 1);
+    for (let i = 540; i <= 1529; i += 5) {
+      const f = at(i % 1000 / 1000);
+      const cap = topPose(yardRig, f.stock);
+      expect(f.seated).toBe(true);
+      expect(f.core).toEqual(f.dock);
+      expect(cap.y).toBeGreaterThanOrEqual(previous.y);
+      expect(cap.turn).toBeGreaterThanOrEqual(previous.turn);
+      previous = cap;
+    }
+    expect(previous.y).toBe(yardRig.base);
+    expect(previous.turn % 360).toBe(yardRig.index);
+    expect(at(.43).magnet.y).toBeLessThan(start.dock.y);
     expect(at(.44).magnet.x).toBeCloseTo(start.dock.x);
     expect(at(.44).magnet.y).toBeLessThan(start.dock.y);
     const release = at(.53);
@@ -120,13 +138,23 @@ it('independently routes reserves, omits unbuilt equipment and parks idle tools'
   expect(rowState(back, .2, solo)).toMatchObject({ harvester: false, winder: false, factory: false, belt: null });
   const fromBin = rowState(front, .51, { ...solo, harvester: 'idle', matter: true, source: false });
   expect(fromBin.ore.taking).toBe(true);
-  expect(fromBin.ore.ore.x).toBeGreaterThan(front.intake.x);
-  expect(fromBin.ore.size).toBe(1);
+  expect(fromBin.ore.ore.x).toBe(front.intake.x);
+  expect(fromBin.ore.ore.y).toBeGreaterThan(front.intake.y - 7);
+  expect(fromBin.ore.size).toBeGreaterThan(0);
+  expect(fromBin.ore.heat).toBeGreaterThan(0);
   const fromSpool = rowState(front, .1, { ...solo, harvester: 'absent', winder: 'idle', wire: true });
   expect(fromSpool.wire.seated).toBe(true);
   expect(fromSpool.wire.carrying).toBe(false);
   expect(fromSpool.wire.feed).toEqual(fromSpool.wire.dock);
   expect(fromSpool.belt).not.toBeNull();
+  const stock = (t: number) => deliver(front, t, false, true, true).stock;
+  expect(stock(.32)).toBe(0);
+  expect(stock(.46)).toBeGreaterThan(0);
+  expect(stock(.46)).toBeLessThan(1);
+  expect(stock(.53)).toBe(1);
+  const holding = deliver(front, .4, true, false, true);
+  expect(holding.stock).toBe(1);
+  expect(holding.core.y).toBeGreaterThan(holding.dock.y);
   const store = rowState(front, .56, { ...full, factory: 'absent' });
   expect(store.wire.seated).toBe(true);
   expect(store.wire.feed).toBeNull();
