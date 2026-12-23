@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createSnapshot } from '../src/store/snapshot';
+import { createSnapshot, holdingId } from '../src/store/snapshot';
 import { createGameStore } from '../src/store/useGameStore';
 import { makeInitialState } from '../src/game/state';
 import { displayMessage, MAX_READOUTS } from '../src/game/messages';
@@ -75,6 +75,32 @@ it('tracks edits, insertion, removal and movement inside nested arrays', () => {
   expect(smaller.stocks).toEqual(state.stocks);
   expect(smaller.stocks[0]).not.toBe(state.stocks[0]);
   expect(after.stocks).toHaveLength(2);
+});
+
+it('keeps identical lots distinct through a quote, sale and repurchase without saving an ID', () => {
+  const state = makeInitialState();
+  const stock = { symbol: 'AL', price: 7, prevPrice: 6, amount: 2, profit: 1, age: 0, val: 14, priceHistory: [6, 7] };
+  state.stocks = [structuredClone(stock), structuredClone(stock)];
+  const raw = JSON.stringify(state);
+  const first = createSnapshot(state);
+  const [a, b] = first.stocks.map(holdingId);
+  expect(a).not.toEqual(b);
+  expect(JSON.stringify(state)).toEqual(raw);
+  expect(first.stocks).toStrictEqual(state.stocks);
+  expect(createSnapshot(state, first)).toBe(first);
+  state.stocks.shift();
+  state.stocks.push(structuredClone(stock));
+  const second = createSnapshot(state, first);
+  expect(second.stocks).toStrictEqual(first.stocks);
+  expect(second.stocks).not.toBe(first.stocks);
+  expect(holdingId(second.stocks[0])).toBe(b);
+  expect([a, b]).not.toContain(holdingId(second.stocks[1]));
+  expect(first.stocks.map(holdingId)).toEqual([a, b]);
+  state.stocks[0].price = 9;
+  const third = createSnapshot(state, second);
+  expect(holdingId(third.stocks[0])).toBe(b);
+  expect(second.stocks[0].price).toBe(7);
+  expect(third.stocks[1]).toBe(second.stocks[1]);
 });
 
 it('publishes one complete chart frame on a replacement, even for an identical save', () => {

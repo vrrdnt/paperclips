@@ -1,37 +1,6 @@
-import { openGame } from './openGame';
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import type { Stock } from '../../src/game/state';
 import { A } from '../../src/game/artifacts';
-
-function lot(symbol: string, amount: number, profit: number, ...priceHistory: number[]): Stock {
-  const price = priceHistory[priceHistory.length - 1];
-  const prevPrice = priceHistory[priceHistory.length - 2] ?? price;
-  return { symbol, amount, profit, price, prevPrice, priceHistory, val: amount * price, age: 5 };
-}
-
-const lots = [lot('AL', 710, 4260, 12, 8, 17, 12, 18), lot('DBCE', 200, -750, 12, 10, 9, 4), lot('AL', 1, 0, 314)];
-
-async function showPortfolio(page: Page, overrides = {}, locale = 'en') {
-  const bonuses = [A.MARTINGALES_DEMON, A.MUNGERS_REGRET];
-  const save = {
-    ...JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8')), randomState: 127,
-    funds: 0.63, bankroll: 5412, ledger: 0, collectedArtifacts: bonuses, activeArtifacts: bonuses, stocks: lots,
-    ...overrides,
-  };
-  await page.addInitScript(({ save, locale }) => {
-    Date.now = () => 1789200000000;
-    window.setInterval = (() => 0) as unknown as typeof window.setInterval;
-    localStorage.setItem('upc_v2', JSON.stringify(save));
-    localStorage.setItem('paperclips.theme', 'phosphor');
-    localStorage.setItem('paperclips.locale', locale);
-  }, { save, locale });
-  await openGame(page);
-  await expect(page.locator('.app-body')).toBeVisible();
-  const strategy = page.locator('#section-tab-Strategy');
-  if (await strategy.isVisible()) await strategy.click();
-  await expect(page.locator('.investment-panel')).toBeVisible();
-}
+import { lot, lots, showPortfolio } from './portfolio';
 
 test('repeated tickers stay distinct through sales and price changes', async ({ page }) => {
   const warnings: string[] = [];
@@ -119,3 +88,126 @@ for (const locale of ['en', 'en-XA']) {
     }
   });
 }
+
+async function sellFirst(page: Page, all = false) {
+  await page.evaluate(async all => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    do {
+      game.state.bankroll += game.state.stocks.shift().val;
+    } while (all && game.state.stocks.length);
+    game.publish();
+  }, all);
+}
+
+test('an open company follows its own purchase through repricing and a sale', async ({ page }) => {
+  await showPortfolio(page, { stocks: [lots[0], lots[0], lots[2]] });
+  const buttons = page.locator('.stock-open');
+  const chosen = buttons.nth(1);
+  await expect(chosen).toHaveAccessibleName('AL, 710 shares. View company');
+  await expect(chosen).toHaveAttribute('aria-haspopup', 'dialog');
+  await chosen.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Alder Letterpress (AL)' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(dialog).toContainText('Prints the numbered tags tied to new wire reels.');
+  await expect(dialog.locator('.stock-position dd')).toHaveText(['710', '$12,780.00', '+$4,260.00']);
+  await expect(dialog).toContainText('Last 5 quotes');
+  await expect(dialog).toContainText('Low $8.00 · High $18.00');
+  await sellFirst(page);
+  await expect(dialog.getByRole('status')).toBeEmpty();
+  await page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    const selected = game.state.stocks[0];
+    Object.assign(selected, { price: 14, prevPrice: 18, profit: 1420, val: 9940 });
+    selected.priceHistory.push(14);
+    game.publish();
+  });
+  await expect(dialog).toContainText('Last 6 quotes');
+  await expect(dialog.locator('.stock-quote-head')).toContainText('−$4.00');
+  await expect(dialog.locator('.stock-position dd')).toHaveText(['710', '$9,940.00', '+$1,420.00']);
+  await sellFirst(page);
+  await expect(dialog.getByRole('status')).toContainText('This holding was sold');
+  await expect(dialog.locator('.stock-position dd')).toHaveText(['710', '$9,940.00', '+$1,420.00']);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#investment-risk')).toBeFocused();
+  await expect(buttons).toHaveCount(1);
+  await buttons.press('Space');
+  await expect(dialog).toContainText('Waiting for the next quote');
+  await expect(dialog.locator('polyline')).toHaveCount(0);
+  await expect(dialog.locator('.stock-position dd')).toHaveText(['1', '$314.00', '$0.00']);
+  await sellFirst(page);
+  await expect(dialog).toContainText('Only one price was recorded.');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('#investment-risk')).toBeFocused();
+});
+
+test('keyboard focus stays in investments through an automatic sale', async ({ page }) => {
+  await showPortfolio(page);
+  const buttons = page.locator('.stock-open');
+  await buttons.first().focus();
+  await sellFirst(page);
+  await expect(buttons.first()).toBeFocused();
+  await expect(buttons.first()).toContainText('DBCE');
+  await sellFirst(page, true);
+  await expect(buttons).toHaveCount(0);
+  await expect(page.locator('#investment-risk')).toBeFocused();
+});
+
+test.describe('touch company profiles', () => {
+  test.use({ hasTouch: true });
+  test('tapping any column opens the same profile, Back restores the row without changing game or storage', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 720 });
+    await showPortfolio(page);
+    const row = page.locator('.stock-table tbody tr').nth(1);
+    const read = () => page.evaluate(async () => {
+      const path = '/src/game/runtime.ts';
+      const { game } = await import(path);
+      return { state: JSON.stringify(game.state), storage: JSON.stringify(localStorage) };
+    });
+    const before = await read();
+    for (const cell of await row.locator('th, td').all()) {
+      await row.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      const box = (await cell.boundingBox())!;
+      // Exercise actual hit testing across cells, including the sparkline.
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * .7);
+      const dialog = page.getByRole('dialog', { name: 'Darrow & Bly Electric (DBCE)' });
+      await expect(dialog).toContainText('Winds transformers');
+      await expect(dialog).toContainText('Coalport');
+      await expect(dialog.locator('.stock-position dd')).toHaveText(['200', '$800.00', '−$750.00']);
+      await page.waitForFunction(() => !!history.state?.paperclipsOverlay);
+      await page.goBack();
+      await expect(dialog).toHaveCount(0);
+      await expect(row.getByRole('button')).toBeFocused();
+      await expect(page.locator('#section-tab-Strategy')).toHaveAttribute('aria-selected', 'true');
+    }
+    expect(await read()).toEqual(before);
+  });
+
+  test('a profile keeps the right section and position when the phone turns', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 410 });
+    await showPortfolio(page, { stocks: [lot('URFN', 1e6, -3501e6, 18389, 14888)] }, 'en-XA');
+    const button = page.locator('.stock-open');
+    await button.tap();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Underwood');
+    await expect(dialog).toContainText('−$3,501,000,000.00');
+    for (const [width, height] of [[320, 568], [740, 320], [1024, 640], [375, 660]]) {
+      await page.setViewportSize({ width, height });
+      await expect(dialog.locator('.dialog-close')).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => dialog.evaluate(el =>
+        [el, ...el.querySelectorAll('.stock-interior, .stock-overview, .stock-figures, .stock-position, .stock-quotes')]
+          .filter(part => part.scrollWidth > part.clientWidth + 1)
+          .map(part => part.className))).toEqual([]);
+      const last = dialog.locator('.stock-position dd').last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+    }
+    await dialog.locator('.dialog-close').tap();
+    await expect(page.locator('#section-tab-Strategy')).toHaveAttribute('aria-selected', 'true');
+    await expect(button).toBeFocused();
+    await expect(button).toBeInViewport({ ratio: 1 });
+  });
+});

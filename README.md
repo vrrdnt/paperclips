@@ -59,6 +59,22 @@ The Android app opens the live site. A branch preview has its own save.
 Use **Download backup** on the original site before trying **Import save**
 in a preview.
 
+### Company profiles
+
+Open **Strategy → Investments** on a phone. Tap anywhere on a
+[stock row](tests/browser/appearance.spec.ts-snapshots/stock-holdings-390-win32.png)
+to see the fictional company behind that ticker. With a keyboard, focus
+the ticker and press Enter. Profiles work offline.
+
+| Wire mill on a phone | Electrical works on a desktop |
+| --- | --- |
+| ![Fenwick and Ellis Wire, with a drawing of its spool and the last 16 quotes](tests/browser/appearance.spec.ts-snapshots/company-FENW-390-win32.png) | ![Darrow and Bly Electric, with its transformer and a falling price](tests/browser/appearance.spec.ts-snapshots/company-DBCE-1280-win32.png) |
+
+Each purchase has its own chart of up to 20 quotes. The change beside the
+share price is per share since the last quote. The profit or loss below the
+chart covers the whole purchase. Trading continues while you read. If the
+engine sells that holding, the window keeps its last displayed figures.
+
 ## Using the app
 
 - Phones below 768 CSS px show one unlocked section at a time: Production,

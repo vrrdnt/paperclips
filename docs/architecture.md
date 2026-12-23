@@ -59,6 +59,17 @@ scrolling it away, losing window focus, hiding or freezing the page and
 changing density cancel the hold. None of these presentation changes call
 runtime pause/resume.
 
+The Investments table opens a company profile for a single purchase.
+`companyFor` derives the fictional name, town and line of work from the
+ticker without a network request or a draw from the game’s random sequence.
+Keep the A–Z tables in their original order so profiles survive updates.
+The same symbol may occur twice, even with identical prices and quantities.
+`snapshot.ts` associates each purchase object and its display copies with
+the same numeric key in a WeakMap. The key stays out of storage. After a
+sale, the open dialog keeps its last displayed quote and identifies the
+sale. The engine can update and sell a holding between display frames, so
+the last observed price can differ from the proceeds.
+
 Equipment controls use the next price from the save, including the cheaper
 first solar farm and battery after disassembly. The remaining prices follow
 the purchase command. Quotes for 10, 100 and 1,000 units share one calculation

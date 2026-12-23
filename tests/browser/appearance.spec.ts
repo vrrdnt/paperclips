@@ -1,4 +1,5 @@
 import { openGame } from './openGame';
+import { lot, showPortfolio } from './portfolio';
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -176,3 +177,24 @@ test.describe('touch section views', () => {
     });
   }
 });
+
+for (const [width, theme, symbol] of [[390, 'graphite', 'FENW'], [1280, 'paper', 'DBCE']] as const) {
+  test(`company window for ${symbol} on a ${width}px screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    const stocks = [
+      lot('FENW', 710, 4260, 12, 8, 17, 12, 14, 15, 12, 11, 14, 12, 11, 15, 16, 13, 15, 18),
+      lot('DBCE', 200, -1600, 12, 10, 9, 4),
+      lot('FENW', 1, 0, 314),
+    ];
+    await showPortfolio(page, { stocks }, 'en', theme);
+    if (width === 390) {
+      const table = page.locator('.stock-table');
+      await table.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await expect(table).toHaveScreenshot('stock-holdings-390.png');
+    }
+    await page.locator('.stock-open').filter({ hasText: symbol }).first().click();
+    const profile = page.locator('.stock-dialog');
+    await expect(profile).toBeInViewport({ ratio: 1 });
+    await expect(profile).toHaveScreenshot(`company-${symbol}-${width}.png`);
+  });
+}

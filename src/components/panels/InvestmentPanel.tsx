@@ -2,7 +2,9 @@ import { memo } from 'react';
 import { BarChart2 } from 'lucide-react';
 import { localizedNumber, localizedShort, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
+import { useKeyboardRecovery } from '../../hooks/useKeyboardRecovery';
 import { game } from '../../game/runtime';
+import type { Stock } from '../../game/state';
 import { investDeposit, investWithdraw, investUpgrade } from '../../game/actions';
 import { holdingsValue, transferQuote } from '../../game/systems/investments';
 import type { DisplaySnapshot } from '../../store/useGameStore';
@@ -12,7 +14,11 @@ import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
 import { HoldingsTable, Profit } from './HoldingsTable';
 
-interface Props { snap: DisplaySnapshot; portfolioHistory: number[]; }
+interface Props {
+  snap: DisplaySnapshot;
+  portfolioHistory: number[];
+  onInspect: (stock: Stock) => void;
+}
 
 const RISK_OPTIONS = ['low', 'med', 'hi'] as const;
 
@@ -91,8 +97,13 @@ const Transfer = memo(function Transfer({ kind, credit, bonus }: ReturnType<type
   </Btn>;
 });
 
-export function InvestmentPanel({ snap: s, portfolioHistory }: Props) {
+export function InvestmentPanel({ snap: s, portfolioHistory, onInspect }: Props) {
   useLocale();
+  // The engine always sells the oldest holding first. Keep keyboard
+  // navigation in the table if it sells the row that had focus.
+  const recovery = useKeyboardRecovery((_, group) => () => {
+    (group.querySelector<HTMLButtonElement>('.stock-open') ?? document.getElementById('investment-risk'))?.focus();
+  });
   return <SectionCard className="investment-panel" titleKey="investmentPanel.investments" icon={<BarChart2 size={14} />}>
     <Portfolio stocks={s.stocks} bankroll={s.bankroll} history={portfolioHistory} />
     <EngineControls investLevel={s.investLevel} investUpgradeCost={s.investUpgradeCost}
@@ -101,7 +112,9 @@ export function InvestmentPanel({ snap: s, portfolioHistory }: Props) {
       <Transfer kind="deposit" {...transferQuote(s, 'deposit')} />
       <Transfer kind="withdraw" {...transferQuote(s, 'withdraw')} />
     </ActionGroup>
-    <p id="transfer-rule" className="transfer-rule">{tr('investmentPanel.transferRule')}</p>
-    <HoldingsTable stocks={s.stocks} />
+    <div {...recovery}>
+      <p id="transfer-rule" className="transfer-rule">{tr('investmentPanel.transferRule')}</p>
+      <HoldingsTable stocks={s.stocks} onInspect={onInspect} />
+    </div>
   </SectionCard>;
 }

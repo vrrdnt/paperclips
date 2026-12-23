@@ -1,6 +1,7 @@
 import { tr } from '../i18n';
 import { useLocale } from '../i18n/react';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import type { Stock } from '../game/state';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { SectionTabs, type Section } from './SectionTabs';
 import { getActiveProjects } from '../game/projects';
@@ -16,6 +17,7 @@ import { ComputingPanel } from './panels/ComputingPanel';
 import { QuantumPanel } from './panels/QuantumPanel';
 import { ProjectsPanel } from './panels/ProjectsPanel';
 import { InvestmentPanel } from './panels/InvestmentPanel';
+import { StockDialog } from './panels/StockDialog';
 import { StrategyPanel } from './panels/StrategyPanel';
 import { SpaceExplorationPanel } from './panels/SpacePanel';
 import { ProbeDesignPanel } from './panels/ProbeDesignPanel';
@@ -70,11 +72,14 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     if (hasFleet) tabs.push('Fleet');
     return tabs;
   }, [hasComputing, hasProjects, hasStrategy, hasFleet]);
-  // Keep the inspection and its owner together when rotating the phone
-  // relocates the workshop into the Production tab.
+  // Keep each dialog and its owner together when a rotation moves the
+  // columns into separate tabs.
   const [inspection, setInspection] = useState<InspectionRequest | null>(null);
+  const [holding, setHolding] = useState<Stock | null>(null);
+  const closeHolding = useCallback(() => setHolding(null), []);
+  if (holding && !investment) setHolding(null);
   const { mobile, hasTabs, active, select, navRef, tabRefs, navigationHeight, onFocusCapture } =
-    useSectionNavigation(sections, inspection ? 'Production' : undefined);
+    useSectionNavigation(sections, inspection ? 'Production' : holding ? 'Strategy' : undefined);
   // Selection only needs the shared project lists, flags and map position.
   // Affordability still follows every frame, even on a hidden Projects tab.
   const { activeProjectIds, hiddenProjectIds, projectFlags, prestigeS, prestigeU } = s;
@@ -106,7 +111,7 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
     hasDrifters={s.drifterCount > 0}
     showDisplay={!(s.dismantle >= 1 && s.endTimer1 >= 175)}
   />, 'combat');
-  const workshop = !postHuman && <Workshop snap={s} covered={!!inspection} onInspect={setInspection} />;
+  const workshop = !postHuman && <Workshop snap={s} covered={!!inspection || !!holding} onInspect={setInspection} />;
 
   return <RevealContext.Provider value={reveals}>
     <div className={hasTabs ? 'app-wrap has-section-tabs' : 'app-wrap'}
@@ -140,13 +145,15 @@ export function GameLayout({ snap: s, reconciling }: { snap: DisplaySnapshot; re
           </div>
         </div>
         {(investment || power || fleetControls) && <div className="col-resources">
-          {investment && panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio} />, 'investment')}
+          {investment && panel('Strategy', <InvestmentPanel snap={s} portfolioHistory={histories.portfolio}
+            onInspect={setHolding} />, 'investment')}
           {investment && !mobile && workshop}
           {power && panel('Production', <PowerPanel snap={s} />, 'power')}
           {fleetControls && <>{designPanel}{combatPanel}</>}
         </div>}
       </main>
       {!postHuman && inspection && <Inspection snap={s} {...inspection} onClose={() => setInspection(null)} />}
+      {investment && holding && <StockDialog selected={holding} stocks={s.stocks} onClose={closeHolding} />}
 
         <footer style={{ textAlign: 'center', padding: '16px 0 4px', fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>{tr("gameLayout.basedOn")}{' '}
           <a href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer"

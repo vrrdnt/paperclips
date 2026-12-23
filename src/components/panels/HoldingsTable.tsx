@@ -1,5 +1,7 @@
 import { memo } from 'react';
+import { ChevronRight } from 'lucide-react';
 import type { Stock } from '../../game/state';
+import { holdingId } from '../../store/snapshot';
 import { localizedNumber, localizedShort, tr } from '../../i18n';
 import { numberValue } from '../../i18n/message';
 import { useLocale } from '../../i18n/react';
@@ -32,8 +34,12 @@ export function Profit({ value, compact = false }: { value: number; compact?: bo
   return <span className={color}>{sign}{amount}</span>;
 }
 
-function Holding({ stock }: { stock: Stock }) {
+type Inspect = (stock: Stock) => void;
+
+function Holding({ stock, onInspect }: { stock: Stock; onInspect: Inspect }) {
   const { price, prevPrice, amount, profit, val } = stock;
+  const symbol = stock.symbol.trim() || tr('company.unknown');
+  const shares = tr('investmentPanel.shares', { count: numberValue(amount) });
   const direction = price > prevPrice ? 'up' : price < prevPrice ? 'down' : 'flat';
   const quote = tr(`investmentPanel.${direction}`, {
     price: numberValue(price, 2), previous: numberValue(prevPrice, 2),
@@ -43,8 +49,14 @@ function Holding({ stock }: { stock: Stock }) {
   });
   return <tr>
     <th scope="row">
-      <strong>{stock.symbol}</strong>
-      <span className="dim">{tr('investmentPanel.shares', { count: numberValue(amount) })}</span>
+      <button type="button" className="stock-open" aria-haspopup="dialog" data-focus-fallback="investment-risk"
+        aria-label={tr('company.inspect', { symbol, shares })} onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          onInspect(stock);
+        }}>
+        <strong><bdi>{symbol}</bdi><ChevronRight size={13} aria-hidden="true" /></strong>
+        <span className="dim">{shares}</span>
+      </button>
     </th>
     <td className={`stock-${direction}`} aria-label={quote} title={quote}>
       <span aria-hidden="true">{direction === 'up' ? '▲' : direction === 'down' ? '▼' : '='} </span>
@@ -58,7 +70,7 @@ function Holding({ stock }: { stock: Stock }) {
   </tr>;
 }
 
-export const HoldingsTable = memo(function HoldingsTable({ stocks }: { stocks: readonly Stock[] }) {
+export const HoldingsTable = memo(function HoldingsTable({ stocks, onInspect }: { stocks: readonly Stock[]; onInspect: Inspect }) {
   useLocale();
   if (!stocks.length) return null;
   return <table className="stock-table" aria-label={tr('investmentPanel.holdings')}>
@@ -70,8 +82,7 @@ export const HoldingsTable = memo(function HoldingsTable({ stocks }: { stocks: r
       </tr>
     </thead>
     <tbody>
-      {/* Lots are stateless, ordered by purchase. Tickers can repeat. */}
-      {stocks.map((stock, index) => <Holding key={index} stock={stock} />)}
+      {stocks.map(stock => <Holding key={holdingId(stock)} stock={stock} onInspect={onInspect} />)}
     </tbody>
   </table>;
 });
