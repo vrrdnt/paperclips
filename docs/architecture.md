@@ -409,6 +409,20 @@ Activation retires older Paperclips caches. Saves stay in local storage.
 The upgrade test exercises mixed releases and failed downloads. The cold-start
 test shuts down its own preview server before reopening and restoring a save.
 
+### Released save compatibility
+
+The [market, swarm and fleet checkpoints](../tests/fixtures/9d2d39a/README.md)
+come from the released engine. They cover active orders, pending tournament
+payouts, artifacts and a battle in progress. `npm run check` opens each record
+and verifies it byte for byte at a fixed time. It then compares another
+6,401 ticks with the same continuation on the released build.
+
+`npm run test:production` puts these records directly into an existing
+origin's browser storage, launches the built app, saves, shuts down the
+server and opens a new phone page offline. That second page gets its
+game only from the browser. The production check also opens a stock
+profile offline. No manual import or account is involved.
+
 ## Maintainer checks
 
 Use Node.js 24, matching CI, from the existing checkout. `package.json` accepts
