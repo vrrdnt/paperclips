@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { preview } from 'vite';
+import { expect, type Page } from '@playwright/test';
+import { test, type Origin } from './installed';
 import { readReleasedSave, releasedStages } from '../fixtures';
 
 const records = (page: Page) => page.evaluate(() => ({
@@ -19,7 +19,7 @@ async function checkpoint(page: Page, raw: string) {
   expect(await records(page)).toEqual(expected);
 }
 
-async function installRelease(page: Page, raw: string) {
+async function installRelease(page: Page, origin: Origin, raw: string) {
   const context = page.context();
   const savedAt: number = JSON.parse(raw).savedAt;
   // Freeze the game on the same turn across a browser-to-app update.
@@ -27,25 +27,19 @@ async function installRelease(page: Page, raw: string) {
     Date.now = () => now;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
   }, savedAt);
-  const server = await preview({
-    preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false, headers: { 'Cache-Control': 'no-store' } },
-  });
-  const root = server.resolvedUrls!.local[0];
-  try {
-    await page.setViewportSize({ width: 1280, height: 840 });
-    await page.goto(root + 'privacy.html');
-    await page.evaluate(raw => {
-      localStorage.setItem('upc_v2', raw);
-      localStorage.setItem('paperclips.theme', 'paper');
-      localStorage.setItem('paperclips.density', 'compact');
-    }, raw);
-    await page.goto(root);
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-    await checkpoint(page, raw);
-    await page.close();
-  } finally {
-    await server.close();
-  }
+  const { root } = origin;
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto(root + 'privacy.html');
+  await page.evaluate(raw => {
+    localStorage.setItem('upc_v2', raw);
+    localStorage.setItem('paperclips.theme', 'paper');
+    localStorage.setItem('paperclips.density', 'compact');
+  }, raw);
+  await page.goto(root);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await checkpoint(page, raw);
+  await page.close();
+  await origin.stop();
 
   // Close the server before any installed-app launch. Every restart must
   // work in a new document with only the cached shell and stored progress.
@@ -58,9 +52,9 @@ async function installRelease(page: Page, raw: string) {
 }
 
 for (const stage of releasedStages) {
-  test(`the installed build keeps a released ${stage} save on first open, save and offline relaunch`, async ({ page }) => {
+  test(`the installed build keeps a released ${stage} save on first open, save and offline relaunch`, async ({ page, origin }) => {
     const raw = readReleasedSave(stage);
-    const launch = await installRelease(page, raw);
+    const launch = await installRelease(page, origin, raw);
     const offline = await launch();
     if (stage === 'market') {
       await offline.getByRole('tab', { name: 'Strategy' }).click();
@@ -69,6 +63,21 @@ for (const stage of releasedStages) {
       const dialog = offline.getByRole('dialog', { name: 'Keene & Irwin Bearings (KIYB)' });
       await expect(dialog).toContainText('Grinds the tiny steel balls');
       await dialog.getByRole('button', { name: 'Close' }).click();
+    } else {
+      const open = offline.getByRole('button', { name: 'Inspect wire production' });
+      await open.click();
+      const dialog = offline.getByRole('dialog', { name: 'Wire Production' });
+      const mill = dialog.getByRole('img');
+      await expect(mill).toHaveAttribute('data-line', stage === 'swarm' ? 'surface' : 'orbit');
+      if (stage === 'swarm') {
+        await expect(mill.locator('[data-craft="harvester"]')).toHaveCount(2);
+        await expect(mill.locator('[data-craft="wire"]')).toHaveCount(2);
+        await expect(mill.locator('.workshop-mega')).toHaveCount(2);
+      }
+      await dialog.getByRole('button', { name: 'Press', exact: true }).click();
+      await expect(dialog.getByRole('status')).toHaveText(stage === 'swarm' ? /fall into the tray/ : /outer collar/);
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(open).toBeFocused();
     }
     await checkpoint(offline, raw);
   });
@@ -80,9 +89,9 @@ const upgrades = [
 ];
 
 for (const stage of ['swarm', 'fleet'] as const) {
-  test(`offline ${stage} purchases survive restarts without losing the original tournament`, async ({ page }) => {
+  test(`offline ${stage} purchases survive restarts without losing the original tournament`, async ({ page, origin }) => {
     const raw = readReleasedSave(stage);
-    const launch = await installRelease(page, raw);
+    const launch = await installRelease(page, origin, raw);
     async function openStrategy() {
       const app = await launch();
       await app.getByRole('tab', { name: 'Strategy' }).click();

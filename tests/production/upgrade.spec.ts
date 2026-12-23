@@ -7,8 +7,10 @@ import { createHash } from 'node:crypto';
 
 const digest = (contents: string) => 'sha256-' + createHash('sha256').update(contents).digest('base64');
 
-function installUpdate(page: Page) {
-  return page.evaluate(async () => {
+// A navigation can start an automatic update before registration.update().
+// Observe the installing worker before the server advertises new bytes.
+async function installUpdate(page: Page, publish: () => void) {
+  const pending = await page.evaluateHandle(async () => {
     const registration = await navigator.serviceWorker.ready;
     const result = new Promise<string>((resolve, reject) => {
       registration.addEventListener('updatefound', () => {
@@ -21,14 +23,23 @@ function installUpdate(page: Page) {
         check();
       }, { once: true });
     });
-    await registration.update();
-    return result;
+    return { registration, result };
   });
+  try {
+    publish();
+    return await pending.evaluate(async ({ registration, result }) => {
+      await registration.update();
+      return result;
+    });
+  } finally {
+    await pending.dispose();
+  }
 }
 
 test('interrupted updates preserve the last working offline shell until a complete release installs', async ({ page, context, browserName }) => {
   const worker = readFileSync('src/service-worker.js', 'utf8');
   let revision = 'first';
+  let published = revision;
   let disconnected = false;
   const shared = '/assets/shared.js';
   const downloads: string[] = [];
@@ -40,15 +51,16 @@ test('interrupted updates preserve the last working offline shell until a comple
       request.socket.destroy();
       return;
     }
-    const entry = '/assets/' + revision + '.js';
-    const css = '/assets/' + revision + '.css';
-    const sharedScript = library(revision === 'stale-library' || revision === 'revised' ? 2 : 1);
-    const script = `document.body.textContent = "${revision}"`;
-    const styles = `body { --version: ${revision}; }`;
+    const version = request.url === '/sw.js' ? published : revision;
+    const entry = '/assets/' + version + '.js';
+    const css = '/assets/' + version + '.css';
+    const sharedScript = library(version === 'stale-library' || version === 'revised' ? 2 : 1);
+    const script = `document.body.textContent = "${version}"`;
+    const styles = `body { --version: ${version}; }`;
     response.setHeader('Cache-Control', 'no-store');
     if (request.url === '/sw.js') {
       const build = {
-        id: revision, entry, files: ['/', entry, css, shared],
+        id: version, entry, files: ['/', entry, css, shared],
         styles: [css], integrity: { [entry]: digest(script), [css]: digest(styles), [shared]: digest(sharedScript) },
       };
       response.setHeader('Content-Type', 'text/javascript');
@@ -97,8 +109,10 @@ test('interrupted updates preserve the last working offline shell until a comple
       await page.reload();
       expect(await page.locator('body').innerText(), `online during ${revision} update`).toBe(working);
       const complete = revision === 'last' || revision === 'revised';
-      expect(await installUpdate(page), `installing ${revision}`).toBe(complete ? 'activated' : 'redundant');
+      const state = await installUpdate(page, () => { published = revision; });
+      expect(state, `installing ${revision}`).toBe(complete ? 'activated' : 'redundant');
       if (complete) working = revision;
+      published = working;
       if (revision === 'last') expect(downloads).toEqual([]);
       // Playwright's offline emulation prevents WebKit from navigating even
       // to a cached page. Disconnect the HTTP origin itself in every engine.
@@ -173,8 +187,7 @@ test('an open game can save and load a fully installed update without a network 
     await button('Make Paperclip').click();
     await expect(count).toHaveText('2');
 
-    revision = 'broken';
-    expect(await installUpdate(page)).toBe('redundant');
+    expect(await installUpdate(page, () => { revision = 'broken'; })).toBe('redundant');
     await expect(menu).toHaveAttribute('title', 'More actions');
     await menu.click();
     await expect(update).toHaveCount(0);
@@ -183,8 +196,7 @@ test('an open game can save and load a fully installed update without a network 
     const theme = page.getByRole('combobox', { name: 'Theme' });
     const themeBefore = await theme.boundingBox();
     await expect(page.getByRole('note')).toContainText('Based on Universal Paperclips');
-    revision = 'next';
-    expect(await installUpdate(page)).toBe('activated');
+    expect(await installUpdate(page, () => { revision = 'next'; })).toBe('activated');
     await expect(menu).toHaveAttribute('title', 'An app update is ready');
     await expect(update).toBeInViewport({ ratio: 1 });
     expect(await reset.boundingBox()).toEqual(before);

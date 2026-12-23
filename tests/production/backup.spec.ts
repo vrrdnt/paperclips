@@ -1,21 +1,23 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './installed';
 import { readFile } from 'node:fs/promises';
 import { MAX_BACKUP_BYTES } from '../../src/browser/backup';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, origin }) => {
   await page.addInitScript(() => {
     Date.now = () => 1789200000000;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
   });
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/');
+  await page.goto(origin.root);
   await button(page, 'Make Paperclip').click();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 });
 
-test('download and restore offline, with no change until the import is confirmed', async ({ page, context }) => {
-  await context.setOffline(true);
+test('download and restore offline, with no change until the import is confirmed', async ({ page, origin }) => {
+  await origin.disconnect();
   await button(page, 'More actions').click();
   const ready = page.waitForEvent('download');
   await button(page, 'Download backup').click();
@@ -76,10 +78,10 @@ test('a delayed file read cannot override a newer paste', async ({ page }) => {
 });
 
 for (const step of ['object URL', 'download'] as const) {
-  test(`a blocked ${step} leaves a selected, usable backup even without clipboard access`, async ({ page, context }) => {
+  test(`a blocked ${step} leaves a selected, usable backup even without clipboard access`, async ({ page, origin }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await context.setOffline(true);
+    await origin.disconnect();
     await page.evaluate(step => {
       const blocked = () => { throw new Error('Unavailable'); };
       if (step === 'object URL') URL.createObjectURL = blocked;

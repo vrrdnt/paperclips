@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './installed';
 import { readFile } from 'node:fs/promises';
-import { preview } from 'vite';
 import { readReleasedSave } from '../fixtures';
 import { makeInitialState } from '../../src/game/state';
 import { serializeSave } from '../../src/game/saveCodec';
@@ -41,17 +41,11 @@ async function playAndSave(page: Page) {
   await expect(button(page, 'Game saved')).toBeVisible();
 }
 
-test('download or preview the released save offline after both autosave slots have rotated', async ({ page }) => {
-  const server = await preview({
-    preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false, headers: { 'Cache-Control': 'no-store' } },
-  });
-  try {
-    await start(page, original, server.resolvedUrls!.local[0]);
-    expect(await checkpoints(page)).toEqual([original, null]);
-    for (let i = 0; i < 3; i++) await playAndSave(page);
-  } finally {
-    await server.close();
-  }
+test('download or preview the released save offline after both autosave slots have rotated', async ({ page, origin }) => {
+  await start(page, original, origin.root);
+  expect(await checkpoints(page)).toEqual([original, null]);
+  for (let i = 0; i < 3; i++) await playAndSave(page);
+  await origin.stop();
 
   const before = await checkpoints(page);
   for (const record of before) {

@@ -537,8 +537,9 @@ and verifies it byte for byte at a fixed time. It then compares another
 `npm run test:production` puts these records directly into an existing
 origin's browser storage, launches the built app, saves, shuts down the
 server and opens a new phone page offline. That second page gets its
-game only from the browser. The production check also opens a stock
-profile offline. No manual import or account is involved.
+game only from the browser. The production check opens a stock profile,
+the factory yard and the orbital mill offline. It compares the save and
+backup slots again after inspection. No manual import or account is involved.
 
 ## Maintainer checks
 
@@ -565,8 +566,21 @@ npm run benchmark -- 3600     # One simulated hour in four fixed scenarios
 npm run verify:simulation     # Fail on any difference from the four reference runs
 ```
 
-Run the production suite after a current build. Browser suites start their own
-servers. The development suite uses `scripts/serveBrowserTests.ts` to bundle
+Run the production suite after a current build. CI uses Chromium. To run the
+same production checks locally on all three browser engines, use
+
+```sh
+npx --no-install playwright install chromium firefox webkit
+npm run test:production -- --browser=all
+```
+
+Installed-app tests use a fresh loopback origin with HTTP caching disabled.
+Stopping the origin forces the service worker to supply the game on reload.
+A separate uncached request confirms that the server is unreachable. WebKit
+uses this shutdown directly because emulating a disconnected browser also
+blocks its local file reads and cached navigations.
+
+Browser suites start their own servers. The development suite uses `scripts/serveBrowserTests.ts` to bundle
 JavaScript once with development controls enabled, without writing to `dist`.
 It serves the original HTML, CSS and fonts through Vite. Module aliases keep
 test imports and the UI on the same game, preferences and display store.
