@@ -47,9 +47,7 @@ test('keyboard switching retains game, mounted panels, selected tab, and first-r
   const select = page.getByRole('combobox', { name: 'Theme', exact: true });
   for (let i = 0; i < 10 && !await select.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
   await expect(select).toBeFocused();
-  await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
   await expect(select).toHaveValue('paper');
   await expect(page.locator('#header-actions')).toBeVisible();
   await page.keyboard.press('Escape');

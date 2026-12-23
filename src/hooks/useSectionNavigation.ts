@@ -56,7 +56,7 @@ export function useSectionNavigation(sections: readonly Section[], dialogOwner?:
 
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const query = window.matchMedia(phone);
     const change = () => {
       // Choose the focused section before the other columns become hidden.
@@ -71,8 +71,11 @@ export function useSectionNavigation(sections: readonly Section[], dialogOwner?:
       setMobile(query.matches);
     };
     query.addEventListener('change', change);
+    // Mounting the panels can add a scrollbar between the first render and
+    // this subscription. Synchronize with the same width that CSS now uses.
+    if (query.matches !== mobile) change();
     return () => query.removeEventListener('change', change);
-  }, [sections, dialogOwner]);
+  }, [sections, dialogOwner, mobile]);
 
   useLayoutEffect(() => {
     if (previous.current.selected !== active && !tabRefs.current[previous.current.selected]) {
@@ -109,10 +112,16 @@ export function useSectionNavigation(sections: readonly Section[], dialogOwner?:
 
   useEffect(() => {
     if (!mobile) return;
-    const query = window.matchMedia(phone);
+    let width = window.innerWidth;
+    let tabbed = true;
     const remember = () => {
-      // A taller column layout may clamp scroll before React handles the media change.
-      if (query.matches) scrollPositions.current[active] = window.scrollY;
+      // WebKit can clamp the scroll offset before an existing media query
+      // reports a rotation. Check the new layout before saving that offset.
+      if (width !== window.innerWidth) {
+        width = window.innerWidth;
+        tabbed = window.matchMedia(phone).matches;
+      }
+      if (tabbed) scrollPositions.current[active] = window.scrollY;
     };
     window.addEventListener('scroll', remember, { passive: true });
     return () => window.removeEventListener('scroll', remember);

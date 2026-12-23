@@ -7,7 +7,9 @@ async function start(page: Page, ids: number[], operations = 0, width = 390, hei
   await page.setViewportSize({ width, height });
   const state = {
     ...makeInitialState(), projectsFlag: 1, compFlag: 1, memory: 50,
-    operations, standardOps: operations, activeProjectIds: ids, projectFlags: { 50: 1 },
+    // A purchased upgrade gives Tab a real destination after the last project,
+    // even when the browser keeps focus on the final element of the page.
+    operations, standardOps: operations, activeProjectIds: ids, projectFlags: { 50: 1, 11: 1 },
     hiddenProjectIds: ALL_PROJECTS.filter(p => !ids.includes(p.id)).map(p => p.id),
   };
   await page.addInitScript(save => {
@@ -76,7 +78,9 @@ for (const [width, height] of [[320, 568], [690, 320], [1280, 720]]) {
     await page.keyboard.press('Enter');
     await expect(first.getByRole('button')).toBeDisabled();
     await page.keyboard.press('Tab');
-    await expect(first).not.toBeFocused();
+    await expect(page.locator('.active-effects summary')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(first).toBeFocused();
   });
 }
 

@@ -56,7 +56,7 @@ export const ChangelogModal = memo(function ChangelogModal({ onClose }: { onClos
       {earlier.map(({ entry, title, changes, version, url }) => (
         <section className="changelog-entry" key={entry.version}>
           <div className="changelog-entry-head">
-            <a className="changelog-version" href={url} target="_blank" rel="noopener noreferrer"
+            <a className="changelog-version" tabIndex={0} href={url} target="_blank" rel="noopener noreferrer"
               aria-label={tr('changelogModal.releaseLink', { version: entry.version })}>
               {version}<ArrowUpRight size={14} aria-hidden="true" />
             </a>

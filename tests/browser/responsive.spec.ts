@@ -51,7 +51,10 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
       const initial = await state(page);
       const cards = await page.locator('.app-body .section-card').count();
       await noOverflow(page);
-      if (width < 768) {
+      // Some engines exclude a non-overlay scrollbar from the CSS viewport.
+      const layout = await page.evaluate(() => matchMedia('(max-width: 767px)').matches ? 1
+        : matchMedia('(min-width: 1000px)').matches ? 3 : 2);
+      if (layout === 1) {
         const tabs = page.getByRole('tab');
         const names = await tabs.locator('.section-tab-label').allTextContents();
         expect(names.includes('Fleet')).toBe(initial.spaceFlag === 1);
@@ -67,7 +70,7 @@ for (const width of [320, 390, 600, 768, 1000, 1280]) {
         await expect(page.getByRole('tablist')).toHaveCount(0);
         await expect(page.locator('.app-body')).toHaveCSS('display', 'grid');
         const columns = await page.locator('.app-body').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-        expect(columns).toBe(width < 1000 ? 2 : 3);
+        expect(columns).toBe(layout);
         await expect(page.locator('.game-panel-slot[hidden]')).toHaveCount(0);
       }
     });

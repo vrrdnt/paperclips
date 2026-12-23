@@ -42,9 +42,8 @@ test('keyboard selection persists, applies on first render, and preserves game a
   await page.keyboard.press('Tab');
   const select = page.getByRole('combobox', { name: 'Interface density', exact: true });
   await expect(select).toBeFocused();
-  await page.keyboard.press('Space');
+  // Change the focused select directly. Native popup keyboards vary by browser.
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
   await expect(select).toHaveValue('compact');
   await expect(page.locator('#header-actions')).toBeVisible();
   await page.keyboard.press('Escape');

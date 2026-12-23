@@ -90,6 +90,9 @@ for (const width of [390, 800, 1280]) {
     const belt = page.locator('.workshop-belt path[fill="none"]');
     await expect(reel).toBeVisible();
     await expect(belt).toHaveCount(0);
+    // Measure clip production after the initial font swap, even when the
+    // browser run omits screenshot comparisons.
+    await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot(`workshop-${width}.png`, { animations: 'disabled', fullPage: true });
     const start = await maker.boundingBox();
     for (let i = 1; i <= 3; i++) {

@@ -14,7 +14,7 @@ the [README](README.md#afk-and-background-behavior) for current behavior.
 - Beg for More Wire disappears when the shortage ends. A stale offer cannot spend Trust.
 - Under **More actions → Settings**, hide graphics, reduce motion or increase contrast without changing your saved game.
 
-### Workshop preview
+### Workshop 2.0
 
 - Inspect the reel, drive, press and belt. A first MegaClipper replaces the AutoClipper with a twin press.
 - Follow a batch of matter through the drone handoff, wire rollers and factory. Stocked stages can run while the others wait.

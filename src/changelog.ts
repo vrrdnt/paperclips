@@ -11,8 +11,10 @@ export interface ChangelogEntry {
 export const previewChanges = [
   message('changelog.preview.press'),
   message('changelog.preview.drones'),
+  message('changelog.preview.fleet'),
   message('changelog.preview.computing'),
   message('changelog.preview.companies'),
+  message('changelog.preview.settings'),
   message('changelog.preview.recovery'),
 ];
 

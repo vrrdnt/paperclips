@@ -20,6 +20,9 @@
 }
 .header-preference select {
   width: 100%;
+  /* Keep WebKit's selected option inside the control with wide terminal fonts. */
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-height: var(--density-control-size, 48px);
   padding: 8px;
   font: inherit;

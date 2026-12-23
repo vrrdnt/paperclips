@@ -213,7 +213,8 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
               <MoreVertical size={17} />
             </Btn>
             {showTopMenu && (
-              <div id="header-actions" className="header-action-menu" role="group" aria-label={tr("gameHeader.moreActions")}>
+              <div id="header-actions" className="header-action-menu" role="group" tabIndex={-1}
+                aria-label={tr("gameHeader.moreActions")}>
                 {menu === 'update' && updateAction}
                 <button
                   type="button"
@@ -288,22 +289,22 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                 <div className="header-credits" role="note">
                   <p>
                     {tr('gameLayout.basedOn')}{' '}
-                    <a href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer">
+                    <a tabIndex={0} href="https://www.decisionproblem.com/paperclips/" target="_blank" rel="noopener noreferrer">
                       {tr('gameLayout.universalPaperclips')}
                     </a>{' '}
                     {tr('gameLayout.byFrankLantzAmpNyuGameCenterAll')}
                   </p>
                   <p>
                     {tr('language.chineseCredit')} ·{' '}
-                    <a href="https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146" target="_blank" rel="noopener noreferrer">
+                    <a tabIndex={0} href="https://github.com/CLOT-LIU/paperclips/commit/22de9bb8b467b85f19451a51870e86cec9917146" target="_blank" rel="noopener noreferrer">
                       CLOT-LIU
                     </a>
                   </p>
                   <div>
-                    <a href="https://github.com/vrrdnt/paperclips" target="_blank" rel="noopener noreferrer">
+                    <a tabIndex={0} href="https://github.com/vrrdnt/paperclips" target="_blank" rel="noopener noreferrer">
                       {tr('gameLayout.vrrdntPaperclips')}
                     </a>
-                    <a href={locale === 'zh-Hans' ? '/privacy.zh-Hans.html' : '/privacy.html'}>
+                    <a tabIndex={0} href={locale === 'zh-Hans' ? '/privacy.zh-Hans.html' : '/privacy.html'}>
                       {tr('gameLayout.privacyPolicy')}
                     </a>
                   </div>

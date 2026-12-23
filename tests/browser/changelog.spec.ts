@@ -10,7 +10,7 @@ async function openHistory(page: Page, width: number, height: number) {
   const dialog = page.getByRole('dialog', { name: 'Changelog' });
   const search = dialog.getByRole('searchbox', { name: 'Search changelog' });
   const list = dialog.getByRole('region', { name: 'Version history' });
-  await expect(dialog.getByRole('heading', { name: 'Workshop preview' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Workshop 2.0' })).toBeVisible();
   return { dialog, search, list };
 }
 
@@ -44,10 +44,14 @@ test('keyboard scrolling, clearing search and returning to the game work on a ph
   await expect(search).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(list).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(list.getByRole('link').first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(list).toBeFocused();
   await page.keyboard.press('End');
   await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
   await search.fill('MegaClipper');
-  await expect(list.getByRole('heading', { name: 'Workshop preview' })).toBeVisible();
+  await expect(list.getByRole('heading', { name: 'Workshop 2.0' })).toBeVisible();
   expect(await list.evaluate(el => el.scrollTop)).toBe(0);
   await search.fill('missing update');
   await expect(list.getByRole('status')).toHaveText(/No matching notes/);

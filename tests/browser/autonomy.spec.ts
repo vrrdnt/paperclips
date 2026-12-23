@@ -73,8 +73,11 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByRole('dialog')).toContainText('Autonomous cycle complete.');
     await page.keyboard.press('Escape');
     await page.reload();
-    expect((await live(page)).ticks).toBe(after.ticks);
-    expect((await live(page)).projectFlags[220]).toBe(1);
+    // The document can finish loading before React initializes the saved runtime.
+    await expect(page.locator('.app-body')).toBeVisible();
+    const restored = await live(page);
+    expect(restored.ticks).toBe(after.ticks);
+    expect(restored.projectFlags[220]).toBe(1);
   });
 }
 
