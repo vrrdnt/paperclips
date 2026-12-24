@@ -212,12 +212,34 @@ describe('artifact interactions', () => {
     });
   }
 
-  it('wire reimbursements charge paid rolls and waive free rolls', () => {
-    const state = makeInitialState(1); state.funds = 100; state.activeArtifacts = [A.UNSTABLE_WIRE_PORTAL];
-    vi.spyOn(rng, 'random').mockReturnValueOnce(0.4999).mockReturnValueOnce(0.5);
-    buyWire(state); expect(state.funds).toBe(100);
-    buyWire(state); expect(state.funds).toBe(80);
-    expect(state.wirePurchase).toBe(2);
+  it('requires the full wire price before rolling for reimbursement', () => {
+    const state = scenario({ funds: 23.99, wireCost: 24, wire: 0, activeArtifacts: [A.UNSTABLE_WIRE_PORTAL] });
+    const roll = vi.spyOn(rng, 'random').mockReturnValueOnce(0.4999).mockReturnValueOnce(0.5);
+    const before = structuredClone(state);
+    buyWire(state);
+    expect(roll).not.toHaveBeenCalled();
+    expect(state).toEqual(before);
+
+    state.funds = 24;
+    buyWire(state);
+    expect(state).toMatchObject({ funds: 24, wire: state.wireSupply, wirePurchase: 1 });
+    buyWire(state);
+    expect(state).toMatchObject({ funds: 0, wire: 2 * state.wireSupply, wirePurchase: 2 });
+    buyWire(state);
+    expect(roll).toHaveBeenCalledTimes(2);
+  });
+
+  it('WireBuyer waits for funding instead of retrying free rolls each tick', () => {
+    const state = scenario({ funds: 3.89, wireCost: 24, wire: 0, wireBuyerFlag: 1, wireBuyerStatus: 1,
+      activeArtifacts: [A.UNSTABLE_WIRE_PORTAL] });
+    const roll = vi.spyOn(rng, 'random').mockReturnValue(0);
+    for (let i = 0; i < 5; i++) tick(state);
+    expect(roll).not.toHaveBeenCalled();
+    expect(state).toMatchObject({ funds: 3.89, wire: 0, wirePurchase: 0 });
+    state.funds = 24;
+    tick(state);
+    expect(roll).toHaveBeenCalledOnce();
+    expect(state).toMatchObject({ funds: 24, wire: state.wireSupply, wirePurchase: 1 });
   });
 
   it('a rising stock can double, with one volatility payment for that update', () => {

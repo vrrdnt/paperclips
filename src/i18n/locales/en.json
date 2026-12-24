@@ -140,7 +140,7 @@
     "artifacts.superluminous_supernova.name": "Superluminous Supernova",
     "artifacts.true_lexicon.effect": "Swarm gifts +500%",
     "artifacts.true_lexicon.name": "True Lexicon of the Machine Elves",
-    "artifacts.unstable_wire_portal.effect": "50% chance wire is free",
+    "artifacts.unstable_wire_portal.effect": "50% chance wire is free. You need the full price to order.",
     "artifacts.unstable_wire_portal.name": "Unstable Wire Reimbursement Portal",
     "artifacts.wurtzite_fang.effect": "AutoClipper performance +500%",
     "artifacts.wurtzite_fang.name": "Trophy: Wurtzite Boron Nitride Fang",

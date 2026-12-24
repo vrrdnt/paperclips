@@ -48,8 +48,8 @@ export function marketQuote(s: Market) {
 
 // ── Wire buying ───────────────────────────────────────────────────────────
 export function buyWire(s: GameState): void {
+  if (s.funds < s.wireCost) return;
   const free = hasActiveArtifact(s, A.UNSTABLE_WIRE_PORTAL) && random(s) < 0.5;
-  if (!free && s.funds < s.wireCost) return;
   s.wirePriceTimer = 0;
   s.wire += s.wireSupply;
   if (!free) s.funds -= s.wireCost;

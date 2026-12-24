@@ -140,7 +140,7 @@
     "artifacts.superluminous_supernova.name": "超亮超新星",
     "artifacts.true_lexicon.effect": "蜂群赠礼 +500%",
     "artifacts.true_lexicon.name": "机器精灵真词典",
-    "artifacts.unstable_wire_portal.effect": "50% 概率铁丝免费",
+    "artifacts.unstable_wire_portal.effect": "购买铁丝时需有足够的资金，有 50% 的概率免单。",
     "artifacts.unstable_wire_portal.name": "不稳定铁丝报销门户",
     "artifacts.wurtzite_fang.effect": "自动回形针机性能 +500%",
     "artifacts.wurtzite_fang.name": "战利品：纤锌矿氮化硼尖牙",

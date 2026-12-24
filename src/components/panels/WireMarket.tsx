@@ -36,7 +36,7 @@ export const WireMarket = memo(function WireMarket({ cost, basePrice, canAfford,
     </div>
     {history && <div style={{ marginTop: 4 }}><Sparkline data={history} metric="wireCost" /></div>}
     <ActionGroup aria-label={tr('businessPanel.wire')} className="row wire-orders" style={{ marginTop: 6 }}>
-      <Btn holdRepeat onClick={() => { game.act(buyWire); }} disabled={!canAfford && !portal}
+      <Btn holdRepeat onClick={() => { game.act(buyWire); }} disabled={!canAfford}
         aria-describedby={portal ? portalId : undefined}>{tr('businessPanel.buyWire', { wireCost })}</Btn>
       {buyer !== null && (
         <Btn onClick={() => { game.act(toggleWireBuyer); }} aria-pressed={buyer} variant={buyer ? 'success' : 'default'}>
