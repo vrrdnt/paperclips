@@ -15,8 +15,13 @@ interface Props {
   showDisplay: boolean;
 }
 
-function remaining(now: number, initial: number) {
-  return initial > 0 ? Math.max(0, Math.min(100, now / initial * 100)) + '%' : '0%';
+function StrengthMeter({ label, strength }: { label: string; strength: number }) {
+  const percent = Math.round(strength * 1000) / 10;
+  return (
+    <span role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <i style={{ width: percent + '%', minWidth: strength > 0 ? 1 : 0 }} />
+    </span>
+  );
 }
 
 function ratioNumber(n: number): string {
@@ -57,9 +62,9 @@ export const CombatPanel = memo(function CombatPanel({ report: active, hasDrifte
       {graphics && showDisplay && (active && !reduced ? <CombatCanvas /> : <ListeningPost />)}
       {active && (
         <>
-          {graphics && <div className="battle-strength" aria-hidden="true" title={tr('combatPanel.strength')}>
-            <span><i style={{ width: remaining(active.probes, active.initialProbes) }} /></span>
-            <span><i style={{ width: remaining(active.drifters, active.initialDrifters) }} /></span>
+          {graphics && <div className="battle-strength" role="group" aria-label={tr('combatPanel.strength')} title={tr('combatPanel.strength')}>
+            <StrengthMeter label={tr('combatPanel.probes')} strength={active.probeStrength} />
+            <StrengthMeter label={tr('combatPanel.drifters')} strength={active.drifterStrength} />
           </div>}
           <dl className="battle-report-grid">
             <dt className="stat-label"><span className="ship-key probe" aria-hidden="true" />{tr('combatPanel.probes')}</dt>

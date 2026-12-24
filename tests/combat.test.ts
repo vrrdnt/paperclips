@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeInitialState, type Ship } from '../src/game/state';
-import { tickBattles, visibleBattle } from '../src/game/systems/combat';
+import { tickBattles, tickCombat, visibleBattle } from '../src/game/systems/combat';
 import { hydrateGameState } from '../src/game/hydrate';
 import { createSnapshot } from '../src/store/snapshot';
 import { serializeSave } from '../src/game/saveCodec';
@@ -69,6 +69,7 @@ describe('combat grid', () => {
     expect(first).not.toHaveProperty('battles');
     expect(first.battleReport).toStrictEqual({
       name: 'Test', scale: 1, initialProbes: 8, initialDrifters: 8,
+      probeStrength: 1, drifterStrength: 1,
       probes: 8, drifters: 8, result: null, honor: null,
     });
     const ship = battle.probeShips[0];
@@ -80,21 +81,46 @@ describe('combat grid', () => {
     ship.alive = false;
     ship.framesDead = 9;
     battle.clipProbes = 7;
-    expect(createSnapshot(state, first)).toBe(first);
-    ship.framesDead++;
     const fewer = createSnapshot(state, first);
-    expect(fewer.battleReport?.probes).toBe(7);
+    expect(fewer.battleReport).toMatchObject({ probes: 7, probeStrength: 7 / 8 });
     expect(first.battleReport?.probes).toBe(8);
+    ship.framesDead++;
+    expect(createSnapshot(state, fewer)).toBe(fewer);
     state.ticks++;
     expect(createSnapshot(state, fewer).battleReport).toBe(fewer.battleReport);
     Object.assign(battle, { over: true, result: 'victory', endDelay: 100, honor: 17, honorApplied: true });
-    expect(createSnapshot(state, fewer).battleReport).toBe(fewer.battleReport);
+    expect(createSnapshot(state, fewer).battleReport).toMatchObject({ result: null, honor: null, drifters: 0, drifterStrength: 0 });
     battle.endDelay++;
     state.projectFlags[121] = 1;
     const outcome = createSnapshot(state, fewer);
     expect(outcome.battleReport).toMatchObject({ result: 'victory', honor: 17 });
     state.battles = [];
     expect(createSnapshot(state, outcome).battleReport).toBeNull();
+  });
+
+  it.each([
+    { seed: 123, probeCount: 939e6, drifterCount: 73e6, probeCombat: 15, result: 'victory' },
+    { seed: 2, probeCount: 73e6, drifterCount: 650e6, probeCombat: 0, result: 'defeat' },
+  ])('empties the losing side on $result even when fleet units remain', ({ seed, result, ...forces }) => {
+    const state = makeInitialState(seed);
+    Object.assign(state, forces, { probeSpeed: forces.probeCombat ? 8 : 0 });
+    state.projectFlags[120] = state.projectFlags[121] = 1;
+    for (let i = 0; i < 20 && !state.battles.length; i++) tickCombat(state);
+    const battle = state.battles[0];
+    for (let i = 0; i < 1000 && !battle.over; i++) tickBattles(state);
+    expect(battle.result).toBe(result);
+    const victory = result === 'victory';
+    expect(victory ? battle.drifterProbes : battle.clipProbes).toBeGreaterThan(0);
+    const saved = serializeSave(state, 123);
+    const report = createSnapshot(state).battleReport;
+    expect(report).toMatchObject(victory
+      ? { result, drifters: 0, drifterStrength: 0, probeStrength: 1 }
+      : { result, probes: 0, probeStrength: 0, drifterStrength: 1 });
+    expect(serializeSave(state, 123)).toBe(saved);
+    const restored = hydrateGameState(JSON.parse(saved).state);
+    expect(createSnapshot(restored).battleReport).toEqual(report);
+    for (let i = 0; i < 360; i++) tickBattles(restored);
+    expect(createSnapshot(restored).battleReport).toEqual({ ...report, result: null, honor: null });
   });
 
   it('selects the same most recent live battle for the display, migration and simulation', () => {

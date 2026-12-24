@@ -445,7 +445,7 @@ export function battleEndTimer(s: Pick<GameState, 'projectFlags'>): number {
   return s.projectFlags[121] === 1 ? 200 : 100;
 }
 
-function countAlive(ships: Ship[]): number {
+export function countAlive(ships: readonly Ship[]): number {
   return ships.reduce((n, sh) => n + (sh.alive ? 1 : 0), 0);
 }
 

@@ -300,6 +300,11 @@ test('the receiver distinguishes contacts by shape, clips edges and retires each
     drifterShips: [ship('drifter', 80, 20)],
   }] });
   const grid = page.locator('.battle-report-grid');
+  const probes = page.getByRole('meter', { name: 'Probes', exact: true });
+  const drifters = page.getByRole('meter', { name: 'Drifters', exact: true });
+  // Two of thirteen probes are still fighting. The bursts are cosmetic.
+  await expect(probes).toHaveAttribute('aria-valuenow', '15.4');
+  await expect(drifters).toHaveAttribute('aria-valuenow', '100');
   await expect(grid.locator('dt').last()).toHaveText('Loss per marker');
   await expect(grid.locator('dd').last()).toHaveText('Up to 20.0 million');
   const canvas = page.locator('.combat-canvas');
@@ -326,6 +331,20 @@ test('the receiver distinguishes contacts by shape, clips edges and retires each
   expect(flashes[0]).toEqual(255);
   for (let i = 1; i <= 10; i++) expect(flashes[i]).toBeLessThan(flashes[i - 1]);
   expect(flashes[10]).toEqual(37);
+
+  await page.evaluate(async () => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    const battle = game.state.battles[0];
+    battle.drifterShips[0].alive = false;
+    Object.assign(battle, { over: true, result: 'victory', endDelay: 1 });
+    game.publish();
+  });
+  await expect(page.locator('.battle-outcome')).toHaveText('Victory');
+  await expect(drifters).toHaveAttribute('aria-valuenow', '0');
+  await expect(drifters.locator('i')).toHaveCSS('width', '0px');
+  await expect(grid.locator('dd').nth(1)).toHaveText('0');
+  await expect(probes).toHaveAttribute('aria-valuenow', '15.4');
 });
 
 test('idle and reduced-motion views keep the combat report without flashes or a blank canvas', async ({ page }) => {
@@ -365,6 +384,10 @@ test('idle and reduced-motion views keep the combat report without flashes or a 
   await expect(status).toContainText(battleName);
   await expect(status).toContainText(/defeat/i);
   await expect(status).toContainText('-12 honor');
+  const probes = panel.getByRole('meter', { name: 'Probes', exact: true });
+  await expect(probes).toHaveAttribute('aria-valuenow', '0');
+  await expect(probes.locator('i')).toHaveCSS('width', '0px');
+  await expect(panel.locator('.battle-report-grid dd').first()).toHaveText('0');
   await update(page, { battles: [], drifterCount: 0 });
   await expect(status).toHaveText('No active battle');
   await expect(panel.locator('.listening-post')).toBeVisible();

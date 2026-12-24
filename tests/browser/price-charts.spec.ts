@@ -66,18 +66,22 @@ test('the wire price, base comparison and portal odds describe the same order', 
   await page.setViewportSize({ width: 390, height: 844 });
   await load(page, {
     activeArtifacts: [A.UNSTABLE_WIRE_PORTAL], collectedArtifacts: [A.UNSTABLE_WIRE_PORTAL],
-    wireCost: 23.50, wireBasePrice: 25, funds: 0, wire: 0,
+    wireCost: 23.50, wireBasePrice: 25, funds: 3.89, wire: 0,
   });
   const buy = page.getByRole('button', { name: 'Buy wire ($23.50)', exact: true });
-  await expect(buy).toBeEnabled();
-  await expect(buy).toHaveAccessibleDescription('50% chance wire is free');
+  await expect(buy).toBeDisabled();
+  await expect(buy).toHaveAccessibleDescription('50% chance wire is free. You need the full price to order.');
   await expect(page.getByRole('img', { name: 'Below the base price of $25.00' })).toBeVisible();
+  await sample(page, [[23.49, 23.50, 100]]);
+  await expect(buy).toBeDisabled();
+  await sample(page, [[23.50, 23.50, 100]]);
+  await expect(buy).toBeEnabled();
   await buy.click();
   await expect(page.getByRole('button', { name: 'Make Paperclip' })).toBeEnabled();
   await expect(page.getByRole('img', { name: 'Below the base price of $25.05' })).toBeVisible();
   await sample(page, [[0, 27, 100]]);
   await expect(page.getByRole('img', { name: 'Above the base price of $25.05' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Buy wire ($27)' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Buy wire ($27)' })).toBeDisabled();
 });
 
 test('a long balance and wire quote leave room for the translated labels', async ({ page }) => {
