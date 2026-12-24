@@ -2,7 +2,7 @@ import { upgradeBackup } from '../browser/upgradeBackup';
 import { G, makeInitialState, type GameState } from './state';
 import { ACTIVE_FRAME_GAP_MS, BACKGROUND_FRAME_GAP_MS, GameEngine } from './engine';
 import { formatFailure, GamePersistence, makeNextRun, type SaveResult } from './persistence';
-import { encodeSaveRecord, importSave, exportSave } from './saveCodec';
+import { encodeSaveRecord, importSave, exportSave, parseCheckpoint, serializeSave } from './saveCodec';
 import { SaveFormatError } from './saveValidation';
 import { hydrateGameState } from './hydrate';
 import { updateProjects } from './projects';
@@ -11,6 +11,7 @@ import { AutonomousCycle } from './offline';
 import type { LocalizedText } from '../i18n/message';
 
 type Listener = (state: GameState, replaced: boolean) => void;
+type CheckpointListener = (record: string, intent: 'auto' | 'manual' | 'replace') => void;
 
 /** Application boundary: all commands, replacements, clock accounting and saves. */
 export class GameRuntime {
@@ -20,6 +21,7 @@ export class GameRuntime {
   private backgroundRunning = false;
   private lastSavedAt = 0;
   private listeners = new Set<Listener>();
+  private checkpoints = new Set<CheckpointListener>();
   private saveFailure: Extract<SaveResult, { ok: false }> | null = null;
   private pausedAt = 0;
   private offlineCycle: AutonomousCycle | null = null;
@@ -82,6 +84,20 @@ export class GameRuntime {
   get saveWarning() { return this.saveFailure?.detail ?? this.saveFailure?.error ?? null; }
   get canExport() { return this.saveFailure?.canExport !== false; }
   get hasProtectedSave() { return this.persistence.protectedRecord !== null; }
+  get checkpoint() { return this.persistence.checkpoint; }
+  get beforeRestore() { return this.persistence.beforeRestore; }
+
+  onCheckpoint(listener: CheckpointListener) {
+    this.checkpoints.add(listener);
+    return () => { this.checkpoints.delete(listener); };
+  }
+
+  private committed(intent: Parameters<CheckpointListener>[1]) {
+    const record = this.checkpoint;
+    if (record) for (const listener of this.checkpoints) {
+      try { listener(record, intent); } catch { /* Local storage already succeeded. */ }
+    }
+  }
 
   checkForSaveConflict(key: string | null): void {
     const conflict = this.persistence.checkForConflict(key);
@@ -150,6 +166,7 @@ export class GameRuntime {
     const result = this.persistence.save(this.state, checkpoint, intent);
     this.lastSavedAt = now;
     this.reportSaveError(result);
+    if (result.ok) this.committed(intent);
     return result;
   }
 
@@ -175,6 +192,22 @@ export class GameRuntime {
 
   loadStage(data: unknown): SaveResult { return this.replace(hydrateGameState(data)); }
 
+  restoreCheckpoint(raw: string): boolean {
+    if (this.paused || this.offlineCycle || this.saveWarning || this.hasProtectedSave) return false;
+    const { state, savedAt } = parseCheckpoint(raw);
+    const next = state.resetFlag === 1 ? makeNextRun(state) : state;
+    updateProjects(next);
+    const now = this.now();
+    const previous = serializeSave(this.state, this.engine.simulatedAt);
+    // Never use the forced import path for a cloud transfer.
+    const result = this.persistence.save(next, now, 'auto', previous);
+    if (!result.ok) { this.reportSaveError(result); return false; }
+    this.committed('replace');
+    this.install(next, now);
+    if (state.resetFlag !== 1) this.beginAutonomousCycle(now - savedAt);
+    return true;
+  }
+
   resetAll(): SaveResult {
     const result = this.replace(makeInitialState());
     if (result.ok) this.persistence.forgetPreviousRuns();
@@ -196,6 +229,7 @@ export class GameRuntime {
     // Starting an earned run is automatic, including on first launch.
     // Only a deliberate import or reset may replace a protected record.
     const result = this.persistence.save(next, checkpoint, reason === 'manual' ? 'replace' : 'auto');
+    if (result.ok) this.committed(reason === 'manual' ? 'replace' : 'auto');
     if (result.ok || reason === 'prestige') this.install(next, checkpoint);
     if (!result.ok) this.reportSaveError(result);
     return result;

@@ -1,5 +1,5 @@
 import { message } from '../i18n/message';
-import type { GameState } from './state';
+import { makeInitialState, type GameState } from './state';
 import { hydrateGameState } from './hydrate';
 import { progressError, SaveFormatError } from './saveValidation';
 
@@ -63,9 +63,27 @@ export function parseSave(raw: string): { state: GameState; savedAt: number } {
   return { state: hydrateGameState(value), savedAt: 0 };
 }
 
+// Cloud saves are always full, timestamped records from this format.
+// Legacy imports can fill missing fields. A truncated cloud record cannot.
+export function parseCheckpoint(raw: string) {
+  const data = readRecord(raw);
+  if (!data || typeof data !== 'object' || !('format' in data) ||
+      !('state' in data) || !data.state || typeof data.state !== 'object' ||
+      !('savedAt' in data)) throw new SaveFormatError();
+  const { state, savedAt } = data;
+  checkTimestamp(savedAt);
+  if (!savedAt || !Number.isSafeInteger(savedAt) || !Number.isFinite(new Date(savedAt).getTime()) ||
+      Object.keys(toSaveableState(makeInitialState(0))).some(key => !Object.prototype.hasOwnProperty.call(state, key))) {
+    throw new SaveFormatError();
+  }
+  const hydrated = hydrateGameState(state);
+  serializeSave(hydrated, savedAt);
+  return { state: hydrated, savedAt };
+}
+
 // Prefer byte-array Base64 where available. Keep the same UTF-8 format
 // without requiring a recent browser or spreading a whole battle into a call.
-function encode(bytes: Uint8Array & { toBase64?(): string }): string {
+export function encode(bytes: Uint8Array & { toBase64?(): string }): string {
   if (bytes.toBase64) return bytes.toBase64();
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 8192) {
@@ -74,8 +92,8 @@ function encode(bytes: Uint8Array & { toBase64?(): string }): string {
   return btoa(binary);
 }
 
-function decode(encoded: string): Uint8Array {
-  const arrays = Uint8Array as typeof Uint8Array & { fromBase64?(text: string): Uint8Array };
+export function decode(encoded: string): Uint8Array<ArrayBuffer> {
+  const arrays = Uint8Array as typeof Uint8Array & { fromBase64?(text: string): Uint8Array<ArrayBuffer> };
   if (arrays.fromBase64) return arrays.fromBase64(encoded);
   const binary = atob(encoded);
   const bytes = new Uint8Array(binary.length);

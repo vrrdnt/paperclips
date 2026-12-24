@@ -6,6 +6,7 @@ import { SaveFormatError } from './saveValidation';
 
 export const SAVE_KEY = 'upc_v2';
 export const BACKUP_KEY = 'upc_v2_backup';
+const BEFORE_RESTORE = 'upc_before_cloud_restore';
 const LEGACY_TIME_KEY = 'upc_v2_saved_at';
 const LEGACY_PRESTIGE_KEY = 'upc_v2_prestige';
 type StorageAccess = () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -52,6 +53,13 @@ export class GamePersistence {
   private validPrimary = false;
   private preserveUnreadableSave = false;
   private unsupported: string | null = null;
+
+  get checkpoint() { return this.validPrimary && !this.saveBlock ? this.observedPrimary : null; }
+
+  get beforeRestore() {
+    try { return this.storage().getItem(BEFORE_RESTORE); }
+    catch { return null; }
+  }
 
   get protectedRecord() {
     // Only offer a damaged record if neither normal checkpoint opened.
@@ -162,7 +170,7 @@ export class GamePersistence {
     return null;
   }
 
-  save(state: GameState, savedAt: number, intent: SaveIntent = 'auto'): SaveResult {
+  save(state: GameState, savedAt: number, intent: SaveIntent = 'auto', recovery?: string): SaveResult {
     const blocked = this.saveBlock;
     if (blocked && intent !== 'replace') return blocked;
     try {
@@ -174,12 +182,24 @@ export class GamePersistence {
       if (this.changed(storage, previous)) return changedElsewhere();
       // A single app switch can trigger visibility, freeze and pagehide. Keep
       // the last distinct checkpoint. Explicit Save still checks writability.
-      if (next === previous && intent === 'auto') return { ok: true };
+      if (next === previous && intent === 'auto' && !recovery) return { ok: true };
       // An explicit import or reset may replace a protected primary. Keep
       // that record for recovery just as we would a readable checkpoint.
       const keepPrimary = this.validPrimary || previous === this.unsupported ||
         (this.preserveUnreadableSave && this.observedFallback === null && !!previous);
-      this.writeCheckpoint(storage, keepPrimary ? previous : null, next);
+      // Cloud restores need an undo copy that ordinary autosave rotation
+      // cannot displace. Abort the restore if there is no room for it.
+      const undo = recovery ? storage.getItem(BEFORE_RESTORE) : null;
+      if (recovery) storage.setItem(BEFORE_RESTORE, recovery);
+      try {
+        this.writeCheckpoint(storage, keepPrimary ? previous : null, next);
+      } catch (error) {
+        if (recovery && storage.getItem(BEFORE_RESTORE) === recovery) {
+          if (undo === null) storage.removeItem(BEFORE_RESTORE);
+          else storage.setItem(BEFORE_RESTORE, undo);
+        }
+        throw error;
+      }
       this.observedPrimary = next;
       this.observedFallback = this.validPrimary ? previous : null;
       this.unsupported = null;
@@ -221,6 +241,7 @@ export class GamePersistence {
   }
 
   forgetPreviousRuns(): void {
+    try { this.storage().removeItem(BEFORE_RESTORE); } catch { /* Reset already committed. */ }
     try { this.upgrade?.clear(); } catch { /* The reset is already committed. */ }
     try { this.storage().removeItem(LEGACY_PRESTIGE_KEY); } catch { /* Main save already contains the new state. */ }
   }

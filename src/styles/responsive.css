@@ -96,6 +96,18 @@ html:has(dialog[open]) { overflow: hidden; }
   border-radius: 4px;
 }
 .save-dialog textarea[aria-invalid=true] { border-color: var(--danger); }
+.cloud-dialog { overflow-wrap: anywhere; }
+.cloud-dialog form { display: grid; gap: 10px; margin-block: 12px; }
+.cloud-dialog form input {
+  display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 16px;
+  color: var(--text); background: var(--input-bg); border: 1px solid var(--border2); border-radius: 4px;
+}
+.cloud-dialog .cloud-opt { display: flex; align-items: center; gap: 10px; margin-block: 12px; }
+.cloud-opt input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.cloud-dialog summary { cursor: pointer; padding-block: 12px; color: var(--text-dim); }
+.cloud-dialog .save-actions .btn { white-space: normal; }
+.cloud-dialog .cloud-message { color: var(--accent); }
+.cloud-dialog .save-comparison { grid-template-columns: 1fr; }
 .save-dialog input[type=file] { width: 100%; margin: 10px 0; font: inherit; }
 .save-dialog input::file-selector-button {
   font: inherit; min-height: var(--density-control-size, 44px); padding: 6px 10px;
