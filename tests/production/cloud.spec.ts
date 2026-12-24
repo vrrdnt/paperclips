@@ -22,7 +22,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await server?.close(); });
 
 async function start(page: Page, raw = save(43)) {
-  const cloud = { requests: 0, writes: 0, current: '', revision: '' };
+  const cloud = { requests: 0, writes: 0, current: '', revision: '', recentLogin: false };
   await page.route(host + '/**', async route => {
     cloud.requests++;
     const path = new URL(route.request().url()).pathname;
@@ -34,6 +34,7 @@ async function start(page: Page, raw = save(43)) {
     });
     if (path === '/auth/v1/logout') return reply({});
     expect(route.request().headers().authorization).toBe('Bearer test-session');
+    if (path.endsWith('/clip_delete_account')) return reply(cloud.recentLogin);
     if (path.endsWith('/clip_versions')) return reply(cloud.revision
       ? [{ slot: 0, revision: cloud.revision, receivedAt: new Date().toISOString() }] : []);
     if (path.endsWith('/clip_read')) return reply(gzipSync(cloud.current).toString('base64'));
@@ -193,4 +194,44 @@ test('signing out leaves the current game local and revokes automatic uploads', 
   await expect(clips(page)).toHaveText('43');
   expect(await page.evaluate(() => localStorage.getItem('upc_cloud_link'))).toBeNull();
   expect(cloud.writes).toBe(1);
+});
+
+test('the minute timer uploads changed progress only after the player opts in', async ({ page }) => {
+  // Fire just the minute timer without advancing gameplay or token expiry.
+  await page.addInitScript(() => {
+    const timers: Window = window;
+    const schedule = timers.setInterval.bind(timers);
+    timers.setInterval = (callback, delay, ...args) => {
+      if (delay === 60_000 && typeof callback === 'function') {
+        window.addEventListener('test-minute', () => callback(...args));
+      }
+      return schedule(callback, delay, ...args);
+    };
+  });
+  const cloud = await start(page);
+  await login(page);
+  await page.getByRole('checkbox').check();
+  await page.getByText('Back up this game').click();
+  await expect(page.getByText('Backed up to your account.')).toBeVisible();
+  await close(page);
+  await page.getByRole('button', {name: 'Make Paperclip', exact: true}).click();
+  expect(cloud.writes).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('test-minute')));
+  await expect.poll(() => cloud.writes).toBe(2);
+  expect(JSON.parse(cloud.current).state.clips).toBe(44);
+});
+
+test('account deletion requires a new login and preserves the local game', async ({ page }) => {
+  const cloud = await start(page);
+  await login(page);
+  await page.getByText('Account options').click();
+  page.on('dialog', dialog => dialog.accept());
+  await page.getByText('Delete cloud account', { exact: true }).click();
+  await expect(page.getByText(/Sign out, sign in again/)).toBeVisible();
+  cloud.recentLogin = true;
+  await page.getByText('Delete cloud account', { exact: true }).click();
+  await expect(page.getByText('Email a code')).toBeVisible();
+  await close(page);
+  await page.reload();
+  await expect(clips(page)).toHaveText('43');
 });

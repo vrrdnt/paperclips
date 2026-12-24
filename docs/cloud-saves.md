@@ -7,7 +7,7 @@ opens the menu, returns from Google or already has a session on this device.
 
 ## Set up a deployment
 
-1. Create a Supabase project. Apply [the migration](../supabase/migrations/20261224000100_cloud_saves.sql)
+1. Create a Supabase project. Apply [the migration](../supabase/migrations/20261224062338_cloud_saves.sql)
    once through the SQL editor or Supabase CLI. Keep `private` out of the exposed schemas.
 2. Copy [.env.example](../.env.example) to `.env.development.local` or supply
    the same settings to the target build. Use the project HTTPS URL without a

@@ -19,6 +19,6 @@ export async function saveDatabase() {
     $$;
     grant usage on schema auth to authenticated;
   `);
-  await db.exec(await readFile('supabase/migrations/20261224000100_cloud_saves.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20261224062338_cloud_saves.sql', 'utf8'));
   return db;
 }

@@ -113,14 +113,16 @@ export function signIn(email?: string, token = '') {
 }
 export function changeEmail() { show({ codeSent: false, status: null }); }
 export function signOut(remove: boolean) {
+  const account = owner;
   return attempt(async current => {
     const api = await import('./client');
+    if (!current() || !account) return;
     stop();
-    if (remove && !await api.deleteAccount(owner)) {
+    if (remove && !await api.deleteAccount(account)) {
       if (current()) show({ status: 'cloud.reauthenticate' });
       return;
     }
-    await api.signOut();
+    if (current()) await api.signOut();
   });
 }
 
@@ -169,7 +171,8 @@ export function backUp(automatic: boolean, background = false) {
     if (!record || !current() || (background && record === lastRecord)) return;
     const encoded = await pack(record);
     const api = await import('./client');
-    if (!current() || game.saveWarning || (background && (!receipt.ready(game) || state.open))) return;
+    if (!current() || game.saveWarning ||
+        (background && (!receipt.ready(game) || state.open || document.hidden || !navigator.onLine))) return;
     const revision = await api.write(account, expected, encoded, !background);
     if (!current()) return;
     if (!revision) {
@@ -189,8 +192,13 @@ export function backUp(automatic: boolean, background = false) {
     if (state.open) {
       const versions = await api.versions(account);
       if (current()) {
-        if (versions[0]?.revision !== revision) stop('cloud.conflict');
-        show({ versions, preview: { ...inspectCheckpoint(record), revision } });
+        if (versions[0]?.revision !== revision) {
+          stop('cloud.conflict');
+          show({ versions, preview: null });
+          if (versions.length) await preview(versions[0], current);
+        } else {
+          show({ versions, preview: { ...inspectCheckpoint(record), revision } });
+        }
       }
     }
   });
