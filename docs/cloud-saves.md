@@ -27,9 +27,11 @@ opens the menu, returns from Google or already has a session on this device.
    browser profiles with a test account before rollout. Review the privacy
    pages, Play Data safety answers and account deletion URL for the deployment.
 
-The original project's Vercel preview for `feature/cloud-saves` has a
-branch-specific public configuration in `vite.config.ts`. It enables team
-email codes. Other builds, including production, require explicit configuration.
+The official Vercel production build from `master` and the `feature/cloud-saves`
+preview share the public Supabase client configuration in `vite.config.ts`.
+Email codes use the SMTP provider configured in Supabase. The two sites have
+separate browser storage. Sign in on the new site and compare saves before
+choosing a transfer. Other builds require explicit configuration.
 
 ## What can replace a game
 
