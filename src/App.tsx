@@ -43,7 +43,7 @@ export default function App() {
 
   return (
     <>
-      <div {...(reconciling ? { inert: '' } : {})}>
+      <div inert={reconciling}>
         {import.meta.env.DEV && <DevMenu />}
         {import.meta.env.DEV && <AdminMenu />}
         <GameHeader key={`header-${gameRevision}`} snap={snap} />
