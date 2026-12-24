@@ -1,4 +1,4 @@
-import { memo, type RefObject, type MutableRefObject } from 'react';
+import { memo, type RefObject } from 'react';
 import { Factory, Cpu, FlaskConical, Swords, Rocket, Check } from 'lucide-react';
 import { tr, localizedNumber } from '../i18n';
 import { numberValue } from '../i18n/message';
@@ -17,8 +17,8 @@ interface Props {
   projectCount: number;
   purchasable: number;
   unread: number;
-  navRef: RefObject<HTMLElement>;
-  tabRefs: MutableRefObject<Partial<Record<Section, HTMLButtonElement | null>>>;
+  navRef: RefObject<HTMLElement | null>;
+  tabRefs: RefObject<Partial<Record<Section, HTMLButtonElement | null>>>;
   onSelect: (section: Section) => void;
 }
 

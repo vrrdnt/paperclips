@@ -101,7 +101,7 @@ export const DroneLine = memo(function DroneLine({ ticks, step, ...route }: Prop
 // Only the meter below it needs to respond to a changing production rate.
 const Drawing = memo(function Drawing({ drawing, time, animate, step, ...route }: LineRoute & {
   animate: boolean;
-  drawing: RefObject<SVGSVGElement>; time: number; step?: Step;
+  drawing: RefObject<SVGSVGElement | null>; time: number; step?: Step;
 }) {
   useLocale();
   const view = step ?? 'live';

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 
-type Surface = RefObject<HTMLDialogElement>;
+type Surface = RefObject<HTMLDialogElement | null>;
 let surfaces: Surface[] = [];
 const listeners = new Set<() => void>();
 
