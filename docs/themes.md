@@ -59,8 +59,10 @@ chart keeps its illustrated orbit separate from the linear exploration gauge.
 The adjacent controls provide live readings for both drawings.
 
 The fleet receiver uses crosses for probes and diamonds for drifters.
-The simulation draws at most 200 markers on each side. Use the report
-for totals. Losing one marker costs up to the amount shown beside
+The simulation draws at most 200 markers on each side. Each bar tracks
+the share of that side’s markers still fighting. The last loss empties
+the bar, even while the flash is visible. The report counts units in
+this battle. Losing one marker costs up to the amount shown beside
 **Loss per marker**. With reduced motion, the stationary relay replaces
 the moving contacts and the report continues to update.
 

@@ -7,7 +7,7 @@
     "app.title": "Universal Paperclips",
     "app.description": "A mobile-friendly fan reskin of Universal Paperclips.",
     "language.chineseCredit": "Simplified Chinese translation",
-    "combatPanel.strength": "Probes and drifters remaining as a share of each side’s starting force.",
+    "combatPanel.strength": "Percentage of each side’s starting markers still in combat.",
     "mass.label": "Total mass",
     "mass.basis": "Estimated at 1 gram per paperclip, including clips already sold or used.",
     "mass.equal": "≈ {amount} × {object}",

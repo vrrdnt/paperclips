@@ -7,7 +7,7 @@
     "app.title": "宇宙回形针",
     "app.description": "一款针对移动端优化的《Universal Paperclips》粉丝重制版。",
     "language.chineseCredit": "简体中文翻译",
-    "combatPanel.strength": "探测器与漂流者的剩余兵力分别占各自初始兵力的比例。",
+    "combatPanel.strength": "双方仍在战斗的标记数占各自初始标记数的百分比。",
     "mass.label": "总质量",
     "mass.basis": "每枚回形针按 1 克估算，包括已售出或已使用的回形针。",
     "mass.equal": "约为{object}质量的 {amount} 倍",
