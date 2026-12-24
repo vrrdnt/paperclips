@@ -288,15 +288,16 @@
 .battle-strength span {
   background: var(--border);
   /* Keep the divisions on the full track as the fill recedes. */
-  mask-image: repeating-linear-gradient(90deg, black 0 calc(5% - 1px), transparent calc(5% - 1px) 5%);
+  mask-image: repeating-linear-gradient(var(--strength-direction, to right),
+    black 0 calc(5% - 1px), transparent calc(5% - 1px) 5%);
 }
 .battle-strength i {
   display: block;
   height: 5px;
   background: var(--escort);
 }
-.battle-strength span + span { transform: scaleX(-1); }
-.battle-strength span + span i { background: var(--raider); }
+.battle-strength span + span { --strength-direction: to left; }
+.battle-strength span + span i { margin-inline-start: auto; background: var(--raider); }
 .ship-key {
   display: inline-block;
   width: 10px;
