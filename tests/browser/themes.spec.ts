@@ -142,11 +142,11 @@ test('the combat canvas recolors live without remounting or changing battles', a
   expect(await pixel()).toEqual([37, 37, 37, 255]);
   await choose(page, 'paper');
   await expect.poll(pixel).toEqual([232, 226, 213, 255]);
-  const ships = await canvas.evaluate(el => {
+  const ships = () => canvas.evaluate(el => {
     const ctx = (el as HTMLCanvasElement).getContext('2d')!;
     return [[...ctx.getImageData(40, 40, 1, 1).data], [...ctx.getImageData(160, 40, 1, 1).data]];
   });
-  expect(ships).toEqual([[36, 78, 110, 255], [155, 51, 53, 255]]);
+  expect(await ships()).toEqual([[36, 78, 110, 255], [155, 51, 53, 255]]);
   for (const theme of THEMES) {
     await choose(page, theme);
     const sample = await canvas.evaluate((el: HTMLCanvasElement) => {
@@ -161,6 +161,13 @@ test('the combat canvas recolors live without remounting or changing battles', a
     for (const ink of sample.inks) expect(ink, theme).toMatch(/^#[0-9a-f]{6}$/);
     expect(sample.plotted, theme).toEqual(sample.inks.slice(0, 4));
   }
+  // Production CSS minifies the Graphite and Phosphor contact colors.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--probe', '#fff');
+    document.documentElement.style.setProperty('--drifter', '#faa');
+  });
+  await choose(page, 'graphite');
+  await expect.poll(ships).toEqual([[255, 255, 255, 255], [255, 170, 170, 255]]);
   await expect(page.locator('[data-canvas-witness="retained"]')).toHaveCount(1);
   expect(await saveState(page)).toBe(original);
 });

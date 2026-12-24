@@ -9,10 +9,11 @@ const stride = W * SCALE + PAD * 2;
 
 interface Stamp { offsets: Int32Array; colors: Uint32Array }
 
-// The theme's opaque contact inks are #rrggbb. Pack four bytes in canvas
-// order without assuming that the CPU stores integers little-endian.
+// Production CSS can shorten #rrggbb to #rgb. Expand it before packing
+// four bytes in canvas order, independently of the CPU's byte order.
 function rgba(hex: string, opacity = 1) {
-  const rgb = parseInt(hex.slice(1), 16);
+  const digits = hex.slice(1);
+  const rgb = parseInt(digits.length === 3 ? digits.replace(/./g, c => c + c) : digits, 16);
   const bytes = Uint8Array.of(rgb >> 16, rgb >> 8, rgb, Math.round(255 * opacity));
   return new Uint32Array(bytes.buffer)[0];
 }
