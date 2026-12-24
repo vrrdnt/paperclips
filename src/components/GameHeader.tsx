@@ -1,5 +1,8 @@
 import { getOtherSave, subscribeToOtherSave } from '../browser/upgradeBackup';
 import { CompareSaves } from './CompareSaves';
+import { configured } from '../cloud/config';
+import { CloudSaves } from './CloudSaves';
+import { openCloud } from '../cloud/sync';
 import { downloadBackup } from '../browser/backup';
 import { ImportDialog, ExportDialog, type ExportFallback } from './SaveDialogs';
 import { tr, translate, getLocales, setLocale } from '../i18n';
@@ -7,7 +10,7 @@ import { useLocale } from '../i18n/react';
 import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { THEMES, getTheme, setTheme, subscribeTheme } from '../browser/theme';
 import { DENSITIES, getDensity, setDensity, subscribeDensity } from '../browser/density';
-import { SlidersHorizontal, History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw, Columns2 } from 'lucide-react';
+import { Cloud, SlidersHorizontal, History, Map as MapIcon, MoreVertical, Paperclip, RotateCcw, Save, Upload, Download, Copy, FileWarning, RefreshCw, Columns2 } from 'lucide-react';
 import { game } from '../game/runtime';
 import { subscribeToUpdate, updateReady } from '../pwa';
 import { useSaveClipboard } from '../hooks/useSaveClipboard';
@@ -250,6 +253,11 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
                   <History size={14} />
                   <span>{tr("changelogModal.changelog")}</span>
                 </button>
+                {configured && <button type="button" className="header-action-menu-item" aria-haspopup="dialog"
+                  onClick={() => { closeMenu(); openCloud(); }}>
+                  <Cloud size={15} aria-hidden="true" />
+                  <span>{tr('cloud.title')}</span>
+                </button>}
                 <button type="button" className="header-action-menu-item" aria-haspopup="dialog"
                   onClick={() => { closeMenu(); setSettingsOpen(true); }}>
                   <SlidersHorizontal size={14} aria-hidden="true" />
@@ -351,6 +359,7 @@ export function GameHeader({ snap }: { snap: DisplaySnapshot }) {
       {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
       {fallback && <ExportDialog {...fallback} onCopied={showCopied} onClose={() => setFallback(null)} />}
 
+      {configured && <CloudSaves current={snap} />}
       {settingsOpen && <DisplaySettings onClose={() => setSettingsOpen(false)} />}
       {showChangelog && <ChangelogModal onClose={closeChangelog} />}
     </>

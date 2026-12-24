@@ -13,7 +13,7 @@ import { Dialog } from './ui/Dialog';
 
 type Progress = Pick<GameState, 'clips' | 'prestigeU' | 'prestigeS' | 'resetFlag'>;
 
-function Details({ state }: { state: Progress }) {
+export function Details({ state }: { state: Progress }) {
   const unit = state.clips === 1 ? tr('gameHeader.clip') : tr('gameHeader.clips2');
   return <>
     <strong>{tr('gameHeader.clips', { clips: groupedValue(state.clips), unit })}</strong>

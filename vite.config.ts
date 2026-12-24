@@ -17,9 +17,16 @@ function currentCommit(): string {
   }
 }
 
+// The public test project is only wired to its own Vercel branch preview.
+// Other deployments supply their own VITE_ settings or run entirely locally.
+const cloudPreview = process.env.VERCEL_ENV === 'preview' &&
+  process.env.VERCEL_PROJECT_ID === 'prj_r8T4HsfKmDtX9wCEPJCYNnj250TY' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'feature/cloud-saves'
+
 // Keep the frequently changing game entry separate from stable downloads.
 // The browser-test build has its own grouping for shared fixture imports.
 const groups = [
+  { name: 'cloud-auth', test: /[\\/]node_modules[\\/]@supabase[\\/]/, priority: 10 },
   { name: 'vendor', test: /[\\/]node_modules[\\/]/ },
   { name: 'messages', test: /[\\/]src[\\/]i18n[\\/]locales[\\/]/ },
 ]
@@ -33,5 +40,10 @@ export default defineConfig(({ mode }) => ({
   preview: { host: '127.0.0.1' },
   define: {
     __APP_COMMIT__: JSON.stringify(currentCommit()),
+    ...(cloudPreview ? {
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://itszjhaymobrfskpwdao.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('sb_publishable_t7ihM1W9PN-lkFoljDRGfw_WJgH_9SJ'),
+      'import.meta.env.VITE_SUPABASE_EMAIL_OTP': JSON.stringify('true'),
+    } : {}),
   },
 }))

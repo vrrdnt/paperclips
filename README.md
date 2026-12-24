@@ -73,6 +73,15 @@ The Android app opens the live site. A branch preview has its own save.
 Use **Download backup** on the original site before trying **Import save**
 in a preview.
 
+### Optional cloud saves
+
+On builds with **More actions → Cloud saves**, sign in to compare the game
+on this device with your latest backup. Choose **Back up this game** on the
+first device, then **Load on this device** on the second. Automatic backups
+are optional. If two devices make progress, compare the saves before choosing
+which one to keep. You can still play offline, download a backup, or restore
+the previous device save. See [cloud setup and capacity](docs/cloud-saves.md).
+
 ### From matter to clips
 
 Tap the [drawing in Wire Production](tests/browser/wire-mill.spec.ts-snapshots/drone-line-win32.png) to follow one batch.
