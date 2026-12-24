@@ -174,6 +174,13 @@
 }
 .header-action-menu-item.load-update svg { color: var(--accent); }
 
+/* Leave space for a late update below the extra cloud action on short
+   phones. Keep every button and selector at its full touch height. */
+@media (max-height: 660px) {
+  .header-action-menu { padding-block: 4px; }
+  .header-action-menu .header-preference { padding-block: 2px; }
+}
+
 .header-action-menu-item.is-danger,
 .header-action-menu-item.is-danger svg {
   color: var(--danger-menu);
