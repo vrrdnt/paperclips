@@ -168,8 +168,11 @@ engine sells that holding, the window keeps its last displayed figures.
   window narrows to tabs, the section with keyboard focus stays open.
 - The Marketing dial shows the chance of an order every tenth of a second
   while clips are in stock. If nobody will buy a whole clip, look under the
-  price control for the highest price that still sells. RevTracker measures
-  recent sales. A dash means it's waiting for a full second of data.
+  price control for the highest price that still sells. RevTracker compares
+  recent averages with an estimate that updates as you change the price.
+  The estimate uses current order odds and sizes, capped by stock and automatic
+  production over the next 10 seconds. A dash in the recent column means
+  the tracker is waiting for a full second of data.
 - The framed terminal log shows the latest three lines. Select it to open
   retained history (up to 500 entries). Artifacts open as a scrollable collection
   with a separate World map tab and a name/effect filter when more than eight

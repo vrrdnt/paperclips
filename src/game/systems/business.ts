@@ -4,6 +4,7 @@ import { A, hasActiveArtifact } from '../artifacts';
 
 export const MIN_CLIP_PRICE = 0.01;
 export const REVENUE_WINDOW_SECONDS = 10;
+export const SALES_INTERVAL_TICKS = 10;
 
 export type Market = Pick<GameState, 'margin' | 'marketingLvl' | 'marketingEffectiveness' | 'demandBoost' | 'prestigeU'>;
 

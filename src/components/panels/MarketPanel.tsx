@@ -3,10 +3,10 @@ import { DollarSign, TrendingUp } from 'lucide-react';
 import { buyAds, effectiveAdCost, lowerPrice, MIN_CLIP_PRICE, PRICE_SLIDER_MAX, raisePrice, setPrice } from '../../game/actions';
 import { A, hasActiveArtifact } from '../../game/artifacts';
 import { game } from '../../game/runtime';
-import { averageRevenue, marketQuote } from '../../game/systems/business';
-import { localizedCompact, localizedNumber, tr } from '../../i18n';
+import { averageRevenue, marketQuote, REVENUE_WINDOW_SECONDS } from '../../game/systems/business';
+import { localizedCompact, localizedNumber, localizedShort, tr } from '../../i18n';
 import { useLocale } from '../../i18n/react';
-import type { SalesWindow } from '../../store/sales';
+import { estimateSales, type SalesWindow } from '../../store/sales';
 import type { DisplaySnapshot, Histories } from '../../store/useGameStore';
 import { ActionGroup } from '../ui/ActionGroup';
 import { Btn } from '../ui/Btn';
@@ -49,26 +49,42 @@ function measuredOver(seconds: number): string {
     : tr('businessPanel.measuring');
 }
 
-const RevTracker = memo(function RevTracker({ income, sales }: { income: readonly number[]; sales: SalesWindow }) {
+function Rate({ value, money, period }: { value: number | null; money?: boolean; period?: string }) {
+  if (value === null) return <td title={period} aria-label={period}>—</td>;
+  const format = (amount: string) => money ? tr('businessPanel.s2', { avgRev: amount })
+    : tr('businessPanel.s3', { avgSales: amount });
+  const full = value > 0 && value < .01 ? tr(money ? 'businessPanel.smallRevenue' : 'businessPanel.smallSale')
+    : format(localizedNumber(value, 2));
+  const label = period ? `${full} · ${period}` : full;
+  return <td title={label} aria-label={label}>{value >= 1000 ? format(localizedShort(value)) : full}</td>;
+}
+
+interface TrackerProps { income: readonly number[]; sales: SalesWindow; estimate: number; price: number }
+
+const RevTracker = memo(function RevTracker({ income, sales, estimate, price }: TrackerProps) {
   useLocale();
-  const rate = sales.clipsPerSecond;
-  const revenue = averageRevenue(income);
-  const showRevenue = revenue > 0 && revenue < .01 ? tr('businessPanel.smallRevenue')
-    : tr('businessPanel.s2', { avgRev: localizedNumber(revenue, 2) });
-  const showRate = rate === null ? '—' : rate > 0 && rate < .01 ? tr('businessPanel.smallSale')
-    : tr('businessPanel.s3', { avgSales: rate < 1000 ? localizedNumber(rate, 2) : localizedCompact(rate) });
-  const revenueWindow = measuredOver(income.length);
-  const salesWindow = measuredOver(sales.seconds);
-  return <div className="rev-tracker">
-    <div className="stat-row" role="group" title={revenueWindow} aria-label={revenueWindow}>
-      <span className="stat-label">{tr('businessPanel.revenueRate')}</span>
-      <span className="stat-value">{income.length ? showRevenue : '—'}</span>
-    </div>
-    <div className="stat-row" role="group" title={salesWindow} aria-label={salesWindow}>
-      <span className="stat-label">{tr('businessPanel.avgClipsSoldSec')}</span>
-      <span className="stat-value">{showRate}</span>
-    </div>
-  </div>;
+  const description = tr('businessPanel.estimateHelp', { seconds: REVENUE_WINDOW_SECONDS });
+  return <table className="rev-tracker" aria-label={tr('projects.42.title')}>
+    <thead><tr>
+      <th scope="col">{tr('projects.42.title')}</th>
+      <th scope="col">{tr('businessPanel.recentAvg')}</th>
+      <th scope="col" title={description} aria-description={description}>
+        {tr('businessPanel.estimateAt', { price: localizedNumber(price, 2) })}
+      </th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">{tr('businessPanel.revenueRate')}</th>
+        <Rate money value={income.length ? averageRevenue(income) : null} period={measuredOver(income.length)} />
+        <Rate money value={estimate * price} />
+      </tr>
+      <tr>
+        <th scope="row">{tr('businessPanel.avgClipsSoldSec')}</th>
+        <Rate value={sales.clipsPerSecond} period={measuredOver(sales.seconds)} />
+        <Rate value={estimate} />
+      </tr>
+    </tbody>
+  </table>;
 });
 
 interface MarketingProps { level: number; cost: number; discount: boolean; affordable: boolean; quote: Quote }
@@ -127,7 +143,7 @@ export function MarketPanel({ snap: s, histories, sales }: Props) {
       </div>
       {sales && <>
         <div style={{ marginTop: 4 }}><Sparkline data={histories.revenue} metric="funds" /></div>
-        <RevTracker income={s.incomeTracker} sales={sales} />
+        <RevTracker income={s.incomeTracker} sales={sales} estimate={estimateSales(s, quote)} price={margin} />
       </>}
       <hr className="divider" />
       <PriceControl value={s.margin} quote={quote} />
