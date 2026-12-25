@@ -43,13 +43,30 @@ test('price changes explain a stalled market and advertising updates the receive
   await expect(panel.locator('.stat-value').nth(1)).toHaveText('16.50×');
 });
 
+test('RevTracker previews committed prices and advertising without waiting for a tick', async ({ page }) => {
+  await load(page, { margin: .10, funds: 100, unsoldClips: 10000, projectFlags: { 42: 1 }, incomeTracker: [4] });
+  const tracker = page.getByRole('table', { name: 'RevTracker' });
+  const estimate = tracker.locator('tbody td:last-child');
+  const actual = tracker.locator('tbody td:first-of-type');
+  await expect(estimate).toHaveText(['$0.56/s', '5.60/s']);
+  await page.getByRole('button', { name: 'Increase price per clip' }).click();
+  await expect(tracker.getByRole('columnheader', { name: 'Est. at $0.11' })).toBeVisible();
+  await expect(estimate).toHaveText(['$0.48/s', '4.36/s']);
+  await page.getByRole('slider', { name: 'Price per clip' }).press('End');
+  await expect(estimate).toHaveText(['$0.00/s', '0.00/s']);
+  await publish(page, { margin: .59 });
+  await page.getByRole('button', { name: 'Advertise ($100)' }).click();
+  await expect(estimate).toHaveText(['$0.09/s', '0.15/s']);
+  await expect(actual).toHaveText(['$4.00/s', '—']);
+});
+
 test('RevTracker reports receipts and sales across price changes even while Production is hidden', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await load(page, {
     margin: .59, compFlag: 1, unsoldClips: 10000, projectFlags: { 42: 1 },
     incomeTracker: [0, 0], avgRev: 20, avgSales: 80,
   });
-  const rates = page.locator('.rev-tracker .stat-value');
+  const rates = page.locator('.rev-tracker tbody td:first-of-type');
   await expect(rates).toHaveText(['$0.00/s', '—']);
   await page.getByRole('tab', { name: 'Computing', exact: true }).click();
   await publish(page, { ticks: 100, clipsSold: 5, incomeTracker: [1] });
@@ -93,6 +110,20 @@ test('shop labels include machine bonuses, a sub-cent shortfall and the actual d
 
 test.describe('touch prices', () => {
   test.use({ hasTouch: true });
+  test('RevTracker keeps the last committed estimate until a phone price is accepted', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await load(page, { margin: .25, unsoldClips: 10000, projectFlags: { 42: 1 } });
+    const field = page.getByRole('textbox', { name: 'Price per clip value' });
+    const estimate = page.locator('.rev-tracker tbody td:last-child');
+    await field.fill('0.10');
+    await expect(estimate).toHaveText(['$0.16/s', '0.64/s']);
+    await field.press('Enter');
+    await expect(estimate).toHaveText(['$0.56/s', '5.60/s']);
+    await publish(page, { ticks: 100, clipsSold: 35, incomeTracker: [8] });
+    await expect(estimate).toHaveText(['$0.56/s', '5.60/s']);
+    await expect(page.locator('.rev-tracker tbody td:first-of-type')).toHaveText(['$8.00/s', '35.00/s']);
+  });
+
   test('the committed price determines the warning and a draft keeps its own validation', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await load(page, { margin: .25 });

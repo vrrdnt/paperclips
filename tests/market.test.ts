@@ -5,7 +5,7 @@ import { tick } from '../src/game/loop';
 import { autoClipperOutput, megaClipperOutput } from '../src/game/production';
 import { makeInitialState } from '../src/game/state';
 import { averageRevenue, marketQuote, REVENUE_WINDOW_SECONDS } from '../src/game/systems/business';
-import { sampleSales } from '../src/store/sales';
+import { estimateSales, sampleSales } from '../src/store/sales';
 import { createGameStore } from '../src/store/useGameStore';
 import { loadFixture } from './fixtures';
 
@@ -59,6 +59,51 @@ describe('order terms', () => {
     expect(next.orderSize).toBeGreaterThan(5440);
     tick(late);
     expect(next.orderSize).toBe(Math.floor(.7 * Math.pow(late.demand, 1.15)));
+  });
+});
+
+describe('RevTracker price estimate', () => {
+  it('quotes whole orders at the new price without ticking, mutating the game or using past sales', () => {
+    const state = { ...makeInitialState(7), unsoldClips: 1e6, demand: 999, incomeTracker: [999] };
+    for (const [price, expected] of [[.10, 5.6], [.25, .64], [.50, .16], [.59, 0]]) {
+      setPrice(state, price);
+      const before = structuredClone(state);
+      expect(estimateSales(state, marketQuote(state))).toBeCloseTo(expected);
+      expect(state).toEqual(before);
+    }
+  });
+
+  it('matches actual deliveries at guaranteed demand, including the cap of ten orders per second', () => {
+    const state = loadFixture('03-phase1-late.json');
+    state.unsoldClips = 1e7;
+    const estimate = estimateSales(state, marketQuote(state));
+    const before = state.clipsSold;
+    for (let i = 0; i < 100; i++) tick(state);
+    expect(estimate).toBe(54400);
+    expect(state.clipsSold - before).toBe(estimate);
+  });
+
+  it('limits sales to stock and automatic output, including wire and affordable refills', () => {
+    const state = { ...makeInitialState(7), margin: .01, wire: 0, funds: 19, wireCost: 20,
+      clipmakerLevel: 10, clipperBoost: 2, wireBuyerFlag: 1, wireBuyerStatus: 1 };
+    const rate = () => estimateSales(state, marketQuote(state));
+    expect(rate()).toBe(0);
+    state.unsoldClips = 10;
+    expect(rate()).toBe(1);
+    state.wire = 50;
+    expect(rate()).toBe(6);
+    state.funds = 20;
+    expect(rate()).toBe(21);
+    state.megaClipperLevel = 1;
+    expect(rate()).toBe(106);
+    state.wireBuyerStatus = 0;
+    expect(rate()).toBe(6);
+  });
+
+  it('does not forecast more than one automatic wire refill per tick', () => {
+    const state = { ...makeInitialState(7), margin: .01, demandBoost: 1000, wire: 0, funds: 1e9,
+      megaClipperLevel: 1000, wireSupply: 1000, wireBuyerFlag: 1, wireBuyerStatus: 1 };
+    expect(estimateSales(state, marketQuote(state))).toBe(100000);
   });
 });
 

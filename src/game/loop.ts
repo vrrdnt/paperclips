@@ -4,7 +4,7 @@ import { syncProbeDesign } from './probes';
 import { updateProjects } from './projects';
 import { tickTournament } from './tournament';
 import { tickOps, tickTrust, tickCreativity, tickQuantum } from './systems/computing';
-import { buyWire, demandAtPrice, marketingAtLevel, tickWirePrice, tickSales, tickRevenue } from './systems/business';
+import { buyWire, demandAtPrice, marketingAtLevel, SALES_INTERVAL_TICKS, tickWirePrice, tickSales, tickRevenue } from './systems/business';
 import { tickPower, acquireMatter, processMatter, exploreUniverse, encounterHazards, spawnFactories, spawnHarvesters, spawnWireDrones, spawnProbes, drift } from './systems/space';
 import { tickCombat, tickBattles } from './systems/combat';
 import { tickSwarm } from './systems/swarm';
@@ -99,7 +99,7 @@ export function tick(s: GameState): void {
   tickEndGame(s);
 
   // Timed events — wire price + sales every 100ms (10 ticks)
-  if (s.ticks % 10 === 0) {
+  if (s.ticks % SALES_INTERVAL_TICKS === 0) {
     tickWirePrice(s);
     if (s.humanFlag) tickSales(s);
   }
