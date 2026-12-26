@@ -39,7 +39,7 @@ test('display choices preserve the save, survive reload and keep text controls r
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-high-contrast');
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion');
-  await expect(page.locator('.drone-line, .flight-scene, .swarm-relay, .probe-print, .combat-canvas')).toHaveCount(0);
+  await expect(page.locator('.drone-line, .survey-chart, .swarm-relay, .probe-print, .combat-canvas')).toHaveCount(0);
   await expect(page.locator('.clip-mass')).toContainText('the Moon');
   await page.locator('.wire-open').click();
   await expect(page.locator('.wire-inspection .machine-readings')).toBeVisible();
@@ -53,16 +53,16 @@ test('display choices preserve the save, survive reload and keep text controls r
   const restored = await openSettings(page);
   await restored.getByRole('checkbox', { name: 'Graphics' }).check();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.flight-scene')).toHaveAttribute('data-moving', 'false');
+  await expect(page.locator('.survey-chart')).toHaveAttribute('data-moving', 'false');
   await expect(page.locator('.probe-print')).toBeVisible();
 });
 
-test('flight reuses the fitted probe, changes speed, and parks when the player leaves Fleet', async ({ page }) => {
+test('the survey reveals fixed sectors, tracks the fitted probe and pauses when Fleet is hidden', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openStage(page, '06-phase3-space');
   const fleet = page.getByRole('tab', { name: 'Fleet' });
   await fleet.click();
-  const scene = page.locator('.flight-scene');
+  const scene = page.locator('.survey-chart');
   const display = page.locator('.cruise-speed .stat-value');
   const update = (colonized: number, probeSpeed: number, probeCount = 100) =>
     page.evaluate(async args => {
@@ -74,16 +74,20 @@ test('flight reuses the fitted probe, changes speed, and parks when the player l
   await update(0, 1);
   await expect(display).toHaveText('0.0020 c');
   await expect(scene).toHaveAttribute('data-moving', 'true');
-  for (const body of ['planet', 'star', 'pulsar', 'asteroid', 'black-hole', 'drifter']) {
-    await expect(scene.locator('[data-body="' + body + '"]').first()).toBeAttached();
-  }
+  await expect(scene).toHaveAttribute('data-sectors', '0');
+  const stars = await scene.locator('defs > g[id$="sky"]').innerHTML();
+  await update(1e-18, 1);
+  await expect(scene.locator('clipPath path')).toHaveAttribute('transform', /scale\(0\.[1-9]/);
+  await update(25, 1);
+  const footprint = await scene.locator('clipPath path').getAttribute('d');
+  expect(footprint).toBeTruthy();
   const module = scene.locator('[data-flight-module="probeSpeed"]');
   await expect(module).toHaveAttribute('data-level', '1');
   await update(80, 4);
   await expect(module).toHaveAttribute('data-level', '4');
   await expect(page.locator('.probe-print [data-probe-part="probeSpeed"]')).toHaveAttribute('data-level', '4');
-  const layer = scene.locator('.flight-strip').first();
-  await expect.poll(() => layer.evaluate(el => el.getAnimations()[0]?.playbackRate)).toBeGreaterThan(1);
+  expect((await scene.locator('clipPath path').getAttribute('d'))?.startsWith(footprint!)).toBe(true);
+  expect(await scene.locator('defs > g[id$="sky"]').innerHTML()).toBe(stars);
   await page.getByRole('tab', { name: 'Production' }).click();
   await expect(scene).toHaveAttribute('data-moving', 'false');
   await fleet.click();
@@ -92,7 +96,8 @@ test('flight reuses the fitted probe, changes speed, and parks when the player l
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await update(100, 1);
   await expect(display).toHaveText('20,000 c');
-  await expect(scene).toHaveAttribute('data-region', 'complete');
+  await expect(scene).toHaveAttribute('data-complete', 'true');
+  await expect(scene.locator('.survey-ping')).toHaveCount(0);
   await update(70, 0);
   await expect(display).toHaveText('0 c');
   await update(10, 2, 0);

@@ -1,9 +1,11 @@
-import { memo, useSyncExternalStore } from 'react';
+import { memo, useMemo, useSyncExternalStore } from 'react';
 import { tr, translate } from '../../i18n';
 import type { LocalizedText } from '../../i18n/message';
 import { useLocale } from '../../i18n/react';
 import { ActiveEffects } from './ActiveEffects';
-import { FlaskConical } from 'lucide-react';
+import { buildGuide } from './artifactRoute';
+import { currentSim, currentWorld } from '../../game/artifacts';
+import { FlaskConical, MapPinned } from 'lucide-react';
 import { SectionCard } from '../ui/SectionCard';
 import { Btn } from '../ui/Btn';
 import { DisplaySnapshot } from '../../store/useGameStore';
@@ -24,12 +26,13 @@ interface ProjectButtonProps {
   canAfford: boolean;
   firstStop: boolean;
   multiple: boolean;
+  routeHint?: string;
 }
 
 // The catalog object is stable. Only dynamic titles and prices need to be
 // resolved by the parent so they can change without passing a whole frame.
 const ProjectButton = memo(function ProjectButton({
-  project, title, price, canAfford, firstStop, multiple,
+  project, title, price, canAfford, firstStop, multiple, routeHint,
 }: ProjectButtonProps) {
   useLocale();
   const { id, description } = project;
@@ -38,7 +41,7 @@ const ProjectButton = memo(function ProjectButton({
   const name = translate(title);
   const priceTag = translate(price);
   const details = translate(description);
-  const label = tr("projectsPanel.text", { title: name, priceTag, description: details });
+  const label = tr("projectsPanel.text", { title: name, priceTag, description: routeHint ? `${details} ${routeHint}` : details });
   const hint = multiple ? 'project-keys' : undefined;
   const keys = multiple ? 'ArrowUp ArrowDown Home End' : undefined;
 
@@ -75,6 +78,7 @@ const ProjectButton = memo(function ProjectButton({
         <span className="project-btn-price">{priceTag}</span>
       </Btn>
       <div className="project-details">
+        {routeHint && <div className="project-route"><MapPinned size={14} aria-hidden="true" />{routeHint}</div>}
         <div className="project-btn-desc">{details}</div>
       </div>
     </div>
@@ -85,6 +89,10 @@ export function ProjectsPanel({ snap: s, projects }: Props) {
   useLocale();
   const navigation = useProjectNavigation();
   const reveals = useReveals();
+  const hasExits = projects.some(({ project }) => project.id >= 200 && project.id <= 203);
+  const world = currentWorld(s), sim = currentSim(s);
+  const guide = useMemo(() => hasExits ? buildGuide(world, sim, new Set(s.completedMapCells)) : null,
+    [hasExits, world, sim, s.completedMapCells]);
   // Keep new cards and enabled buttons first in the tab order. A familiar
   // list with nothing to buy still needs one way in from the keyboard.
   const needsStop = useSyncExternalStore(reveals.subscribe, () =>
@@ -108,6 +116,8 @@ export function ProjectsPanel({ snap: s, projects }: Props) {
               canAfford={canAfford}
               firstStop={needsStop && index === 0}
               multiple={projects.length > 1}
+              routeHint={guide && guide.moves[0].project === project.id
+                ? tr('artifactsPanel.toward', { world: guide.next.world, sim: guide.next.sim }) : undefined}
             />
           ))
         )}

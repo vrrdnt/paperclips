@@ -30,7 +30,7 @@ test('the first controls stay mounted through startup and change once per import
   await expect(page.locator('body')).toHaveAttribute('data-layouts', '2');
 });
 
-test('inactive phone panels skip display updates and reveal current charts without losing drafts', async ({ page }) => {
+test('inactive phone panels skip display updates and reveal current charts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   const epoch = new Date('2026-09-13T00:00:00Z');
   await page.clock.install({ time: epoch });
@@ -41,8 +41,6 @@ test('inactive phone panels skip display updates and reveal current charts witho
   await openGame(page);
   const section = (name: string) => page.getByRole('tab', { name, exact: true });
   await section('Computing').click();
-  const draft = page.locator('.compute-batch-input');
-  await draft.fill('12');
   const computing = page.locator('[data-section="Computing"]');
   const before = await computing.allTextContents();
   await section('Projects').click();
@@ -66,7 +64,6 @@ test('inactive phone panels skip display updates and reveal current charts witho
   expect(live.samples).toBe(21);
   expect(await page.locator('main').getAttribute('data-hidden-changes')).toBeNull();
   await section('Computing').click();
-  await expect(draft).toHaveValue('12');
   expect(await computing.allTextContents()).not.toEqual(before);
   await section('Strategy').click();
   const plot = page.locator('[data-section="Strategy"] .sparkline polyline');
@@ -74,7 +71,6 @@ test('inactive phone panels skip display updates and reveal current charts witho
   expect(await points()).toBe(live.samples);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.locator('.game-panel-slot[hidden]')).toHaveCount(0);
-  await expect(draft).toHaveValue('12');
   await page.clock.runFor(300);
   expect(await points()).toBe(live.samples + 3);
 });

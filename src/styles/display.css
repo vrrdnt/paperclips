@@ -38,10 +38,9 @@
   cursor: pointer;
 }
 [data-no-graphics] .universe-progress { padding-block: 4px; }
-.flight-scene { overflow: hidden; color: var(--chart-neutral); }
-@keyframes travel { to { transform: translateX(var(--travel)); } }
-.flight-strip { animation: travel linear infinite paused; }
-.flight-scene[data-moving="true"]:not([data-away]) .flight-strip { animation-play-state: running; }
+@keyframes survey-ping { from { r: 6px; opacity: .9; } to { r: 18px; opacity: 0; } }
+.survey-ping { animation: survey-ping ease-out infinite; }
+.survey-chart[data-away] .survey-ping { animation-play-state: paused; }
 .cruise-speed i { font: italic 1.08em Georgia, serif; }
 .clip-mass {
   display: flex;

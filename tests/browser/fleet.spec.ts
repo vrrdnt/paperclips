@@ -64,7 +64,9 @@ test('the exploration scale distinguishes the first probe from zero and almost c
     await update(page, { colonized });
     await expect(scale).toHaveAttribute('aria-valuenow', String(colonized));
     await expect(scale).toHaveAttribute('aria-valuetext', text);
-    await expect(svg).toHaveAttribute('data-region', colonized === 100 ? 'complete' : colonized < 1 ? 'local' : 'survey');
+    await expect(svg).toHaveAttribute('data-sectors', String(Math.floor(colonized * 200 / 100)));
+    await expect(svg.locator('pattern')).toHaveCount(1);
+    await expect(svg.locator('[fill*="fog"]')).toHaveCount(colonized === 100 ? 0 : 1);
     const next = await svg.innerHTML();
     expect(next).not.toBe(previous);
     await update(page, { ticks: 400 });
@@ -87,7 +89,7 @@ for (const width of [320, 1280]) {
     await expect(up).toBeDisabled();
     await expect(down).toHaveAccessibleDescription('5 assigned, 0 available');
     await page.getByRole('button', { name: 'Artifact map' }).click();
-    await page.locator('.artifact-item').filter({ hasText: 'Probe speed +3' }).getByRole('button').click();
+    await page.locator('.artifact-item').filter({ hasText: 'Probe speed +3' }).getByRole('button', { name: 'Use' }).click();
     await page.keyboard.press('Escape');
     await expect(panel.getByText('Artifact bonuses cost no trust.')).toBeVisible();
     await expect(down).toHaveAccessibleDescription(/5 assigned.*3 from artifacts.*8 effective.*0 available/);
@@ -119,7 +121,7 @@ for (const [name, modifications] of [
   });
 }
 
-test('survey route baseline between two systems', async ({ page }) => {
+test('the discovery map reveals surveyed sectors at 46 percent', async ({ page }) => {
   await openFleet(page, 390, { colonized: 46, probeCount: 1e6 });
   await expect(page.locator('.universe-progress')).toHaveScreenshot('survey-route.png');
 });

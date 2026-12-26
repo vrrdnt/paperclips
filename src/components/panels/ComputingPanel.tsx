@@ -14,7 +14,7 @@ import { localizedNumber as formatWithCommas } from '../../i18n';
 
 interface Props { snap: DisplaySnapshot; }
 
-const COMPUTE_BATCH_THRESHOLD = 100;
+const COMPUTE_BATCH_THRESHOLD = 20;
 
 export function ComputingPanel({ snap: s }: Props) {
   useLocale();
@@ -31,7 +31,7 @@ export function ComputingPanel({ snap: s }: Props) {
   const allocationAvailable = s.humanFlag === 1 ? trustAvailable : s.swarmGifts;
   const canAllocateCompute = trustAvailable > 0 || s.swarmGifts > 0;
   const showProcessorDisplay = s.dismantle < 6;
-  const showBatchAllocation = allocationAvailable > COMPUTE_BATCH_THRESHOLD;
+  const showBatchAllocation = s.humanFlag === 0 && allocationAvailable >= COMPUTE_BATCH_THRESHOLD;
   const parsedBatchAmount = parseBatchAmount(batchAmount);
   const batchAmountValid = parsedBatchAmount !== null && parsedBatchAmount <= allocationAvailable;
   const batchError = !!batchAmount.trim() && !batchAmountValid;

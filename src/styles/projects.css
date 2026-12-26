@@ -94,6 +94,17 @@
   word-break: break-word;
 }
 
+.project-route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.project-route svg { flex: none; }
+
 .project-btn-price {
   font-size: 10px;
   color: var(--accent);
