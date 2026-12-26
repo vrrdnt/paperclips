@@ -2,13 +2,14 @@ import { openGame } from './openGame';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-async function load(page: Page) {
-  const save = JSON.parse(readFileSync('dev-saves/03-phase1-late.json', 'utf8'));
+async function load(page: Page, swarmGifts?: number) {
+  const file = swarmGifts === undefined ? '03-phase1-late' : '05-phase2-swarm';
+  const save = JSON.parse(readFileSync(`dev-saves/${file}.json`, 'utf8'));
   await page.addInitScript(state => {
     Date.now = () => 1789200000000;
     window.setInterval = (() => 0) as unknown as typeof window.setInterval;
     localStorage.setItem('upc_v2', JSON.stringify(state));
-  }, { ...save, margin: 0.25, trust: 2500, processors: 50, memory: 50 });
+  }, { ...save, margin: 0.25, trust: 2500, swarmGifts: swarmGifts ?? 0, processors: 50, memory: 50 });
   await openGame(page);
   await expect(page.locator('.app-body')).toBeVisible();
 }
@@ -90,8 +91,38 @@ test.describe('numeric touch controls', () => {
     expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 4]);
   });
 
-  test('invalid batches never silently become larger purchases', async ({ page }) => {
+  test('batch controls start at 20 swarm gifts and never appear for human trust', async ({ page }) => {
     await load(page);
+    await page.getByRole('tab', { name: 'Computing', exact: true }).click();
+    const batch = page.getByRole('textbox', { name: 'Batch allocation amount' });
+    await expect(batch).toHaveCount(0);
+    const changeStage = (spaceFlag: number, swarmGifts: number) => page.evaluate(async values => {
+      const path = '/src/game/runtime.ts';
+      const { game } = await import(path);
+      Object.assign(game.state, { humanFlag: 0, ...values });
+      game.publish();
+    }, { spaceFlag, swarmGifts });
+    await changeStage(0, 19);
+    await expect(batch).toHaveCount(0);
+    await changeStage(0, 20);
+    await expect(batch).toBeVisible();
+    await batch.fill('12');
+    await page.getByRole('tab', { name: 'Production', exact: true }).click();
+    await page.getByRole('tab', { name: 'Computing', exact: true }).click();
+    await expect(batch).toHaveValue('12');
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await expect(batch).toHaveValue('12');
+    await page.locator('.compute-batch-actions').getByRole('button', { name: 'Processors' }).click();
+    await expect(batch).toHaveCount(0);
+    expect((await values(page)).processors).toBe(62);
+    await changeStage(1, 20);
+    await expect(batch).toBeVisible();
+    await changeStage(1, 19);
+    await expect(batch).toHaveCount(0);
+  });
+
+  test('invalid batches never silently become larger purchases', async ({ page }) => {
+    await load(page, 2400);
     await page.getByRole('tab', { name: 'Computing', exact: true }).click();
     const field = page.getByRole('textbox', { name: 'Batch allocation amount' });
     const buy = page.locator('.compute-batch-actions').getByRole('button', { name: 'Processors' });

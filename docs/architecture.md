@@ -316,7 +316,15 @@ current readings without replaying skipped motion.
 
 Artifacts open on the available collection, with a separate keyboard-accessible
 World map tab and a name/effect filter for collections over eight items. The list
-and map each have one scroll region; the dialog heading and Close stay visible.
+and map keep the dialog heading and Close visible. Each illustration opens
+a read-only preview. Equipping an artifact and confirming a warp are separate
+actions. The map numbers first visits to unfinished artifact squares and shows
+the exit projects for the next stop. The guide scores a nearest-neighbor route
+with 2-opt improvements from each possible first stop. This keeps the next
+destination stable across empty squares. World 10, Simulation 10 comes last
+because it has no exits.
+When the travel projects appear, the first exit on that path gets a hint in
+Projects. It does not change project costs, order or eligibility.
 The map keeps 48 px touch cells, with both directions scrollable on small screens.
 Native Android Back/IME behavior still requires installed testing.
 
@@ -333,8 +341,11 @@ levels. Its speed in units of light speed is a fictional estimate of the fleet's
 survey front. Logarithmic scaling makes the first discoveries visible, then
 exploration accelerates toward completion. The reading is zero without a probe,
 a drive or navigation. The final reading stays visible after the survey ends.
-The display has no role in the rate of matter discovery. Different layers pass
-at different speeds and pause when hidden. Combat uses the real positions
+The display has no role in the rate of matter discovery. Surveyed sectors
+reveal a fixed sky in order of distance from home. A logarithmic marker within
+the first sector shows very small discoveries. The progress bar and remaining
+sectors use linear coverage. Only the locator pulses, and it pauses when hidden.
+Combat uses the real positions
 and velocities with cached silhouettes for sixteen headings. The two strips
 track the share of each side's original force remaining.
 

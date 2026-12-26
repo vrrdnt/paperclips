@@ -1,5 +1,5 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Navigation } from 'lucide-react';
+import { Check, ChevronRight, Navigation, ZoomIn } from 'lucide-react';
 import { artifactsAt, mapKey, MAP_SIZE, type ArtifactDef } from '../../game/artifacts';
 import { warpToArtifactMapCell } from '../../game/actions';
 import { game } from '../../game/runtime';
@@ -8,12 +8,13 @@ import { useLocale } from '../../i18n/react';
 import { ArtifactGlyph } from '../ui/ArtifactGlyph';
 import { Btn } from '../ui/Btn';
 import { MapCompass } from '../ui/MapCompass';
-import { buildGuidePath, nextMapIndex } from './artifactRoute';
+import { buildGuide, nextMapIndex } from './artifactRoute';
 
 interface Props {
   world: number;
   sim: number;
   completedMapCells: readonly string[];
+  onPreview: (item: ArtifactDef) => void;
 }
 
 const rows = Array.from({ length: MAP_SIZE }, (_, y) =>
@@ -27,37 +28,69 @@ const labels = rows.map((_, i) => <span key={i}>{i + 1}</span>);
 function CellSymbols({ artifacts }: { artifacts: readonly ArtifactDef[] }) {
   if (!artifacts.length) return <span className="map-cross" aria-hidden="true" />;
   return <span className="artifact-cell-icon">
-    {artifacts.map(artifact => <ArtifactGlyph key={artifact.id} id={artifact.id} size={artifacts.length > 1 ? 18 : 24} />)}
+    {artifacts.map(artifact => <ArtifactGlyph key={artifact.id} id={artifact.id} size={artifacts.length > 1 ? 20 : 30} />)}
   </span>;
 }
 
 interface CellProps {
   cell: typeof cells[number];
+  stop?: number;
   selected: boolean;
   current: boolean;
   completed: boolean;
   select: (index: number) => void;
 }
 
-const MapCell = memo(function MapCell({ cell, selected, current, completed, select }: CellProps) {
+const MapCell = memo(function MapCell({ cell, stop, selected, current, completed, select }: CellProps) {
   useLocale();
   const title = [
     tr('artifacts.coordinates', { world: cell.world, simulation: cell.sim }),
     current ? tr('artifactsPanel.currentSquare') : '',
+    stop ? tr('artifactsPanel.stop', { stop }) : '',
     tr(completed ? 'artifacts.complete' : 'artifacts.incomplete'),
     ...cell.artifacts.map(item => translate(item.name)),
   ].filter(Boolean).join(' · ');
   return <div role="gridcell" aria-selected={selected}>
     <button type="button" tabIndex={selected ? 0 : -1} title={title} aria-label={title}
-      aria-current={current ? 'location' : undefined} data-index={cell.index}
+      aria-current={current ? 'location' : undefined} data-index={cell.index} data-stop={stop}
       className={`artifact-map-cell${completed ? ' is-completed' : ''}${current ? ' is-current' : ''}`}
       onFocus={() => select(cell.index)} onClick={() => select(cell.index)}>
       <CellSymbols artifacts={cell.artifacts} />
+      {stop && <span className="map-stop" aria-hidden="true">{stop}</span>}
       {completed && <Check className="map-check" size={13} strokeWidth={3} aria-hidden="true" />}
       {current && <span className="map-pin" aria-hidden="true" />}
     </button>
   </div>;
 });
+
+type Guide = NonNullable<ReturnType<typeof buildGuide>>;
+
+function GuidePath({ guide }: { guide: Guide }) {
+  return <svg className="artifact-path-guide" viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
+    preserveAspectRatio="none" aria-hidden="true">
+    <path d={guide.path} strokeDasharray=".065 .085" opacity=".5" />
+    <path d={guide.highlight} />
+    {guide.leg.slice(1).map((to, i) => {
+      const from = guide.leg[i];
+      const angle = Math.atan2(to.sim - from.sim, to.world - from.world) * 180 / Math.PI;
+      const x = (from.world + to.world - 1) / 2, y = (from.sim + to.sim - 1) / 2;
+      return <path key={to.key} d="M-.07-.09 .05 0-.07 .09" strokeWidth=".06"
+        transform={`translate(${x} ${y}) rotate(${angle})`} />;
+    })}
+  </svg>;
+}
+
+function NextStop({ guide, select }: { guide: Guide; select: (index: number) => void }) {
+  const { next, moves } = guide;
+  return <button type="button" className="map-next"
+    onClick={() => select((next.sim - 1) * MAP_SIZE + next.world - 1)}>
+    <strong>{tr('artifactsPanel.nextStop', { world: next.world, sim: next.sim })}</strong>
+    {moves.map(({ project, arrow, count }) => <span key={project}>
+      {arrow} {tr(`projects.${project}.title`).trim()}{count > 1 && ` ×${count}`}
+    </span>)}
+    <ChevronRight size={16} aria-hidden="true" />
+  </button>;
+}
 
 // Keep panning inside the map. Focusing a cell must not scroll the dialog
 // (and its Close button) off the top of a short phone viewport.
@@ -76,7 +109,7 @@ function reveal(scroll: HTMLElement, center: boolean) {
     adjust(dy, bounds.height, scroll.clientHeight - corner.offsetHeight));
 }
 
-export function ArtifactMap({ world, sim, completedMapCells }: Props) {
+export function ArtifactMap({ world, sim, completedMapCells, onPreview }: Props) {
   useLocale();
   const origin = (sim - 1) * MAP_SIZE + world - 1;
   const [index, select] = useState(origin);
@@ -85,7 +118,8 @@ export function ArtifactMap({ world, sim, completedMapCells }: Props) {
   const directions = useId();
   const coordinates = useId();
   const completed = useMemo(() => new Set(completedMapCells), [completedMapCells]);
-  const guide = useMemo(() => buildGuidePath(world, sim, completed), [world, sim, completed]);
+  const final = world === MAP_SIZE && sim === MAP_SIZE;
+  const guide = useMemo(() => final ? null : buildGuide(world, sim, completed), [world, sim, completed, final]);
   const cell = cells[index];
   const current = index === origin;
   const canWarp = !current && completed.has(cell.key);
@@ -141,13 +175,11 @@ export function ArtifactMap({ world, sim, completedMapCells }: Props) {
             aria-describedby={directions} onKeyDown={navigate}>
             {rows.map(row => <div role="row" key={row[0].sim}>
               {row.map(point => <MapCell key={point.key} cell={point} selected={point.index === index}
-                current={point.index === origin} completed={completed.has(point.key)} select={select} />)}
+                current={point.index === origin} completed={completed.has(point.key)}
+                stop={guide?.stops.get(point.key)} select={select} />)}
             </div>)}
           </div>
-          {guide && <svg className="artifact-path-guide" viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
-            preserveAspectRatio="none" aria-hidden="true">
-            <path d={guide} />
-          </svg>}
+          {guide && <GuidePath guide={guide} />}
         </div>
       </div>
     </div>
@@ -165,14 +197,20 @@ export function ArtifactMap({ world, sim, completedMapCells }: Props) {
           <Navigation size={15} aria-hidden="true" />{tr('artifactsPanel.warp')}
         </Btn>}
       </div>
-      <div className="map-findings" ref={findings} role="status" aria-atomic="true" aria-labelledby={coordinates}>
+      <div className="map-findings" ref={findings} role="region" aria-live="polite" aria-labelledby={coordinates}>
         {cell.artifacts.length === 0
           ? <div className="map-empty">{tr('artifactsPanel.emptySquare')}</div>
-          : cell.artifacts.map(item => <div className="map-discovery" key={item.id}>
-              <ArtifactGlyph id={item.id} size={17} />
-              <div><strong>{translate(item.name)}</strong><div>{translate(item.effect)}</div></div>
-            </div>)}
+          : cell.artifacts.map(item => <button type="button" className="map-discovery" key={item.id}
+              aria-haspopup="dialog" aria-label={tr('artifactsPanel.inspect', { name: translate(item.name) })}
+              onClick={() => onPreview(item)}>
+              <span className="artifact-item-icon">
+                <ArtifactGlyph id={item.id} size={36} /><ZoomIn size={14} aria-hidden="true" />
+              </span>
+              <span><strong>{translate(item.name)}</strong>{translate(item.effect)}</span>
+            </button>)}
       </div>
+      {guide && <NextStop guide={guide} select={select} />}
+      {final && <div className="map-final">{tr('artifactsPanel.final')}</div>}
       <div className="map-key">
         <span><span className="map-pin" aria-hidden="true" />{tr('artifactsPanel.here')}</span>
         <span><Check size={14} aria-hidden="true" />{tr('artifactsPanel.completedCount', { count: completed.size, total: cells.length })}</span>

@@ -34,6 +34,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { A, type ArtifactId } from '../../game/artifacts';
+import { useGraphics } from '../../browser/display';
+import { ArtifactArt } from './ArtifactArt';
 
 const ARTIFACT_ICONS: Record<ArtifactId, LucideIcon> = {
   [A.MARKOVS_BLANKET]: Shield,
@@ -71,6 +73,7 @@ const ARTIFACT_ICONS: Record<ArtifactId, LucideIcon> = {
 };
 
 export function ArtifactGlyph({ id, size = 14 }: { id: ArtifactId; size?: number }) {
+  if (useGraphics()) return <ArtifactArt id={id} size={size} />;
   const Icon = ARTIFACT_ICONS[id] ?? Gem;
   return <Icon size={size} strokeWidth={1.8} aria-hidden="true" />;
 }

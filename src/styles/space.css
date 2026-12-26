@@ -144,7 +144,7 @@
 .probe-inspect { margin-bottom: 8px; }
 .probe-inspect:hover { border-color: var(--accent); }
 .probe-pick { cursor: pointer; }
-.probe-print, .flight-scene, .swarm-relay {
+.probe-print, .survey-chart, .swarm-relay, .artifact-art {
   --craft-ink: var(--chart-bg);
   --craft-shadow: var(--border2);
   --craft-metal: var(--chart-neutral);
@@ -157,7 +157,7 @@
   background-size: 12px 12px;
   background-position: center;
 }
-:root[data-theme="paper"] :is(.probe-print, .flight-scene, .swarm-relay) {
+:root[data-theme="paper"] :is(.probe-print, .survey-chart, .swarm-relay, .artifact-art) {
   --craft-ink: #272d32;
   --craft-shadow: #64757e;
   --craft-metal: #acbac1;

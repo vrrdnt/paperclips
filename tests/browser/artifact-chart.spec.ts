@@ -161,13 +161,13 @@ test.describe('artifact search with a Turkish browser and an English game', () =
 test('capacity, named controls, one-use bonuses and filter focus stay in sync', async ({ page }) => {
   const dialog = await openCollection(page, 390, 740);
   const active = dialog.getByRole('button', { name: 'Active', exact: true });
-  const bonus = dialog.getByRole('group', { name: 'Superluminous Supernova' }).getByRole('button');
+  const bonus = dialog.getByRole('group', { name: 'Superluminous Supernova' }).getByRole('button', { name: /^(Use|On)$/ });
   await expect(bonus).toBeDisabled();
   await expect(bonus).toHaveAccessibleDescription(/Superluminous Supernova.*free a slot/);
   await active.click();
   await expect(active).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator('.artifact-item')).toHaveCount(5);
-  const used = dialog.getByRole('group', { name: "Martingale's Demon" }).getByRole('button');
+  const used = dialog.getByRole('group', { name: "Martingale's Demon" }).getByRole('button', { name: 'On', exact: true });
   await expect(used).toHaveAccessibleDescription(/First deposit doubled.*Used this run.*Deactivate artifact/);
   await used.press('Enter');
   await expect(active).toBeFocused();
@@ -183,6 +183,64 @@ test('capacity, named controls, one-use bonuses and filter focus stay in sync', 
   await dialog.getByRole('tab', { name: 'Artifacts (32)' }).click();
   await expect(filter).toHaveValue('superluminous');
   await expect(bonus).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('inspect from the collection and the suggested stop without changing either save', async ({ page }) => {
+  const dialog = await openCollection(page, 390, 740);
+  const checkpoints = () => page.evaluate(() => [localStorage.getItem('upc_v2'), localStorage.getItem('upc_v2_backup')]);
+  const before = await checkpoints();
+  const drawings = dialog.locator('.artifact-list .artifact-art');
+  await expect(drawings).toHaveCount(ARTIFACTS.length);
+  expect(await drawings.evaluateAll(nodes => new Set(nodes.map(el => el.innerHTML)).size)).toBe(ARTIFACTS.length);
+  const inspect = dialog.getByRole('button', { name: 'Inspect Superluminous Supernova' });
+  await inspect.click();
+  const preview = page.getByRole('dialog', { name: 'Superluminous Supernova' });
+  await expect(preview).toContainText('World 4, Sim 3');
+  await expect(preview).toContainText('First activation each run doubles creativity');
+  await expect(preview.locator('.artifact-art')).toHaveAttribute('data-artifact', A.SUPERLUMINOUS_SUPERNOVA);
+  await expect(preview.getByRole('button')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(inspect).toBeFocused();
+  await dialog.getByRole('tab', { name: 'World map' }).click();
+  const next = dialog.getByRole('button', { name: /Next stop/ });
+  await expect(next).toContainText('The Universe Above ×2');
+  await expect(next).toContainText('The Universe Behind');
+  await next.click();
+  await expect(await selectedSquare(dialog, 8, 7)).toHaveAttribute('data-stop', '1');
+  await expect(dialog.locator('[data-stop="29"]')).toHaveAccessibleName(/World 10, Simulation 10/);
+  const beacon = dialog.getByRole('button', { name: /Inspect Battle Beacon/ });
+  await beacon.click();
+  await expect(page.locator('.artifact-preview')).toContainText('Probe combat +3');
+  await page.goBack();
+  await expect(beacon).toBeFocused();
+  await expect(dialog.locator('.artifact-location')).toContainText('World 9, Sim 9');
+  expect(await checkpoints()).toEqual(before);
+});
+
+test('the chart and Projects recommend the same exit and stop recommending exits on the final square', async ({ page }) => {
+  const dialog = await openCollection(page, 1280, 800);
+  await dialog.getByRole('tab', { name: 'World map' }).click();
+  await expect(dialog.locator('.map-next')).toContainText('The Universe Above');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  const move = (level: number) => page.evaluate(async level => {
+    const path = '/src/game/runtime.ts';
+    const { game } = await import(path);
+    Object.assign(game.state, {
+      prestigeU: level, prestigeS: level, activeProjectIds: [200, 201, 202, 203], hiddenProjectIds: [],
+      projectsFlag: 1, creativity: 0, projectFlags: { 147: 1 },
+    });
+    game.publish();
+  }, level);
+  await move(8);
+  await expect(page.locator('.project-route')).toHaveCount(1);
+  await expect(page.locator('[data-reveal-id="project:203"]')).toHaveAccessibleName(
+    /The Universe Above.*Artifact route toward World 8, Sim 7/);
+  await move(9);
+  await expect(page.locator('.project-route')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Artifact map', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'World map' }).click();
+  await expect(dialog.locator('.map-next, .artifact-path-guide')).toHaveCount(0);
+  await expect(dialog.locator('.map-final')).toContainText('Warping resets this run.');
 });
 
 for (const theme of ['graphite', 'paper', 'amber', 'blueprint', 'phosphor']) {

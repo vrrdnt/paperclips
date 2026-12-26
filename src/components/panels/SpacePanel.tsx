@@ -1,6 +1,6 @@
 import { useGraphics } from '../../browser/display';
 import { cruiseSpeed } from '../fleet/cruise';
-import { OrbitChart } from '../ui/OrbitChart';
+import { SurveyMap } from '../fleet/SurveyMap';
 import { WireMill } from '../ui/WireMill';
 import type { ProductionForecast } from '../../game/systems/space';
 import { tr, localizedExploration, localizedCompact as spellf, localizedNumber as formatWithCommas } from '../../i18n';
@@ -144,7 +144,7 @@ export function SpaceExplorationPanel({ snap: s }: Props) {
         aria-valuenow={universeProgress}
         aria-valuetext={reading}
       >
-        {graphics && <OrbitChart percent={universeProgress} speed={speed} snap={s} />}
+        {graphics && <SurveyMap percent={universeProgress} speed={speed} snap={s} />}
         <div className="universe-progress-track">
           <div className="universe-progress-fill" style={{ width: `${universeProgress}%` }} />
         </div>
